@@ -33,6 +33,8 @@ du programme, il ne peut rien déclencher.
 
 ## 1. Activer la télémétrie dans le jeu
 
+**Facultatif.** L'app ne modifie `user.cfg` que si tu le lui demandes : la détection se contente de lire, et rien n'est écrit tant que tu n'as pas cliqué sur **Appliquer**. Tu peux aussi tout faire à la main (plus bas).
+
 **Le plus simple :** dans l'app, bouton **Jeu** (ou « Configurer le jeu automatiquement… » à la connexion).
 L'app cherche le dossier du jeu (celui qui contient `Data.p4k`, par exemple `…\StarCitizen\LIVE`), ou tu le
 choisis avec **Parcourir…**, puis **Appliquer** écrit les réglages dans `user.cfg` :
