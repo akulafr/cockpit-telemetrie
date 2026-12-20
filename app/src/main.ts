@@ -314,6 +314,7 @@ function render(f: TelemetryFrame): void {
   const v = f.vehicle.state;
   const fl1 = v.flight;
   const hasVehicle = !!(v.name || fl1);
+  noteAboard(hasVehicle, !!fl1);
 
   // Barre du haut
   $("top-game").textContent = tr("game", f.game.state) + (f.game.menu_open ? " · menu ouvert" : "");
@@ -449,27 +450,69 @@ function escapeHtml(s: string): string {
 
 const PANELS = [["vol", "Vol"], ["vaisseau", "Vaisseau"], ["nav", "Nav"], ["perso", "Perso"]] as const;
 const VIEW_KEY = "cockpit.view";
-interface View { hidden: string[]; zoom: number | null; } // zoom null = automatique
+// hidden = panneaux masqués à la main ; autoVehicle = masquer Vol / Vaisseau quand on n'est pas à bord.
+interface View { hidden: string[]; zoom: number | null; autoVehicle: boolean; } // zoom null = automatique
 let view: View = (() => {
-  try { const v = JSON.parse(localStorage.getItem(VIEW_KEY) ?? "{}"); return { hidden: Array.isArray(v.hidden) ? v.hidden : [], zoom: typeof v.zoom === "number" ? v.zoom : null }; }
-  catch { return { hidden: [], zoom: null }; }
+  try {
+    const v = JSON.parse(localStorage.getItem(VIEW_KEY) ?? "{}");
+    return { hidden: Array.isArray(v.hidden) ? v.hidden : [], zoom: typeof v.zoom === "number" ? v.zoom : null, autoVehicle: v.autoVehicle !== false };
+  } catch { return { hidden: [], zoom: null, autoVehicle: true }; }
 })();
+
+// État « à bord » retenu pour le mode Auto (mis à jour avec un délai pour éviter les clignotements).
+let aboard = { vehicle: true, flight: true };
+let aboardPending: { vehicle: boolean; flight: boolean; since: number } | null = null;
+const ABOARD_DELAY_MS = 1500;
+
+function noteAboard(vehicle: boolean, flight: boolean): void {
+  if (vehicle === aboard.vehicle && flight === aboard.flight) { aboardPending = null; return; }
+  const now = performance.now();
+  if (!aboardPending || aboardPending.vehicle !== vehicle || aboardPending.flight !== flight) {
+    aboardPending = { vehicle, flight, since: now }; return;
+  }
+  if (now - aboardPending.since >= ABOARD_DELAY_MS) { aboard = { vehicle, flight }; aboardPending = null; applyPanels(); }
+}
+
+/** Masqué automatiquement (mode Auto, pas à bord) ? */
+function autoHidden(id: string): boolean {
+  if (!view.autoVehicle) return false;
+  if (id === "vol") return !aboard.flight;
+  if (id === "vaisseau") return !aboard.vehicle;
+  return false;
+}
+/** Panneaux effectivement masqués. On garde toujours au moins un panneau visible. */
+function effectiveHidden(): Set<string> {
+  const h = new Set(PANELS.map(([id]) => id).filter((id) => view.hidden.includes(id) || autoHidden(id)));
+  if (h.size >= PANELS.length) {
+    const keep = PANELS.map(([id]) => id).find((id) => !view.hidden.includes(id)) ?? "perso";
+    h.delete(keep);
+  }
+  return h;
+}
 function saveView(): void { try { localStorage.setItem(VIEW_KEY, JSON.stringify(view)); } catch { /* rien */ } }
 
 function applyPanels(): void {
+  const hidden = effectiveHidden();
   for (const [id] of PANELS) {
-    const hide = view.hidden.includes(id);
+    const hide = hidden.has(id);
     document.querySelector<HTMLElement>(`[data-panel="${id}"]`)!.hidden = hide;
-    document.querySelector<HTMLElement>(`[data-toggle="${id}"]`)!.dataset.s = hide ? "off" : "on";
+    const tog = document.querySelector<HTMLElement>(`[data-toggle="${id}"]`)!;
+    // "auto" : masqué seulement par le mode Auto (pas à bord) ; il reviendra tout seul.
+    tog.dataset.s = view.hidden.includes(id) ? "off" : hide ? "auto" : "on";
+    tog.title = tog.dataset.s === "auto" ? "Masqué automatiquement (pas à bord). Clic : masquer aussi à bord." : "";
   }
+  const a = document.querySelector<HTMLElement>(`[data-toggle="auto"]`);
+  if (a) a.dataset.s = view.autoVehicle ? "on" : "off";
   fitZoom();
 }
 
 function buildToggles(): void {
-  $("toggles").innerHTML = PANELS.map(([id, l]) => `<button class="tog" data-toggle="${id}">${l}</button>`).join("");
+  $("toggles").innerHTML = PANELS.map(([id, l]) => `<button class="tog" data-toggle="${id}">${l}</button>`).join("")
+    + `<button class="tog togauto" data-toggle="auto" title="Auto : masque Vol et Vaisseau quand tu n'es pas à bord, et les réaffiche quand tu montes dans un vaisseau">Auto</button>`;
   $("toggles").addEventListener("click", (e) => {
     const id = (e.target as HTMLElement).dataset.toggle;
     if (!id) return;
+    if (id === "auto") { view.autoVehicle = !view.autoVehicle; saveView(); applyPanels(); return; }
     const visible = PANELS.filter(([p]) => !view.hidden.includes(p)).length;
     if (view.hidden.includes(id)) view.hidden = view.hidden.filter((x) => x !== id);
     else if (visible > 1) view.hidden.push(id); // on garde au moins un panneau
@@ -496,7 +539,7 @@ const COL_MIN = 340;
 function setCols(c: number): void { $("grid").style.gridTemplateColumns = `repeat(${c}, minmax(0, 1fr))`; }
 function fitZoom(): void {
   const sc = $("scroll");
-  const n = Math.max(1, PANELS.filter(([p]) => !view.hidden.includes(p)).length);
+  const n = Math.max(1, PANELS.length - effectiveHidden().size);
   const W = sc.clientWidth - 28;
   if (view.zoom != null) {
     const c = Math.max(1, Math.min(n, Math.floor(W / view.zoom / COL_MIN)));

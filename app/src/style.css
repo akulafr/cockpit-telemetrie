@@ -40,6 +40,9 @@ body {
 .toggles { display: flex; gap: 4px; }
 .tog { font-size: 13px; padding: 3px 9px; background: transparent; color: #5d7688; border: 1px solid #1d2c37; clip-path: none; }
 .tog[data-s="on"] { color: var(--cyan); border-color: var(--line2); background: rgba(79, 209, 255, 0.08); }
+.tog[data-s="auto"] { color: #4f7a90; border: 1px dashed rgba(90, 190, 240, 0.4); }
+.togauto { margin-left: 6px; }
+.togauto[data-s="on"] { color: var(--green); border-color: rgba(94, 227, 138, 0.5); background: rgba(94, 227, 138, 0.08); }
 #btn-zoom[data-s="on"] { color: var(--green); border-color: rgba(94, 227, 138, 0.5); }
 @media (max-width: 1500px) { .unofficial { display: none; } }
 @media (max-width: 1150px) { .brand span, .topinfo#top-perf { display: none; } }

@@ -85,7 +85,9 @@ Windows SmartScreen peut avertir que l'exe n'est pas signé : « Informations co
 - **Demi-écran :** place la fenêtre avec `Win + ←` ou `Win + →`. L'app retient sa taille et sa position.
 - **Zoom auto** (bouton AUTO) : l'interface choisit le nombre de colonnes et la taille pour remplir la fenêtre
   sans défilement. `Ctrl + molette` ou `Ctrl +` / `Ctrl −` pour régler à la main, `Ctrl 0` pour revenir en auto.
-- **Vol / Vaisseau / Nav / Perso** : masquer ou afficher un panneau. Pratique en demi-écran 1080p,
+- **Auto** (activé par défaut) : à pied, Vol et Vaisseau se masquent ; ils reviennent quand tu montes à bord
+  (Vaisseau dès que tu es dans un véhicule, Vol quand tu es aux commandes). En pointillés = masqué automatiquement.
+- **Vol / Vaisseau / Nav / Perso** : masquer ou afficher un panneau à la main (prioritaire sur Auto). Pratique en demi-écran 1080p,
   où les quatre panneaux ne tiennent pas sans défiler.
 - **Mode démo** (écran de connexion) : données fictives, pour voir l'interface sans le jeu.
 - Autre port ou autre PC : `Cockpit-telemetrie.exe --endpoint 192.168.1.20:2942`. Pour un autre PC, active d'abord
