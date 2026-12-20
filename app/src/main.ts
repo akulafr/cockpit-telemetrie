@@ -7,6 +7,7 @@ import "@fontsource/saira-condensed/600.css";
 import "@fontsource/saira-condensed/700.css";
 import type { TelemetryFrame, FieldReading, Availability } from "./types";
 import { demoFrame } from "./demo";
+import qrcode from "qrcode-generator";
 
 // ───────────────────────── Pont natif (Tauri) ─────────────────────────
 
@@ -131,7 +132,7 @@ function buildPanels(): void {
     <h2>Vol <small data-k="flt.mode" class="tag">${DASH}</small></h2>
     <div class="empty" data-k="flt.empty">Pas aux commandes d'un vaisseau</div>
     <div class="body" data-k="flt.body" hidden>
-      <div class="speed"><b data-k="flt.speed">0</b><span>m/s</span><em data-k="flt.kmh">${DASH}</em></div>
+      <div class="speed"><b data-k="flt.speed">0</b><span data-k="flt.unit">m/s</span><em data-k="flt.kmh">${DASH}</em></div>
       <canvas class="compass" data-k="flt.compass" width="600" height="70"></canvas>
       <div class="cells">
         ${cell("flt.alt", "Altitude")}${cell("flt.ralt", "Alt. radar")}${cell("flt.vsi", "Vit. verticale")}
@@ -324,8 +325,11 @@ function render(f: TelemetryFrame): void {
   text("flt.mode", v.master_mode ? tr("master", v.master_mode.mode) : DASH);
   if (fl1) {
     const ins = fl1.instruments;
-    text("flt.speed", fmtInt.format(ins.speed));
-    text("flt.kmh", `${fmtInt.format(ins.speed * 3.6)} km/h`);
+    // En saut quantique la vitesse dépasse les millions de m/s : au-delà de 10 000 m/s, on passe en km/s.
+    const fast = ins.speed >= 10000;
+    text("flt.speed", fast ? fmtInt.format(ins.speed / 1000) : fmtInt.format(ins.speed));
+    text("flt.unit", fast ? "km/s" : "m/s");
+    text("flt.kmh", fast ? `${fmt1.format((ins.speed / 299792458) * 100)} % c` : `${fmtInt.format(ins.speed * 3.6)} km/h`);
     drawCompass(ins.heading);
     text("flt.alt", ft("alt")); text("flt.ralt", ft("radar_alt")); text("flt.vsi", ft("vsi"));
     text("flt.g", ins.g_meter ? `${fmt1.format(ins.g_meter.current)} / ${fmt1.format(ins.g_meter.max)}` : DASH);
@@ -545,9 +549,129 @@ function setupView(): void {
   $("btn-zoom").addEventListener("click", () => manualZoom(null));
 }
 
+// ───────────────────────── Relais réseau local ─────────────────────────
+// Deux côtés :
+//  - sur le PC (app Windows) : la fenêtre « Partage » démarre le relais natif (Rust, module relay.rs) ;
+//  - sur un téléphone ou une tablette : la page est servie par ce relais et lit /api/v1/frame avec le code.
+// Toute l'API passe par relayFetch(), qui ajoute le code d'accès : une future version cliquable
+// y ajoutera simplement un appel du type relayFetch("/api/v1/action", { method: "POST", ... }),
+// à condition que /api/v1/info annonce "actions": true. Aucune action n'existe aujourd'hui.
+
+const RELAY_CODE_KEY = "cockpit.relaycode";
+let relayCode = (() => { try { return localStorage.getItem(RELAY_CODE_KEY) ?? ""; } catch { return ""; } })();
+let relayBusy = false;
+let relayFailSince = 0;
+
+async function relayFetch(path: string, init: RequestInit = {}, code = relayCode): Promise<Response> {
+  const headers = new Headers(init.headers);
+  headers.set("x-code", code);
+  return fetch(path, { ...init, headers, cache: "no-store" });
+}
+
+/** Page ouverte depuis le relais ? null = non (développement ou démo), sinon le statut de /api/v1/info. */
+async function probeRelay(): Promise<number | null> {
+  try {
+    const r = await relayFetch("/api/v1/info");
+    return r.status === 200 || r.status === 401 ? r.status : null;
+  } catch { return null; }
+}
+
+function showCodeGate(on: boolean, error = ""): void {
+  $("codegate").hidden = !on;
+  $("code-error").textContent = error;
+  if (on) { $<HTMLInputElement>("in-code").value = ""; window.setTimeout(() => $<HTMLInputElement>("in-code").focus(), 50); }
+}
+
+function startRelayClient(): void {
+  mode = "relay"; lastFrameAt = 0; lastSeq = -1; relayFailSince = 0;
+  showLogin(false); showCodeGate(false);
+  setStatus("wait", "Relais · en attente des données");
+}
+
+function relayTick(): void {
+  if (relayBusy) return;
+  relayBusy = true;
+  relayFetch("/api/v1/frame").then(async (r) => {
+    if (r.status === 401) { mode = "idle"; setStatus("off", "Code requis"); showCodeGate(true, "Le code a changé sur le PC."); return; }
+    if (!r.ok) throw new Error(String(r.status));
+    relayFailSince = 0;
+    const f = (await r.json()) as TelemetryFrame | null;
+    if (f && f.vehicle && f.actor) {
+      if (f.header.sequence !== lastSeq) { lastSeq = f.header.sequence; lastFrameAt = performance.now(); }
+      if (performance.now() - lastFrameAt < 5000) { render(f); setStatus("ok", "Relais · en direct"); }
+      else setStatus("stale", "Aucune donnée récente (jeu en menu, ou app PC déconnectée)");
+    } else setStatus("stale", "Le PC n'est pas connecté au jeu");
+  }).catch(() => {
+    if (!relayFailSince) relayFailSince = performance.now();
+    if (performance.now() - relayFailSince > 2000) setStatus("wait", "PC injoignable, nouvel essai…");
+  }).finally(() => { window.setTimeout(() => { relayBusy = false; }, 80); }); // ~10 trames/s sur le réseau
+}
+
+// Côté PC : réglages du partage
+const SHARE_KEY = "cockpit.share";
+interface ShareCfg { enabled: boolean; port: number; code: string; }
+interface RelayInfo { running: boolean; port: number; code: string; urls: string[]; }
+let share: ShareCfg = (() => {
+  try {
+    const v = JSON.parse(localStorage.getItem(SHARE_KEY) ?? "{}");
+    return { enabled: !!v.enabled, port: Number(v.port) || 8420, code: typeof v.code === "string" ? v.code : "" };
+  } catch { return { enabled: false, port: 8420, code: "" }; }
+})();
+function saveShare(): void { try { localStorage.setItem(SHARE_KEY, JSON.stringify(share)); } catch { /* rien */ } }
+
+function showShareInfo(info: RelayInfo | null, error = ""): void {
+  $("sh-error").textContent = error;
+  $<HTMLInputElement>("sh-on").checked = !!info?.running;
+  $<HTMLInputElement>("sh-port").value = String(share.port);
+  $<HTMLInputElement>("sh-code").value = share.code || "——————";
+  $("btn-share").dataset.s = info?.running ? "on" : "off";
+  $("btn-share").textContent = info?.running ? "Partagé" : "Partage";
+  $("sh-live").hidden = !info?.running;
+  if (info?.running) {
+    const urls = info.urls.length ? info.urls : [`http://<adresse-du-PC>:${info.port}`];
+    $("sh-urls").innerHTML = urls.map((u) => `<code>${escapeHtml(u)}</code>`).join("");
+    if (info.urls.length) {
+      const qr = qrcode(0, "M");
+      qr.addData(`${info.urls[0]}/?code=${info.code}`);
+      qr.make();
+      $("sh-qr").innerHTML = qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+    } else $("sh-qr").innerHTML = "";
+  }
+}
+
+async function shareApply(): Promise<void> {
+  if (!IS_TAURI) return;
+  if (!share.enabled) { await invoke("share_stop").catch(() => {}); showShareInfo(null); return; }
+  if (!share.code) share.code = await invoke<string>("share_new_code");
+  saveShare();
+  try { showShareInfo(await invoke<RelayInfo>("share_start", { port: share.port, code: share.code })); }
+  catch (e) { share.enabled = false; saveShare(); showShareInfo(null, String(e)); }
+}
+
+function setupShare(): void {
+  if (!IS_TAURI) return;
+  $("btn-share").hidden = false;
+  $("btn-share").addEventListener("click", async () => {
+    $("share").hidden = false;
+    showShareInfo(await invoke<RelayInfo>("share_status").catch(() => null));
+  });
+  $("sh-close").addEventListener("click", () => { $("share").hidden = true; });
+  $("sh-on").addEventListener("change", () => { share.enabled = $<HTMLInputElement>("sh-on").checked; shareApply(); });
+  $("sh-port").addEventListener("change", () => {
+    const p = Number($<HTMLInputElement>("sh-port").value);
+    if (!Number.isInteger(p) || p < 1024 || p > 65535) { $("sh-error").textContent = "Port entre 1024 et 65535."; return; }
+    share.port = p; saveShare(); if (share.enabled) shareApply();
+  });
+  $("sh-new").addEventListener("click", async () => {
+    share.code = await invoke<string>("share_new_code"); saveShare();
+    if (share.enabled) shareApply(); else showShareInfo(null);
+  });
+  if (share.enabled) shareApply(); else showShareInfo(null);
+}
+
 // ───────────────────────── Connexion et boucle ─────────────────────────
 
-type Mode = "idle" | "connecting" | "connected" | "waiting" | "demo";
+type Mode = "idle" | "connecting" | "connected" | "waiting" | "demo" | "relay";
 let mode: Mode = "idle";
 let lastFrameAt = 0;
 let lastSeq = -1;
@@ -614,6 +738,7 @@ function loop(now: number): void {
   if (now - lastRender < 45) return; // ~20 images/s, comme le flux du jeu
   lastRender = now;
   if (mode === "demo") { render(demoFrame(now / 1000)); return; }
+  if (mode === "relay") { relayTick(); return; }
   if (mode !== "connected") return;
   invoke<TelemetryFrame | null>("get_latest_frame").then((f) => {
     if (f && f.vehicle && f.actor) {
@@ -663,7 +788,22 @@ async function main(): Promise<void> {
     i.type = i.type === "password" ? "text" : "password";
     $("btn-show").textContent = i.type === "password" ? "Voir" : "Cacher";
   });
-  $("btn-settings").addEventListener("click", async () => { await disconnect(); showLogin(true); });
+  $("btn-settings").addEventListener("click", async () => {
+    if (mode === "relay" || !$("codegate").hidden) { mode = "idle"; showCodeGate(true); return; }
+    await disconnect(); showLogin(true);
+  });
+  $("code-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const code = $<HTMLInputElement>("in-code").value.replace(/\D/g, "");
+    if (code.length !== 6) { $("code-error").textContent = "Le code fait 6 chiffres."; return; }
+    const r = await relayFetch("/api/v1/info", {}, code).catch(() => null);
+    if (!r) { $("code-error").textContent = "PC injoignable. L'app est-elle ouverte, avec le partage actif ?"; return; }
+    if (r.status !== 200) { $("code-error").textContent = "Code incorrect."; return; }
+    relayCode = code;
+    try { localStorage.setItem(RELAY_CODE_KEY, code); } catch { /* rien */ }
+    startRelayClient();
+  });
+  setupShare();
 
   // Adresse passée en ligne de commande (--endpoint, --host, --port ou --connect) : elle prime.
   if (IS_TAURI) {
@@ -671,6 +811,23 @@ async function main(): Promise<void> {
     if (auto) settings.address = auto;
   }
   const params = new URLSearchParams(location.search);
+  if (!IS_TAURI && !params.has("demo")) {
+    // Page ouverte depuis le relais (téléphone, tablette) ? Le QR code transmet le code dans l'adresse.
+    const fromQr = params.get("code");
+    if (fromQr && /^\d{6}$/.test(fromQr)) {
+      relayCode = fromQr;
+      try { localStorage.setItem(RELAY_CODE_KEY, fromQr); } catch { /* rien */ }
+      history.replaceState(null, "", location.pathname); // on retire le code de l'adresse affichée
+    }
+    const st = await probeRelay();
+    if (st !== null) {
+      $("btn-settings").textContent = "Code";
+      if (st === 200) startRelayClient();
+      else { showLogin(false); setStatus("off", "Code requis"); showCodeGate(true); }
+      requestAnimationFrame(loop);
+      return;
+    }
+  }
   if (params.has("demo") || !IS_TAURI) startDemo();
   else if (settings.passphrase && settings.remember) { showLogin(false); connect(); }
   else showLogin(true);

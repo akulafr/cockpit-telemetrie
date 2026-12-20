@@ -8,6 +8,7 @@
 
 mod catalog;
 mod grpc;
+mod relay;
 mod proto;
 mod types;
 
@@ -93,10 +94,40 @@ fn get_field_catalog() -> Vec<catalog::JsFieldDef> {
     catalog::definitions()
 }
 
-// Taking the frame means each frame reaches the frontend at most once.
+// Modified: the frame is copied, not taken, so the network relay can read it too.
+// The frontend skips frames it has already seen by their sequence number.
 #[tauri::command]
 fn get_latest_frame(state: tauri::State<'_, LatestFrame>) -> Option<JsTelemetryFrame> {
-    grpc::lock_frame(state.inner()).take()
+    grpc::lock_frame(state.inner()).clone()
+}
+
+// ── Partage sur le réseau local (relais en lecture seule) ──
+
+#[tauri::command]
+async fn share_start(
+    relay: tauri::State<'_, relay::SharedRelay>,
+    latest: tauri::State<'_, LatestFrame>,
+    port: u16,
+    code: Option<String>,
+) -> Result<relay::RelayInfo, String> {
+    let code = code.filter(|c| !c.is_empty()).unwrap_or_else(relay::new_code);
+    relay::start(relay.inner(), latest.inner(), port, code).await
+}
+
+#[tauri::command]
+async fn share_stop(relay: tauri::State<'_, relay::SharedRelay>) -> Result<(), String> {
+    relay::stop(relay.inner()).await;
+    Ok(())
+}
+
+#[tauri::command]
+async fn share_status(relay: tauri::State<'_, relay::SharedRelay>) -> Result<relay::RelayInfo, String> {
+    Ok(relay::status(relay.inner()).await)
+}
+
+#[tauri::command]
+fn share_new_code() -> String {
+    relay::new_code()
 }
 
 #[tauri::command]
@@ -131,7 +162,8 @@ fn main() {
         .manage(Arc::new(Mutex::new(GrpcClient::new())) as SharedGrpcClient)
         .manage(Arc::new(std::sync::Mutex::new(None::<JsTelemetryFrame>)) as LatestFrame)
         .manage(AutoConnect(parse_autoconnect()))
-        .invoke_handler(tauri::generate_handler![connect, disconnect, get_latest_frame, toggle_console, get_autoconnect, get_field_catalog])
+        .manage(relay::SharedRelay::default())
+        .invoke_handler(tauri::generate_handler![connect, disconnect, get_latest_frame, toggle_console, get_autoconnect, get_field_catalog, share_start, share_stop, share_status, share_new_code])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

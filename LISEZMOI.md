@@ -55,13 +55,33 @@ télécharge l'artefact `Cockpit-telemetrie` : il contient l'exe.
 - Autre port ou autre PC : `Cockpit-telemetrie.exe --endpoint 192.168.1.20:2942`. Pour un autre PC, active d'abord
   **Local Services Access > External** dans le jeu. La connexion n'est pas chiffrée : à réserver à ton réseau local.
 
+## Partage sur téléphone / tablette (réseau local)
+
+Bouton **Partage** dans la barre du haut, puis coche « Partager sur le réseau local ».
+
+- L'app affiche un **QR code** : scanne-le avec le téléphone, la page s'ouvre directement, déjà autorisée.
+  Sinon, ouvre l'adresse affichée (ex. `http://192.168.1.20:8420`) et tape le **code d'accès à 6 chiffres**.
+- Sur iPhone : Partager > « Sur l'écran d'accueil » pour l'avoir en plein écran comme une app.
+- Au premier partage, Windows demande d'autoriser l'app dans le pare-feu : coche **Réseaux privés**.
+- **Nouveau** change le code : les appareils déjà connectés devront saisir le nouveau.
+- Lecture seule : la page ne peut rien envoyer au jeu. Le PC doit garder l'app ouverte.
+- La page n'est pas chiffrée : le code empêche seulement les autres appareils du réseau de la lire.
+
+**À savoir :** la licence du SDK demande de garder la télémétrie sur l'appareil du joueur et ses
+périphériques locaux, sauf transfert expressément prévu par la documentation. Ce relais n'est pas un mode
+prévu par la documentation : il est désactivé par défaut, et c'est à toi de décider de l'activer.
+
+API du relais (pour une évolution future) : `GET /api/v1/info` et `GET /api/v1/frame`, avec l'en-tête
+`x-code`. Toute route sous `/api/v1` passe par la même vérification du code. `info` annonce `"actions": false` :
+aucune action n'est disponible à ce jour.
+
 ## Licence
 
 Ce projet reprend le Star Citizen SDK, sous la licence *Star Citizen Developer Terms* (voir `LICENSE`) :
 usage gratuit et non commercial uniquement, à présenter comme non officiel. Les crates du SDK (`crates/`)
 sont inchangées, sauf l'ajout de `crates/sc-telemetry-mock/examples/serve_demo.rs` (faux serveur de test).
 L'app (`app/`) vient du Telemetry Viewer : le côté Rust est modifié (actions retirées, messages en français,
-mémoire de la fenêtre), et l'interface est entièrement nouvelle.
+mémoire de la fenêtre, relais réseau local), et l'interface est entièrement nouvelle.
 
 ## Mettre à jour après un patch du jeu
 
