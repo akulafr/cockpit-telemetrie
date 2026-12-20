@@ -1,0 +1,10 @@
+{
+  "identifier": "default",
+  "description": "Lecture seule : écouter les événements du flux de télémétrie",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "core:event:default",
+    "core:event:allow-listen"
+  ]
+}

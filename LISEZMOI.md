@@ -1,0 +1,77 @@
+# Cockpit télémétrie
+
+Tableau de bord Windows qui affiche en direct les infos de ton vaisseau et de ton personnage dans Star Citizen.
+Il lit le service de télémétrie local du jeu, sur ton PC.
+
+**Outil non officiel, non affilié à Cloud Imperium Games.** Il est basé sur le Telemetry Viewer du
+Star Citizen SDK 5.0.4. **Lecture seule** : les commandes qui envoient des actions au jeu ont été retirées
+du programme, il ne peut rien déclencher.
+
+## Ce qui s'affiche
+
+| Panneau | Contenu |
+|---|---|
+| Vol | Vitesse, cap (boussole), altitude, altitude radar, vitesse verticale, G, densité atmo, train, hydrogène, carburant quantique, boost, mode maître |
+| Vaisseau | Nom, constructeur, coque, boucliers (avec les faces), 10 voyants d'alerte, énergie des systèmes, IFCS, lumières, portes |
+| Navigation | Position (système › planète › lieu), zone d'armistice, juridiction, saut quantique (destination, temps, distance, progression, spool, calibration), mission suivie |
+| Personnage | Nom, CrimeStat, solde aUEC, santé, oxygène, faim, soif, température, rythme cardiaque, gravité, pression, environnement |
+
+**Pas de radar, de carte stellaire ni de route :** le jeu n'envoie pas ces données dans cette version de l'API.
+
+## 1. Activer la télémétrie dans le jeu
+
+Ajoute ces lignes dans le fichier `user.cfg` du dossier d'installation du jeu (crée-le s'il n'existe pas) :
+
+```
+server.game.telemetry.enabled = 1
+```
+
+Pour voir les FPS et le ping dans la barre du haut, ajoute aussi `server.game.telemetry.debug.displayinfo = 1`.
+
+Lance le jeu, puis copie la phrase de passe dans **Options > Comms, FOIP, VR & Head Tracking**
+(bouton « Game Telemetry Passphrase »). Garde-la pour toi : elle donne accès à tes données.
+
+## 2. Obtenir l'exe (au choix)
+
+**A. Sur ton PC :** double-clique sur `CONSTRUIRE.bat`. Le script installe ce qui manque
+(outils C++ de Visual Studio, Rust, Node.js, protoc), puis compile. La première fois, compte 20 à 40 min
+et plusieurs Go à cause des outils Visual Studio. À la fin, `Cockpit-telemetrie.exe` apparaît à la racine
+du dossier. Ce seul fichier suffit, tu peux le copier où tu veux. Il utilise WebView2, déjà présent dans Windows 11.
+
+**B. Sur GitHub, sans rien installer :** mets ce dossier dans un dépôt GitHub (privé, c'est possible).
+Va dans l'onglet **Actions**, choisis « Construire l'app Windows », puis **Run workflow**. Après environ 10 min,
+télécharge l'artefact `Cockpit-telemetrie` : il contient l'exe.
+
+## 3. Utilisation
+
+- Au premier lancement, colle la phrase de passe. Avec « Se souvenir », l'app se reconnecte seule ensuite,
+  et réessaie toutes les 3 s tant que le jeu n'est pas lancé.
+- **Demi-écran :** place la fenêtre avec `Win + ←` ou `Win + →`. L'app retient sa taille et sa position.
+- **Zoom auto** (bouton AUTO) : l'interface choisit le nombre de colonnes et la taille pour remplir la fenêtre
+  sans défilement. `Ctrl + molette` ou `Ctrl +` / `Ctrl −` pour régler à la main, `Ctrl 0` pour revenir en auto.
+- **Vol / Vaisseau / Nav / Perso** : masquer ou afficher un panneau. Pratique en demi-écran 1080p,
+  où les quatre panneaux ne tiennent pas sans défiler.
+- **Mode démo** (écran de connexion) : données fictives, pour voir l'interface sans le jeu.
+- Autre port ou autre PC : `Cockpit-telemetrie.exe --endpoint 192.168.1.20:2942`. Pour un autre PC, active d'abord
+  **Local Services Access > External** dans le jeu. La connexion n'est pas chiffrée : à réserver à ton réseau local.
+
+## Licence
+
+Ce projet reprend le Star Citizen SDK, sous la licence *Star Citizen Developer Terms* (voir `LICENSE`) :
+usage gratuit et non commercial uniquement, à présenter comme non officiel. Les crates du SDK (`crates/`)
+sont inchangées, sauf l'ajout de `crates/sc-telemetry-mock/examples/serve_demo.rs` (faux serveur de test).
+L'app (`app/`) vient du Telemetry Viewer : le côté Rust est modifié (actions retirées, messages en français,
+mémoire de la fenêtre), et l'interface est entièrement nouvelle.
+
+## Mettre à jour après un patch du jeu
+
+L'API peut changer d'une version du jeu à l'autre. Si l'app ne reçoit plus de données après un patch,
+télécharge le SDK correspondant (https://github.com/cig-oss/starcitizen-sdk/releases), remplace
+le dossier `crates/` par le sien, puis reconstruis.
+
+## Tester sans le jeu (développeurs)
+
+```
+cargo run -p sc-telemetry-mock --example serve_demo     # affiche MOCK_ADDR=127.0.0.1:xxxxx
+Cockpit-telemetrie.exe --endpoint 127.0.0.1:xxxxx        # phrase de passe : demo-pass
+```

@@ -1,0 +1,40 @@
+# Compile Cockpit-telemetrie.exe sur un serveur Windows de GitHub, sans rien installer sur ton PC.
+# Onglet "Actions" du dépôt > "Construire l'app Windows" > "Run workflow", puis télécharge l'artefact.
+name: Construire l'app Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - uses: arduino/setup-protoc@v3
+        with:
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Interface
+        working-directory: app
+        run: |
+          npm ci
+          npm run build
+      - name: Programme
+        working-directory: app/src-tauri
+        run: cargo build --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Cockpit-telemetrie
+          path: app/src-tauri/target/x86_64-pc-windows-msvc/release/cockpit-telemetrie.exe

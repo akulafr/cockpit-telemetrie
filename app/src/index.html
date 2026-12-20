@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cockpit télémétrie</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Cpath d=%27M8 1l6 6v8H2V7z%27 fill=%27%234fd1ff%27/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">COCKPIT <span>télémétrie</span></div>
+    <div class="status"><i id="st-dot" class="dot off"></i><span id="st-text">Déconnecté</span></div>
+    <div class="topinfo" id="top-game">—</div>
+    <div class="topinfo" id="top-perf"></div>
+    <div class="spacer"></div>
+    <div class="toggles" id="toggles" title="Afficher / masquer les panneaux"></div>
+    <button id="btn-zoom" class="ghost small" title="Zoom : clic = automatique · Ctrl + molette ou Ctrl +/− pour régler · Ctrl 0 = automatique">AUTO</button>
+    <div class="unofficial">Outil non officiel · non affilié à Cloud Imperium Games</div>
+    <button id="btn-settings" class="ghost small">Connexion</button>
+  </header>
+
+  <main id="scroll" class="scroll"><div id="grid" class="grid"></div></main>
+
+  <div id="login" class="overlay">
+    <form id="login-form" class="card">
+      <h1>Connexion au jeu</h1>
+      <p class="hint unoff">Outil non officiel, non affilié à Cloud Imperium Games. Lecture seule : aucune action n'est envoyée au jeu.</p>
+      <p class="hint">Active la télémétrie dans <code>user.cfg</code>
+        (<code>server.game.telemetry.enabled = 1</code>), lance le jeu, puis copie la phrase de passe dans
+        <b>Options &gt; Comms, FOIP, VR &amp; Head Tracking</b>.</p>
+      <label>Adresse <input id="in-addr" value="127.0.0.1:2942" spellcheck="false" /></label>
+      <label>Phrase de passe
+        <span class="pw"><input id="in-pass" type="password" autocomplete="off" spellcheck="false" />
+        <button type="button" id="btn-show" class="ghost small">Voir</button></span>
+      </label>
+      <label class="check"><input id="in-remember" type="checkbox" checked /> Se souvenir et se connecter au démarrage</label>
+      <div id="login-error" class="error"></div>
+      <div class="row">
+        <button type="submit" id="btn-connect">Se connecter</button>
+        <button type="button" id="btn-demo" class="ghost">Mode démo</button>
+      </div>
+    </form>
+  </div>
+
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>

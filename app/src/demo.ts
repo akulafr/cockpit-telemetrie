@@ -1,0 +1,135 @@
+// Données fictives pour le mode démo : un vol en saut quantique avec une mission suivie.
+// Sert à voir l'interface sans le jeu. Rien ici ne vient du jeu.
+
+import type { TelemetryFrame, FieldReading, Availability } from "./types";
+
+const on: Availability = { enabled: true, active: true };
+const off: Availability = { enabled: true, active: false };
+const na: Availability = { enabled: false, active: false };
+
+function rd(value: number, unit: string | null, digits = 0, level: FieldReading["level"] = null): FieldReading {
+  const bare = value.toLocaleString("fr-FR", { maximumFractionDigits: digits, minimumFractionDigits: digits });
+  return { text: unit ? `${bare} ${unit}` : bare, bare, unit, value, max: null, on: null, level };
+}
+const lvl = (pct: number): FieldReading["level"] => (pct <= 10 ? "critical" : pct <= 25 ? "danger" : pct <= 40 ? "warning" : null);
+
+export function demoFrame(t: number): TelemetryFrame {
+  const cycle = 90; // secondes par saut simulé
+  const p = (t % cycle) / cycle;
+  const travelling = p > 0.15 && p < 0.85;
+  const aligning = p <= 0.15;
+  const totalDist = 38.6e9;
+  const remaining = travelling ? totalDist * (1 - (p - 0.15) / 0.7) : aligning ? totalDist : 0;
+  const speed = travelling ? 0.2 * 299792458 * Math.sin(Math.PI * (p - 0.15) / 0.7) + 1200 : 185 + 20 * Math.sin(t / 3);
+  const heading = (t * 6) % 360;
+  const h2 = 0.62 - 0.0005 * (t % 200);
+  const qf = 0.81 - 0.25 * Math.max(0, Math.min(1, (p - 0.15) / 0.7));
+  const shields = 0.78 + 0.1 * Math.sin(t / 7);
+  const hull = 0.93;
+  const faces = [0.9, 0.55 + 0.2 * Math.sin(t / 4), 0.82, 0.18];
+  const health = 0.86, oxygen = 0.97, hunger = 0.34, thirst = 0.22;
+
+  const fields: Record<string, FieldReading> = {
+    alt: rd(travelling ? 0 : 12480 + 30 * Math.sin(t), "m"),
+    radar_alt: rd(travelling ? 0 : 3120 + 25 * Math.sin(t), "m"),
+    vsi: rd(4.2 * Math.sin(t / 2), "m/s", 1),
+    atmo_density: rd(travelling ? 0 : 0.412, "kg/m³", 3),
+    h2_fuel: rd(h2 * 100, "%", 0, lvl(h2 * 100)),
+    qt_fuel: rd(qf * 100, "%", 0, lvl(qf * 100)),
+    hull: rd(hull * 100, "%", 0, lvl(hull * 100)),
+    shields: rd(shields * 100, "%", 0, lvl(shields * 100)),
+    health: rd(health * 100, "%", 0, lvl(health * 100)),
+    oxygen: rd(oxygen * 100, "%", 0, lvl(oxygen * 100)),
+    hunger: rd(hunger * 100, "%", 0, lvl(hunger * 100)),
+    thirst: rd(thirst * 100, "%", 0, lvl(thirst * 100)),
+    body_temp: rd(36.9, "°C", 1),
+    heart_rate: rd(72 + 6 * Math.sin(t / 5), "BPM"),
+    gravity: rd(0, "G", 2),
+    pressure: rd(1013, "hPa"),
+    ext_temp: rd(-187, "°C"),
+    ambient_radiation: rd(0.02, "REM/s", 2),
+  };
+
+  return {
+    header: { sequence: Math.floor(t * 20), game_time_unix_ms: Date.now() },
+    has_actor: true,
+    game: {
+      state: "in_game", menu_open: false, game_mode: "",
+      debug: { fps: 92 + 6 * Math.sin(t), frame_time_ms: 10.8, main_thread_ms: 7, render_thread_ms: 6, gpu_ms: 8, vram: null,
+        network: { ping_ms: 38, packet_loss_percent: 0, bits_per_second_in: 0, bits_per_second_out: 0 }, server: null,
+        universe_time_unix_ms: Date.now(), shard_id: null, shard_name: null },
+    },
+    actor: {
+      vitals: {
+        health: { current: health, max: 1 }, oxygen: { current: oxygen, max: 1 }, hunger: { current: hunger, max: 1 },
+        thirst: { current: thirst, max: 1 }, body_temperature: { current: 36.9, max: 42 }, heart_rate: 72, gravity: 0,
+        pressure: 1, intoxication_level: 0,
+      },
+      state: {
+        locomotion: "seated", crew_role: "pilot", seat_name: "Siège pilote", uec_balance: 1284530,
+        operator_mode: travelling || aligning ? "quantum_navigation" : "flight",
+        location: {
+          hierarchy: [{ id: "stanton", display_name: "Stanton" }, { id: "crusader", display_name: "Crusader" },
+            { id: "space", display_name: "Espace" }],
+          jurisdiction: { id: "crusader_ind", display_name: "Crusader Industries" }, armistice_zone: false,
+        },
+        tracked_contract: {
+          revision: 1, pending: false,
+          details: {
+            contract_id: "demo", title: "Livraison : composants médicaux", giver_name: "Covalex Shipping",
+            current_objective: "Livrer 3/5 caisses à Port Tressler", objectives_completed: 2, objectives_total: 5,
+            ends_at_unix_ms: Date.now() + 1000 * (2400 - (t % 2400)),
+          },
+        },
+        crime_stat: 0, player_name: "Pilote_Demo",
+      },
+      environment: { external_temperature: -187, ambient_radiation_rate: 0.02, breathable_atmosphere: false },
+    },
+    vehicle: {
+      state: {
+        name: "Cutlass Black", class_name: "DRAK_Cutlass_Black", manufacturer: "Drake Interplanetary", vehicle_type: "spaceship",
+        lights_enabled: false, doors: { open_state: "closed", lock_state: "locked" },
+        annunciators: { pwr: "nominal", wpn: "off", thr: "nominal", shld: faces[3] < 0.25 ? "minor_flashing" : "nominal",
+          cool: "nominal", qdrv: travelling ? "minor_on" : "nominal", radr: "nominal", prox: "off", hit: "off", misl: "off" },
+        flight: {
+          state: { is_landed: false, gear: "retracted", vtol: null, transformation: null },
+          settings: {
+            ifcs_coupled: on, ifcs_esp: on, ifcs_gravity_compensation: on, ifcs_g_safe: on, ifcs_cruise_mode: off,
+            ifcs_spacebreak_enables_boost: false, ifcs_speed_limiter: on, ifcs_proximity_assist: on,
+            ifcs_proximity_assist_landing: on, ifcs_stability: on, ifcs_core: on, advanced_hud_enabled_scm: true,
+            advanced_hud_enabled_nav: true, advanced_hud_labels: true, course_prediction: false, ifcs_wind_compensation: na,
+            ifcs_g_safe_disabled_by_boost: false, ifcs_command_behaviour: na, flight_light_amplification: false,
+          },
+          instruments: {
+            speed, hydrogen_fuel: h2, quantum_fuel: qf, g_meter: { current: 1 + 0.3 * Math.sin(t), max: 7.5 },
+            boost: { engaged: false, output: 0, reserves: 0.74, critical: false },
+            altitude: travelling ? null : 12480, radar_altitude: 3120, vertical_speed_indicator: 4.2,
+            atmospheric_density: 0.412, heading,
+          },
+        },
+        power: { powerplants: true, engines: true, weapons: false, coolers: true, life_support: true,
+          gravity_generators: true, sensors: true, shield_generators: true, shield_emitters: true },
+        shields: { level: shields, faces },
+        health: hull,
+        master_mode: { mode: "navigation", spooled: true },
+        quantum_travel: {
+          state: travelling ? "traveling" : aligning ? "aligning" : "idle",
+          spool_ratio: aligning ? Math.min(1, p / 0.1) : travelling ? 1 : 0,
+          calibration_ratio: aligning ? Math.min(1, p / 0.15) : travelling ? 1 : 0,
+          destination: travelling || aligning ? { id: "port_tressler", display_name: "Port Tressler" } : null,
+          eta_seconds: travelling ? ((0.85 - p) * cycle) : null,
+          remaining_distance_m: travelling ? remaining : null,
+        },
+      },
+    },
+    weapons: { settings: { fallback_convergence_distance: false, magnified_ui: false, precision_lines: false, staggered_fire: false,
+      use_lag_pips: false, use_single_pips: false, use_fading_pips: false, gimbals_locked: false },
+      preset_index: 0, preset_name: "", weapons: [], countermeasures: [] },
+    events: { events: [] },
+    force_feedback: { angular: { x: { resistance: 0, damping: 0 }, y: { resistance: 0, damping: 0 }, z: { resistance: 0, damping: 0 } },
+      linear: { x: { resistance: 0, damping: 0 }, y: { resistance: 0, damping: 0 }, z: { resistance: 0, damping: 0 } },
+      gunfire: 0, stick_shaker: 0 },
+    turret: { light_amplification: false },
+    fields,
+  };
+}

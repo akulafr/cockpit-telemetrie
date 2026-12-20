@@ -1,0 +1,616 @@
+// Cockpit télémétrie — tableau de bord en lecture seule pour la télémétrie locale de Star Citizen.
+// Outil non officiel, non affilié à Cloud Imperium Games. Basé sur le Telemetry Viewer du SDK.
+// Aucune action n'est envoyée au jeu : l'app lit seulement le flux de télémétrie.
+
+import "@fontsource/saira-condensed/400.css";
+import "@fontsource/saira-condensed/600.css";
+import "@fontsource/saira-condensed/700.css";
+import type { TelemetryFrame, FieldReading, Availability } from "./types";
+import { demoFrame } from "./demo";
+
+// ───────────────────────── Pont natif (Tauri) ─────────────────────────
+
+const IS_TAURI = "__TAURI_INTERNALS__" in window;
+type Invoke = <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
+type Listen = <T>(ev: string, cb: (e: { payload: T }) => void) => Promise<() => void>;
+let invoke: Invoke = async () => { throw new Error("Pas d'app native"); };
+let listen: Listen = async () => () => {};
+
+async function loadTauri(): Promise<void> {
+  if (!IS_TAURI) return;
+  const core = await import("@tauri-apps/api/core");
+  const event = await import("@tauri-apps/api/event");
+  invoke = core.invoke as Invoke;
+  listen = event.listen as Listen;
+}
+
+// ───────────────────────── Réglages stockés ─────────────────────────
+
+const STORE_KEY = "cockpit.settings";
+interface Settings { address: string; passphrase: string; remember: boolean; }
+function loadSettings(): Settings {
+  try {
+    const s = JSON.parse(localStorage.getItem(STORE_KEY) ?? "{}");
+    return { address: s.address || "127.0.0.1:2942", passphrase: s.passphrase || "", remember: s.remember !== false };
+  } catch { return { address: "127.0.0.1:2942", passphrase: "", remember: true }; }
+}
+function saveSettings(s: Settings): void {
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify(s.remember ? s : { address: s.address, passphrase: "", remember: false }));
+  } catch { /* stockage indisponible : on garde en mémoire */ }
+}
+
+// ───────────────────────── Petits outils DOM ─────────────────────────
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const nodes = new Map<string, HTMLElement[]>();
+function el(k: string): HTMLElement[] {
+  let n = nodes.get(k);
+  if (!n) { n = Array.from(document.querySelectorAll<HTMLElement>(`[data-k="${k}"]`)); nodes.set(k, n); }
+  return n;
+}
+function text(k: string, v: string): void { for (const n of el(k)) if (n.textContent !== v) n.textContent = v; }
+function state(k: string, v: string): void { for (const n of el(k)) if (n.dataset.s !== v) n.dataset.s = v; }
+function show(k: string, on: boolean): void { for (const n of el(k)) n.hidden = !on; }
+function bar(k: string, ratio: number | null, level: string = ""): void {
+  const r = ratio == null || !isFinite(ratio) ? 0 : Math.max(0, Math.min(1, ratio));
+  for (const n of el(k)) {
+    const w = `${(r * 100).toFixed(1)}%`;
+    if (n.style.getPropertyValue("--v") !== w) n.style.setProperty("--v", w);
+    if (n.dataset.s !== level) n.dataset.s = level;
+  }
+}
+
+const DASH = "—";
+let F: Record<string, FieldReading> = {};
+// Texte d'un champ du catalogue, avec les nombres au format français (virgule décimale, espace des milliers).
+function ft(id: string, fallback = DASH): string {
+  const r = F[id];
+  if (!r) return fallback;
+  if (r.value == null || !/^-?[\d.,]+$/.test(r.bare.trim())) return r.text;
+  const dec = (r.bare.split(".")[1] ?? "").replace(/\D/g, "").length;
+  const num = r.value.toLocaleString("fr-FR", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+  if (!r.unit) return num;
+  return r.unit.startsWith("°") && r.unit.length <= 2 ? `${num} ${r.unit === "°" ? "°C" : r.unit}` : `${num} ${r.unit}`;
+}
+const fl = (id: string): string => F[id]?.level ?? "";
+
+const fmtInt = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 });
+const fmt1 = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+
+function duration(sec: number): string {
+  const s = Math.max(0, Math.ceil(sec));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
+  return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}` : `${m}:${String(r).padStart(2, "0")}`;
+}
+function distance(m: number): string {
+  const v = Math.max(0, m);
+  if (v < 1e3) return `${fmtInt.format(v)} m`;
+  if (v < 1e6) return `${fmt1.format(v / 1e3)} km`;
+  if (v < 1e9) return `${(v / 1e6).toLocaleString("fr-FR", { maximumFractionDigits: 2, minimumFractionDigits: 2 })} Mm`;
+  return `${(v / 1e9).toLocaleString("fr-FR", { maximumFractionDigits: 2, minimumFractionDigits: 2 })} Gm`;
+}
+
+// ───────────────────────── Traductions ─────────────────────────
+
+const T: Record<string, Record<string, string>> = {
+  master: { navigation: "NAV", scm: "SCM", stealth: "FURTIF", unspecified: "SMP" },
+  gear: { retracted: "Rentré", deploying: "Sortie…", deployed: "Sorti", retracting: "Rentrée…", unspecified: DASH },
+  qt: { off: "Éteint", idle: "Prêt", aligning: "Alignement", traveling: "En voyage", cooldown: "Refroidissement", unspecified: DASH },
+  loco: { on_foot: "À pied", eva: "EVA", seated: "Assis", unspecified: DASH },
+  role: { pilot: "Pilote", gunner: "Artilleur", crew: "Équipage", unspecified: DASH },
+  op: {
+    inactive: "Inactif", flight: "Vol", combat: "Combat", turret: "Tourelle", missile: "Missiles", scanning: "Scan",
+    mining: "Minage", quantum_navigation: "Navigation quantique", refuel: "Ravitaillement", salvage: "Récupération", unspecified: DASH,
+  },
+  door: { opened: "Ouvertes", closed: "Fermées", unspecified: DASH },
+  lock: { locked: "Verrouillées", unlocked: "Déverrouillées", unspecified: "" },
+  game: { front_end: "Menu principal", loading: "Chargement", in_game: "En jeu", unspecified: DASH },
+  vtype: { spaceship: "Vaisseau", ground: "Véhicule terrestre", gravlev: "Gravlev", boat: "Bateau", unspecified: "" },
+};
+const tr = (map: string, v: string | null | undefined): string => (v == null ? DASH : T[map][v] ?? v.toUpperCase());
+
+// ───────────────────────── Construction des panneaux ─────────────────────────
+
+const ANN = [["pwr", "PWR"], ["wpn", "WPN"], ["thr", "THR"], ["shld", "SHLD"], ["cool", "COOL"],
+  ["qdrv", "QDRV"], ["radr", "RADR"], ["prox", "PROX"], ["hit", "HIT"], ["misl", "MISL"]] as const;
+const POWER = [["powerplants", "Centrale"], ["engines", "Moteurs"], ["weapons", "Armes"], ["coolers", "Refroid."],
+  ["shield_generators", "Boucliers"], ["shield_emitters", "Émetteurs"], ["sensors", "Capteurs"],
+  ["life_support", "Survie"], ["gravity_generators", "Gravité"]] as const;
+const IFCS = [["ifcs_coupled", "Couplé"], ["ifcs_cruise_mode", "Croisière"], ["ifcs_g_safe", "G-Safe"],
+  ["ifcs_esp", "ESP"], ["ifcs_speed_limiter", "Limiteur"], ["ifcs_proximity_assist", "Assist. prox."],
+  ["ifcs_gravity_compensation", "Comp. gravité"], ["ifcs_stability", "Stabilité"]] as const;
+
+const meter = (k: string, label: string) =>
+  `<div class="meter"><div class="mlabel"><span>${label}</span><b data-k="${k}.t">${DASH}</b></div><div class="mbar" data-k="${k}.b"><i></i></div></div>`;
+const cell = (k: string, label: string) => `<div class="cell"><span>${label}</span><b data-k="${k}">${DASH}</b></div>`;
+
+function buildPanels(): void {
+  $("grid").innerHTML = `
+  <section class="panel" data-panel="vol">
+    <h2>Vol <small data-k="flt.mode" class="tag">${DASH}</small></h2>
+    <div class="empty" data-k="flt.empty">Pas aux commandes d'un vaisseau</div>
+    <div class="body" data-k="flt.body" hidden>
+      <div class="speed"><b data-k="flt.speed">0</b><span>m/s</span><em data-k="flt.kmh">${DASH}</em></div>
+      <canvas class="compass" data-k="flt.compass" width="600" height="70"></canvas>
+      <div class="cells">
+        ${cell("flt.alt", "Altitude")}${cell("flt.ralt", "Alt. radar")}${cell("flt.vsi", "Vit. verticale")}
+        ${cell("flt.g", "Facteur G")}${cell("flt.atmo", "Densité atmo")}${cell("flt.gear", "Train")}
+      </div>
+      ${meter("flt.h2", "Hydrogène")}${meter("flt.qf", "Carburant quantique")}${meter("flt.boost", "Boost (réserve)")}
+      <div class="chips"><span class="chip" data-k="flt.landed">${DASH}</span><span class="chip" data-k="flt.boosting">BOOST</span><span class="chip" data-k="flt.spool">${DASH}</span></div>
+    </div>
+  </section>
+
+  <section class="panel" data-panel="vaisseau">
+    <h2>Vaisseau <small data-k="shp.type" class="tag"></small></h2>
+    <div class="empty" data-k="shp.empty">Aucun vaisseau</div>
+    <div class="body" data-k="shp.body" hidden>
+      <div class="shipname"><b data-k="shp.name">${DASH}</b><span data-k="shp.manu"></span></div>
+      ${meter("shp.hull", "Coque")}${meter("shp.shld", "Boucliers")}
+      <div class="faces" data-k="shp.faces">
+        <i data-k="shp.f0" class="f-front"></i><i data-k="shp.f2" class="f-left"></i>
+        <div class="hullicon"></div>
+        <i data-k="shp.f3" class="f-right"></i><i data-k="shp.f1" class="f-back"></i>
+      </div>
+      <h3>Voyants</h3>
+      <div class="lamps">${ANN.map(([k, l]) => `<span class="lamp" data-k="ann.${k}">${l}</span>`).join("")}</div>
+      <h3>Énergie</h3>
+      <div class="chips">${POWER.map(([k, l]) => `<span class="chip" data-k="pwr.${k}">${l}</span>`).join("")}</div>
+      <h3>IFCS</h3>
+      <div class="chips">${IFCS.map(([k, l]) => `<span class="chip" data-k="ifcs.${k}">${l}</span>`).join("")}</div>
+      <div class="cells two">${cell("shp.lights", "Lumières")}${cell("shp.doors", "Portes")}</div>
+    </div>
+  </section>
+
+  <section class="panel" data-panel="nav">
+    <h2>Navigation</h2>
+    <div class="loc">
+      <div class="crumbs" data-k="nav.crumbs">Position inconnue</div>
+      <div class="chips"><span class="chip" data-k="nav.armistice">${DASH}</span><span class="chip ghostchip" data-k="nav.juris"></span></div>
+    </div>
+    <h3>Saut quantique <small class="tag" data-k="qt.state">${DASH}</small></h3>
+    <div class="qt">
+      <div class="dest" data-k="qt.dest">Aucune destination</div>
+      <div class="cells two">${cell("qt.eta", "Arrivée dans")}${cell("qt.dist", "Distance restante")}</div>
+      ${meter("qt.prog", "Progression")}${meter("qt.spool", "Spool")}${meter("qt.calib", "Calibration")}
+    </div>
+    <h3>Mission suivie</h3>
+    <div class="empty small" data-k="ctr.empty">Aucune mission suivie</div>
+    <div class="contract" data-k="ctr.body" hidden>
+      <div class="ctitle" data-k="ctr.title">${DASH}</div>
+      <div class="cgiver" data-k="ctr.giver"></div>
+      <div class="cobj" data-k="ctr.obj"></div>
+      ${meter("ctr.prog", "Objectifs")}
+      <div class="cells two">${cell("ctr.time", "Temps restant")}${cell("ctr.state", "État")}</div>
+    </div>
+  </section>
+
+  <section class="panel" data-panel="perso">
+    <h2>Personnage <small class="tag" data-k="act.loco">${DASH}</small></h2>
+    <div class="empty" data-k="act.empty">Personnage absent</div>
+    <div class="body" data-k="act.body" hidden>
+      <div class="pilot"><b data-k="act.name">${DASH}</b><span class="stars" data-k="act.crime"></span></div>
+      <div class="uec"><span>Solde</span><b data-k="act.uec">${DASH}</b></div>
+      ${meter("act.health", "Santé")}${meter("act.oxy", "Oxygène")}${meter("act.hunger", "Faim")}${meter("act.thirst", "Soif")}
+      <div class="cells">
+        ${cell("act.temp", "Temp. corporelle")}${cell("act.bpm", "Rythme cardiaque")}${cell("act.grav", "Gravité")}
+        ${cell("act.press", "Pression")}${cell("act.ext", "Temp. extérieure")}${cell("act.rad", "Radiations")}
+        ${cell("act.atmo", "Atmosphère")}${cell("act.drunk", "Intoxication")}${cell("act.role", "Rôle")}
+      </div>
+      <div class="seat" data-k="act.seat"></div>
+    </div>
+  </section>`;
+  nodes.clear();
+}
+
+// ───────────────────────── Boussole ─────────────────────────
+
+function drawCompass(heading: number): void {
+  const c = el("flt.compass")[0] as HTMLCanvasElement | undefined;
+  if (!c) return;
+  const ctx = c.getContext("2d");
+  if (!ctx) return;
+  const w = c.width, h = c.height, pxPerDeg = 4;
+  ctx.clearRect(0, 0, w, h);
+  ctx.font = "600 20px 'Saira Condensed', sans-serif";
+  ctx.textAlign = "center";
+  const cards: Record<number, string> = { 0: "N", 45: "NE", 90: "E", 135: "SE", 180: "S", 225: "SO", 270: "O", 315: "NO" };
+  const start = Math.floor(heading - w / 2 / pxPerDeg);
+  for (let d = start; d <= heading + w / 2 / pxPerDeg; d++) {
+    const deg = ((d % 360) + 360) % 360;
+    const x = w / 2 + (d - heading) * pxPerDeg;
+    if (deg % 5 !== 0) continue;
+    const major = deg % 15 === 0;
+    ctx.strokeStyle = major ? "rgba(120,210,255,.9)" : "rgba(120,210,255,.35)";
+    ctx.beginPath(); ctx.moveTo(x, h - 4); ctx.lineTo(x, h - (major ? 22 : 12)); ctx.stroke();
+    if (deg % 45 === 0) { ctx.fillStyle = "#cdeeff"; ctx.fillText(cards[deg], x, 26); }
+    else if (major) { ctx.fillStyle = "rgba(160,200,225,.7)"; ctx.fillText(String(deg), x, 26); }
+  }
+  ctx.fillStyle = "#ffb347";
+  ctx.beginPath(); ctx.moveTo(w / 2 - 9, 0); ctx.lineTo(w / 2 + 9, 0); ctx.lineTo(w / 2, 12); ctx.fill();
+  ctx.fillRect(w / 2 - 1, 34, 2, h - 34);
+}
+
+// ───────────────────────── Rendu d'une trame ─────────────────────────
+
+const avail = (a: Availability | undefined): string => (!a ? "na" : !a.enabled ? "na" : a.active ? "on" : "off");
+let qtStartDist: number | null = null;
+
+function render(f: TelemetryFrame): void {
+  F = f.fields ?? {};
+  const v = f.vehicle.state;
+  const fl1 = v.flight;
+  const hasVehicle = !!(v.name || fl1);
+
+  // Barre du haut
+  $("top-game").textContent = tr("game", f.game.state) + (f.game.menu_open ? " · menu ouvert" : "");
+  const d = f.game.debug;
+  $("top-perf").textContent = d ? `${fmtInt.format(d.fps)} FPS${d.network ? ` · ${fmtInt.format(d.network.ping_ms)} ms` : ""}` : "";
+
+  // ── Vol
+  show("flt.empty", !fl1); show("flt.body", !!fl1);
+  text("flt.mode", v.master_mode ? tr("master", v.master_mode.mode) : DASH);
+  if (fl1) {
+    const ins = fl1.instruments;
+    text("flt.speed", fmtInt.format(ins.speed));
+    text("flt.kmh", `${fmtInt.format(ins.speed * 3.6)} km/h`);
+    drawCompass(ins.heading);
+    text("flt.alt", ft("alt")); text("flt.ralt", ft("radar_alt")); text("flt.vsi", ft("vsi"));
+    text("flt.g", ins.g_meter ? `${fmt1.format(ins.g_meter.current)} / ${fmt1.format(ins.g_meter.max)}` : DASH);
+    text("flt.atmo", ft("atmo_density")); text("flt.gear", tr("gear", fl1.state.gear));
+    text("flt.h2.t", ft("h2_fuel")); bar("flt.h2.b", ins.hydrogen_fuel, fl("h2_fuel"));
+    text("flt.qf.t", ins.quantum_fuel == null ? DASH : ft("qt_fuel")); bar("flt.qf.b", ins.quantum_fuel, fl("qt_fuel"));
+    text("flt.boost.t", `${fmtInt.format(ins.boost.reserves * 100)} %`);
+    bar("flt.boost.b", ins.boost.reserves, ins.boost.critical ? "critical" : "");
+    text("flt.landed", fl1.state.is_landed ? "POSÉ" : "EN VOL"); state("flt.landed", fl1.state.is_landed ? "on" : "info");
+    state("flt.boosting", ins.boost.engaged ? "warn" : "off");
+    const sp = v.master_mode?.spooled;
+    text("flt.spool", sp == null ? DASH : sp ? "MODE PRÊT" : "SPOOL…"); state("flt.spool", sp ? "on" : "warn");
+  }
+
+  // ── Vaisseau
+  show("shp.empty", !hasVehicle); show("shp.body", hasVehicle);
+  text("shp.type", tr("vtype", v.vehicle_type));
+  if (hasVehicle) {
+    text("shp.name", v.name || v.class_name || DASH);
+    text("shp.manu", v.manufacturer || "");
+    text("shp.hull.t", ft("hull")); bar("shp.hull.b", v.health, fl("hull"));
+    text("shp.shld.t", ft("shields")); bar("shp.shld.b", v.shields?.level ?? null, fl("shields"));
+    const faces = v.shields?.faces ?? [];
+    show("shp.faces", faces.length > 0);
+    for (let i = 0; i < 4; i++) {
+      // 1 face = bulle (toutes les faces), 2 = avant/arrière, 4 = quadrants
+      const val = faces.length === 1 ? faces[0] : faces.length === 2 ? faces[i === 1 ? 1 : 0] : faces[i];
+      const s = val == null ? "na" : val <= 0.01 ? "critical" : val < 0.25 ? "danger" : val < 0.5 ? "warning" : "on";
+      state(`shp.f${i}`, faces.length === 2 && i > 1 ? "na" : s);
+      for (const n of el(`shp.f${i}`)) n.style.setProperty("--o", String(0.55 + 0.45 * Math.max(0, Math.min(1, val ?? 0))));
+    }
+    const a = v.annunciators;
+    for (const [k] of ANN) state(`ann.${k}`, a ? (a as unknown as Record<string, string>)[k] : "off");
+    const p = v.power;
+    for (const [k] of POWER) state(`pwr.${k}`, p ? ((p as unknown as Record<string, boolean>)[k] ? "on" : "off") : "na");
+    const st = fl1?.settings as unknown as Record<string, Availability> | undefined;
+    for (const [k] of IFCS) state(`ifcs.${k}`, st ? avail(st[k]) : "off");
+    text("shp.lights", v.lights_enabled ? "Allumées" : "Éteintes");
+    text("shp.doors", v.doors ? [tr("door", v.doors.open_state), tr("lock", v.doors.lock_state).toLowerCase()].filter(Boolean).join(" · ") : DASH);
+  }
+
+  // ── Navigation
+  const loc = f.has_actor ? f.actor.state.location : null;
+  const crumbs = loc?.hierarchy?.map((x) => x.display_name).filter(Boolean) ?? [];
+  for (const n of el("nav.crumbs")) {
+    const html = crumbs.length ? crumbs.map((c) => `<span>${escapeHtml(c)}</span>`).join("<i>›</i>") : "Position inconnue";
+    if (n.dataset.h !== html) { n.innerHTML = html; n.dataset.h = html; }
+  }
+  text("nav.armistice", loc ? (loc.armistice_zone ? "ZONE D'ARMISTICE" : "ZONE OUVERTE") : DASH);
+  state("nav.armistice", loc ? (loc.armistice_zone ? "on" : "warn") : "off");
+  text("nav.juris", loc?.jurisdiction?.display_name ? `Juridiction : ${loc.jurisdiction.display_name}` : "");
+  show("nav.juris", !!loc?.jurisdiction?.display_name);
+
+  const q = v.quantum_travel;
+  text("qt.state", q ? tr("qt", q.state) : DASH);
+  state("qt.state", q?.state === "traveling" ? "on" : q?.state === "aligning" ? "warn" : "");
+  text("qt.dest", q?.destination?.display_name || "Aucune destination");
+  text("qt.eta", q?.eta_seconds != null ? duration(q.eta_seconds) : DASH);
+  text("qt.dist", q?.remaining_distance_m != null ? distance(q.remaining_distance_m) : DASH);
+  if (q?.state === "traveling" && q.remaining_distance_m != null) {
+    if (qtStartDist == null || q.remaining_distance_m > qtStartDist) qtStartDist = q.remaining_distance_m;
+    const r = qtStartDist > 0 ? 1 - q.remaining_distance_m / qtStartDist : 0;
+    text("qt.prog.t", `${fmtInt.format(r * 100)} %`); bar("qt.prog.b", r, "info");
+  } else {
+    if (q?.state !== "traveling") qtStartDist = null;
+    text("qt.prog.t", DASH); bar("qt.prog.b", 0);
+  }
+  text("qt.spool.t", q ? `${fmtInt.format(q.spool_ratio * 100)} %` : DASH); bar("qt.spool.b", q?.spool_ratio ?? 0, "info");
+  text("qt.calib.t", q ? `${fmtInt.format(q.calibration_ratio * 100)} %` : DASH); bar("qt.calib.b", q?.calibration_ratio ?? 0, "info");
+
+  const tc = f.has_actor ? f.actor.state.tracked_contract : null;
+  const cd = tc?.details ?? null;
+  show("ctr.empty", !cd); show("ctr.body", !!cd);
+  if (cd) {
+    text("ctr.title", cd.title || DASH);
+    text("ctr.giver", cd.giver_name ? `Donneur : ${cd.giver_name}` : "");
+    text("ctr.obj", cd.current_objective ?? "Aucun objectif visible");
+    text("ctr.prog.t", `${cd.objectives_completed} / ${cd.objectives_total}`);
+    bar("ctr.prog.b", cd.objectives_total ? cd.objectives_completed / cd.objectives_total : 0, "on");
+    if (cd.ends_at_unix_ms == null) text("ctr.time", "Illimité");
+    else {
+      const left = (cd.ends_at_unix_ms - Date.now()) / 1000;
+      text("ctr.time", left > 0 ? duration(left) : "Expirée");
+    }
+    text("ctr.state", tc?.pending ? "Mise à jour…" : "À jour");
+  }
+
+  // ── Personnage
+  const act = f.actor;
+  show("act.empty", !f.has_actor); show("act.body", f.has_actor);
+  text("act.loco", f.has_actor ? tr("loco", act.state.locomotion) : DASH);
+  if (f.has_actor) {
+    text("act.name", act.state.player_name || DASH);
+    const cs = Math.max(0, Math.min(5, act.state.crime_stat));
+    for (const n of el("act.crime")) {
+      const html = cs === 0 ? `<em>Casier vierge</em>` : `CrimeStat ${"★".repeat(cs)}<s>${"★".repeat(5 - cs)}</s>`;
+      if (n.dataset.h !== html) { n.innerHTML = html; n.dataset.h = html; }
+      n.dataset.s = cs === 0 ? "on" : cs >= 3 ? "critical" : "warning";
+    }
+    text("act.uec", `${fmtInt.format(act.state.uec_balance)} aUEC`);
+    const vt = act.vitals;
+    const g = (x: { current: number; max: number }) => (x.max > 0 ? x.current / x.max : 0);
+    text("act.health.t", ft("health")); bar("act.health.b", g(vt.health), fl("health") || "on");
+    text("act.oxy.t", ft("oxygen")); bar("act.oxy.b", g(vt.oxygen), fl("oxygen") || "info");
+    text("act.hunger.t", ft("hunger")); bar("act.hunger.b", g(vt.hunger), fl("hunger") || "on");
+    text("act.thirst.t", ft("thirst")); bar("act.thirst.b", g(vt.thirst), fl("thirst") || "on");
+    text("act.temp", ft("body_temp")); text("act.bpm", ft("heart_rate")); text("act.grav", ft("gravity"));
+    text("act.press", ft("pressure")); text("act.ext", ft("ext_temp")); text("act.rad", ft("ambient_radiation"));
+    text("act.atmo", act.environment.breathable_atmosphere ? "Respirable" : "Dangereuse");
+    text("act.drunk", (["Sobre", "Léger", "Ivre", "Overdose"])[Math.max(0, Math.min(3, Math.round(vt.intoxication_level)))] ?? DASH);
+    text("act.role", tr("role", act.state.crew_role));
+    const seat = act.state.seat_name;
+    const op = act.state.operator_mode;
+    text("act.seat", [seat ? `Siège : ${seat}` : "", op && op !== "unspecified" ? `Mode : ${tr("op", op)}` : ""].filter(Boolean).join(" · "));
+  }
+}
+
+function escapeHtml(s: string): string {
+  return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+}
+
+// ───────────────────────── Panneaux visibles et zoom ─────────────────────────
+
+const PANELS = [["vol", "Vol"], ["vaisseau", "Vaisseau"], ["nav", "Nav"], ["perso", "Perso"]] as const;
+const VIEW_KEY = "cockpit.view";
+interface View { hidden: string[]; zoom: number | null; } // zoom null = automatique
+let view: View = (() => {
+  try { const v = JSON.parse(localStorage.getItem(VIEW_KEY) ?? "{}"); return { hidden: Array.isArray(v.hidden) ? v.hidden : [], zoom: typeof v.zoom === "number" ? v.zoom : null }; }
+  catch { return { hidden: [], zoom: null }; }
+})();
+function saveView(): void { try { localStorage.setItem(VIEW_KEY, JSON.stringify(view)); } catch { /* rien */ } }
+
+function applyPanels(): void {
+  for (const [id] of PANELS) {
+    const hide = view.hidden.includes(id);
+    document.querySelector<HTMLElement>(`[data-panel="${id}"]`)!.hidden = hide;
+    document.querySelector<HTMLElement>(`[data-toggle="${id}"]`)!.dataset.s = hide ? "off" : "on";
+  }
+  fitZoom();
+}
+
+function buildToggles(): void {
+  $("toggles").innerHTML = PANELS.map(([id, l]) => `<button class="tog" data-toggle="${id}">${l}</button>`).join("");
+  $("toggles").addEventListener("click", (e) => {
+    const id = (e.target as HTMLElement).dataset.toggle;
+    if (!id) return;
+    const visible = PANELS.filter(([p]) => !view.hidden.includes(p)).length;
+    if (view.hidden.includes(id)) view.hidden = view.hidden.filter((x) => x !== id);
+    else if (visible > 1) view.hidden.push(id); // on garde au moins un panneau
+    saveView(); applyPanels();
+  });
+}
+
+const ZMIN = 0.6, ZMAX = 2.2;
+let currentZoom = 1;
+function setZoom(z: number): void {
+  currentZoom = Math.floor(Math.max(ZMIN, Math.min(ZMAX, z)) * 100) / 100;
+  $("grid").style.setProperty("zoom", String(currentZoom));
+  $("btn-zoom").textContent = view.zoom == null ? `AUTO ${Math.round(currentZoom * 100)} %` : `${Math.round(currentZoom * 100)} %`;
+  $("btn-zoom").dataset.s = view.zoom == null ? "on" : "off";
+}
+// La grille est zoomée, pas la zone qui défile : on compare la hauteur affichée de la grille à la fenêtre.
+function overflows(): boolean {
+  return $("grid").getBoundingClientRect().height > $("scroll").clientHeight + 1;
+}
+// Mode automatique : pour chaque nombre de colonnes (1 à 4), on cherche le plus grand zoom qui tient
+// dans la fenêtre sans défilement, avec des colonnes d'au moins 340 px. On garde la meilleure disposition.
+// Si rien ne tient à 85 %, on garde la disposition qui déborde le moins et on laisse défiler.
+const COL_MIN = 340;
+function setCols(c: number): void { $("grid").style.gridTemplateColumns = `repeat(${c}, minmax(0, 1fr))`; }
+function fitZoom(): void {
+  const sc = $("scroll");
+  const n = Math.max(1, PANELS.filter(([p]) => !view.hidden.includes(p)).length);
+  const W = sc.clientWidth - 28;
+  if (view.zoom != null) {
+    const c = Math.max(1, Math.min(n, Math.floor(W / view.zoom / COL_MIN)));
+    setCols(c); setZoom(view.zoom); return;
+  }
+  let best = { c: 1, z: 0.85, fits: false, ratio: Infinity };
+  for (let c = 1; c <= n; c++) {
+    const zCap = Math.min(1.8, W / (c * COL_MIN + (c - 1) * 14));
+    if (zCap < 0.85) break;
+    setCols(c);
+    setZoom(0.85);
+    if (overflows()) {
+      const ratio = $("grid").getBoundingClientRect().height / sc.clientHeight;
+      if (!best.fits && ratio < best.ratio) best = { c, z: 0.85, fits: false, ratio };
+      continue;
+    }
+    let lo = 0.85, hi = zCap; // lo tient toujours
+    for (let i = 0; i < 7; i++) { const mid = (lo + hi) / 2; setZoom(mid); if (overflows()) hi = mid; else lo = mid; }
+    if (!best.fits || lo > best.z) best = { c, z: lo, fits: true, ratio: 0 };
+  }
+  setCols(best.c); setZoom(best.z);
+}
+let fitTimer: number | undefined;
+function scheduleFit(): void { window.clearTimeout(fitTimer); fitTimer = window.setTimeout(fitZoom, 120); }
+
+function manualZoom(delta: number | null): void {
+  view.zoom = delta == null ? null : Math.max(ZMIN, Math.min(ZMAX, currentZoom + delta));
+  saveView(); fitZoom();
+}
+
+function setupView(): void {
+  buildToggles(); applyPanels();
+  window.addEventListener("resize", scheduleFit);
+  // La hauteur du contenu change (mission qui apparaît, vaisseau quitté…) : on réajuste.
+  let lastH = 0;
+  window.setInterval(() => {
+    const h = Math.round($("grid").getBoundingClientRect().height);
+    if (view.zoom == null && h !== lastH) { fitZoom(); lastH = Math.round($("grid").getBoundingClientRect().height); }
+  }, 1500);
+  window.addEventListener("wheel", (e) => {
+    if (!e.ctrlKey) return;
+    e.preventDefault(); manualZoom(e.deltaY < 0 ? 0.05 : -0.05);
+  }, { passive: false });
+  window.addEventListener("keydown", (e) => {
+    if (!e.ctrlKey) return;
+    if (e.key === "+" || e.key === "=") { e.preventDefault(); manualZoom(0.05); }
+    else if (e.key === "-") { e.preventDefault(); manualZoom(-0.05); }
+    else if (e.key === "0") { e.preventDefault(); manualZoom(null); }
+  });
+  $("btn-zoom").addEventListener("click", () => manualZoom(null));
+}
+
+// ───────────────────────── Connexion et boucle ─────────────────────────
+
+type Mode = "idle" | "connecting" | "connected" | "waiting" | "demo";
+let mode: Mode = "idle";
+let lastFrameAt = 0;
+let lastSeq = -1;
+let retryTimer: number | undefined;
+let settings = loadSettings();
+
+function setStatus(kind: "off" | "wait" | "ok" | "stale" | "demo", label: string): void {
+  $("st-dot").className = `dot ${kind}`;
+  $("st-text").textContent = label;
+  document.body.dataset.conn = kind;
+}
+
+function showLogin(on: boolean, error = ""): void {
+  $("login").hidden = !on;
+  $("login-error").textContent = error;
+  if (on) {
+    $<HTMLInputElement>("in-addr").value = settings.address;
+    $<HTMLInputElement>("in-pass").value = settings.passphrase;
+    $<HTMLInputElement>("in-remember").checked = settings.remember;
+    window.setTimeout(() => $<HTMLInputElement>("in-pass").focus(), 50);
+  }
+}
+
+async function connect(): Promise<void> {
+  if (!IS_TAURI) { startDemo(); return; }
+  window.clearTimeout(retryTimer);
+  mode = "connecting";
+  setStatus("wait", `Connexion à ${settings.address}…`);
+  try {
+    await invoke("connect", { address: settings.address, passphrase: settings.passphrase });
+    // L'événement telemetry-connected confirme la connexion.
+  } catch (e) {
+    const msg = String(e);
+    if (msg.includes("phrase de passe")) { mode = "idle"; setStatus("off", "Déconnecté"); showLogin(true, msg); return; }
+    scheduleRetry("Jeu introuvable, nouvel essai…");
+  }
+}
+
+function scheduleRetry(label: string): void {
+  mode = "waiting";
+  setStatus("wait", label);
+  window.clearTimeout(retryTimer);
+  retryTimer = window.setTimeout(() => { if (mode === "waiting") connect(); }, 3000);
+}
+
+async function disconnect(): Promise<void> {
+  window.clearTimeout(retryTimer);
+  if (IS_TAURI) await invoke("disconnect").catch(() => {});
+  mode = "idle";
+  setStatus("off", "Déconnecté");
+}
+
+function startDemo(): void {
+  window.clearTimeout(retryTimer);
+  if (IS_TAURI) invoke("disconnect").catch(() => {});
+  mode = "demo";
+  showLogin(false);
+  setStatus("demo", "Mode démo (données fictives)");
+}
+
+let lastRender = 0;
+function loop(now: number): void {
+  requestAnimationFrame(loop);
+  if (now - lastRender < 45) return; // ~20 images/s, comme le flux du jeu
+  lastRender = now;
+  if (mode === "demo") { render(demoFrame(now / 1000)); return; }
+  if (mode !== "connected") return;
+  invoke<TelemetryFrame | null>("get_latest_frame").then((f) => {
+    if (f && f.vehicle && f.actor) {
+      if (f.header.sequence !== lastSeq) { lastSeq = f.header.sequence; lastFrameAt = performance.now(); }
+      render(f);
+      setStatus("ok", `Connecté · ${settings.address}`);
+    } else if (performance.now() - lastFrameAt > 5000) {
+      setStatus("stale", lastFrameAt ? "Aucune donnée récente (menu ou chargement ?)" : "Connecté · en attente des données du jeu");
+    }
+  }).catch(() => {});
+}
+
+async function main(): Promise<void> {
+  buildPanels();
+  setupView();
+  await loadTauri();
+
+  await listen<string>("telemetry-connected", () => {
+    mode = "connected"; lastFrameAt = 0; lastSeq = -1;
+    setStatus("ok", `Connecté · ${settings.address}`);
+  });
+  await listen<{ reason: string; message: string | null }>("telemetry-disconnected", (e) => {
+    if (mode === "demo" || mode === "idle") return;
+    if (e.payload.reason === "unauthenticated") {
+      mode = "idle"; setStatus("off", "Phrase de passe refusée");
+      showLogin(true, "Le jeu a refusé la phrase de passe. Recopie-la depuis les options du jeu (elle change si tu la régénères).");
+      return;
+    }
+    scheduleRetry("Connexion perdue, nouvel essai…");
+  });
+
+  $("login-form").addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    settings = {
+      address: $<HTMLInputElement>("in-addr").value.trim() || "127.0.0.1:2942",
+      passphrase: $<HTMLInputElement>("in-pass").value.trim(),
+      remember: $<HTMLInputElement>("in-remember").checked,
+    };
+    if (!settings.passphrase) { $("login-error").textContent = "Entre la phrase de passe."; return; }
+    saveSettings(settings);
+    showLogin(false);
+    connect();
+  });
+  $("btn-demo").addEventListener("click", startDemo);
+  $("btn-show").addEventListener("click", () => {
+    const i = $<HTMLInputElement>("in-pass");
+    i.type = i.type === "password" ? "text" : "password";
+    $("btn-show").textContent = i.type === "password" ? "Voir" : "Cacher";
+  });
+  $("btn-settings").addEventListener("click", async () => { await disconnect(); showLogin(true); });
+
+  // Adresse passée en ligne de commande (--endpoint, --host, --port ou --connect) : elle prime.
+  if (IS_TAURI) {
+    const auto = await invoke<string | null>("get_autoconnect").catch(() => null);
+    if (auto) settings.address = auto;
+  }
+  const params = new URLSearchParams(location.search);
+  if (params.has("demo") || !IS_TAURI) startDemo();
+  else if (settings.passphrase && settings.remember) { showLogin(false); connect(); }
+  else showLogin(true);
+
+  requestAnimationFrame(loop);
+}
+
+main();
