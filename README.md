@@ -57,8 +57,8 @@ et plusieurs Go à cause des outils Visual Studio. À la fin, `Cockpit-telemetri
 du dossier. Ce seul fichier suffit, tu peux le copier où tu veux. Il utilise WebView2, déjà présent dans Windows 11.
 
 **B. Sur GitHub, sans rien installer :** chaque envoi sur la branche `main` compile l'exe automatiquement
-(environ 11 min). Un tag de version (`git tag v1.2.0` puis `git push origin v1.2.0`) crée en plus une Release
-avec l'exe. Onglet **Actions** > dernière exécution de « Construire l'app Windows » > artefact
+(environ 11 min). Pour une nouvelle version : **Releases** > **Draft a new release**, crée un tag (ex. `v1.2.0`)
+et publie ; l'exe y est joint automatiquement une dizaine de minutes plus tard. Onglet **Actions** > dernière exécution de « Construire l'app Windows » > artefact
 `Cockpit-telemetrie` (un zip qui contient l'exe, gardé 90 jours). Pour relancer sans modification :
 **Run workflow**.
 

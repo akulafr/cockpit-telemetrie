@@ -1,20 +1,21 @@
 # Compile Cockpit-telemetrie.exe sur un serveur Windows de GitHub.
 # - Chaque envoi sur main : exe en artefact (onglet Actions, gardé 90 jours).
-# - Chaque tag de version (ex. v1.1.0) : en plus, une Release avec l'exe à télécharger.
-#   Créer une version : git tag v1.2.0 && git push origin v1.2.0
+# - Chaque Release publiée sur GitHub (Releases > Draft a new release, tag ex. v1.2.0) :
+#   l'exe compilé est joint automatiquement à la Release.
 name: Construire l'app Windows
 
 on:
   workflow_dispatch:
   push:
     branches: [main]
-    tags: ["v*"]
+  release:
+    types: [published]
 
 jobs:
   windows:
     runs-on: windows-latest
     permissions:
-      contents: write   # nécessaire pour publier la Release (tags uniquement)
+      contents: write   # nécessaire pour joindre l'exe à la Release
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -47,12 +48,9 @@ jobs:
         with:
           name: Cockpit-telemetrie
           path: Cockpit-telemetrie.exe
-      - name: Release
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Joindre l'exe à la Release
+        if: github.event_name == 'release'
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh release create "${{ github.ref_name }}" Cockpit-telemetrie.exe `
-            --title "Cockpit télémétrie ${{ github.ref_name }}" `
-            --notes "Exe Windows prêt à lancer. Outil non officiel, non affilié à Cloud Imperium Games. Mode d'emploi : voir le README."
+        run: gh release upload "${{ github.event.release.tag_name }}" Cockpit-telemetrie.exe --clobber --repo "${{ github.repository }}"
