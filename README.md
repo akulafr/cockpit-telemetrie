@@ -1,7 +1,12 @@
 # Cockpit télémétrie
 
 Tableau de bord Windows qui affiche en direct les infos de ton vaisseau et de ton personnage dans Star Citizen.
-Il lit le service de télémétrie local du jeu, sur ton PC.
+Il lit le service de télémétrie local du jeu, sur ton PC, et peut aussi s'afficher sur un téléphone ou une
+tablette du même réseau.
+
+![Vue complète](docs/captures/bureau.png)
+
+<sub>Captures en mode démo : données fictives.</sub>
 
 **Outil non officiel, non affilié à Cloud Imperium Games.** Il est basé sur le Telemetry Viewer du
 Star Citizen SDK 5.0.4. **Lecture seule** : les commandes qui envoient des actions au jeu ont été retirées
@@ -15,6 +20,14 @@ du programme, il ne peut rien déclencher.
 | Vaisseau | Nom, constructeur, coque, boucliers (avec les faces), 10 voyants d'alerte, énergie des systèmes, IFCS, lumières, portes |
 | Navigation | Position (système › planète › lieu), zone d'armistice, juridiction, saut quantique (destination, temps, distance, progression, spool, calibration), mission suivie |
 | Personnage | Nom, CrimeStat, solde aUEC, santé, oxygène, faim, soif, température, rythme cardiaque, gravité, pression, environnement |
+
+<table><tr>
+<td><img src="docs/captures/demi-ecran.png" alt="Demi-écran" width="420"></td>
+<td><img src="docs/captures/telephone.png" alt="Téléphone" width="230"></td>
+<td><img src="docs/captures/boucliers.png" alt="Boucliers par face" width="260"></td>
+</tr><tr>
+<td align="center">Demi-écran (zoom auto)</td><td align="center">Téléphone (partage)</td><td align="center">Boucliers par face</td>
+</tr></table>
 
 **Pas de radar, de carte stellaire ni de route :** le jeu n'envoie pas ces données dans cette version de l'API.
 
@@ -38,9 +51,13 @@ Lance le jeu, puis copie la phrase de passe dans **Options > Comms, FOIP, VR & H
 et plusieurs Go à cause des outils Visual Studio. À la fin, `Cockpit-telemetrie.exe` apparaît à la racine
 du dossier. Ce seul fichier suffit, tu peux le copier où tu veux. Il utilise WebView2, déjà présent dans Windows 11.
 
-**B. Sur GitHub, sans rien installer :** mets ce dossier dans un dépôt GitHub (privé, c'est possible).
-Va dans l'onglet **Actions**, choisis « Construire l'app Windows », puis **Run workflow**. Après environ 10 min,
-télécharge l'artefact `Cockpit-telemetrie` : il contient l'exe.
+**B. Sur GitHub, sans rien installer :** chaque envoi sur la branche `main` compile l'exe automatiquement
+(environ 11 min). Onglet **Actions** > dernière exécution de « Construire l'app Windows » > artefact
+`Cockpit-telemetrie` (un zip qui contient l'exe, gardé 90 jours). Pour relancer sans modification :
+**Run workflow**.
+
+Windows SmartScreen peut avertir que l'exe n'est pas signé : « Informations complémentaires » >
+« Exécuter quand même ».
 
 ## 3. Utilisation
 
@@ -58,6 +75,8 @@ télécharge l'artefact `Cockpit-telemetrie` : il contient l'exe.
 ## Partage sur téléphone / tablette (réseau local)
 
 Bouton **Partage** dans la barre du haut, puis coche « Partager sur le réseau local ».
+
+<img src="docs/captures/partage.png" alt="Fenêtre de partage" width="420">
 
 - L'app affiche un **QR code** : scanne-le avec le téléphone, la page s'ouvre directement, déjà autorisée.
   Sinon, ouvre l'adresse affichée (ex. `http://192.168.1.20:8420`) et tape le **code d'accès à 6 chiffres**.
