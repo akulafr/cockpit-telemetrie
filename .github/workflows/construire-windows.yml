@@ -1,21 +1,23 @@
-# Compile Cockpit-telemetrie.exe sur un serveur Windows de GitHub, sans rien installer sur ton PC.
-# Onglet "Actions" du dépôt > "Construire l'app Windows" > "Run workflow", puis télécharge l'artefact.
+# Compile Cockpit-telemetrie.exe sur un serveur Windows de GitHub.
+# - Chaque envoi sur main : exe en artefact (onglet Actions, gardé 90 jours).
+# - Chaque tag de version (ex. v1.1.0) : en plus, une Release avec l'exe à télécharger.
+#   Créer une version : git tag v1.2.0 && git push origin v1.2.0
 name: Construire l'app Windows
 
 on:
   workflow_dispatch:
   push:
     branches: [main]
-
-permissions:
-  contents: read
+    tags: ["v*"]
 
 jobs:
   windows:
     runs-on: windows-latest
+    permissions:
+      contents: write   # nécessaire pour publier la Release (tags uniquement)
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -23,9 +25,13 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-pc-windows-msvc
-      - uses: arduino/setup-protoc@v3
-        with:
-          repo-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: protoc
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP "protoc"
+          Invoke-WebRequest -UseBasicParsing "https://github.com/protocolbuffers/protobuf/releases/download/v29.3/protoc-29.3-win64.zip" -OutFile "$dir.zip"
+          Expand-Archive -Force "$dir.zip" $dir
+          "PROTOC=$dir\bin\protoc.exe" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
       - name: Interface
         working-directory: app
         run: |
@@ -34,7 +40,19 @@ jobs:
       - name: Programme
         working-directory: app/src-tauri
         run: cargo build --release
-      - uses: actions/upload-artifact@v4
+      - name: Préparer l'exe
+        shell: pwsh
+        run: Copy-Item app/src-tauri/target/x86_64-pc-windows-msvc/release/cockpit-telemetrie.exe Cockpit-telemetrie.exe
+      - uses: actions/upload-artifact@v7
         with:
           name: Cockpit-telemetrie
-          path: app/src-tauri/target/x86_64-pc-windows-msvc/release/cockpit-telemetrie.exe
+          path: Cockpit-telemetrie.exe
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${{ github.ref_name }}" Cockpit-telemetrie.exe `
+            --title "Cockpit télémétrie ${{ github.ref_name }}" `
+            --notes "Exe Windows prêt à lancer. Outil non officiel, non affilié à Cloud Imperium Games. Mode d'emploi : voir le README."

@@ -44,7 +44,12 @@ Pour voir les FPS et le ping dans la barre du haut, ajoute aussi `server.game.te
 Lance le jeu, puis copie la phrase de passe dans **Options > Comms, FOIP, VR & Head Tracking**
 (bouton « Game Telemetry Passphrase »). Garde-la pour toi : elle donne accès à tes données.
 
-## 2. Obtenir l'exe (au choix)
+## 2. Obtenir l'exe
+
+**Le plus simple :** page **Releases** du dépôt (colonne de droite sur GitHub), dernière version,
+fichier `Cockpit-telemetrie.exe`. Ce seul fichier suffit.
+
+Pour compiler toi-même, au choix :
 
 **A. Sur ton PC :** double-clique sur `CONSTRUIRE.bat`. Le script installe ce qui manque
 (outils C++ de Visual Studio, Rust, Node.js, protoc), puis compile. La première fois, compte 20 à 40 min
@@ -52,7 +57,8 @@ et plusieurs Go à cause des outils Visual Studio. À la fin, `Cockpit-telemetri
 du dossier. Ce seul fichier suffit, tu peux le copier où tu veux. Il utilise WebView2, déjà présent dans Windows 11.
 
 **B. Sur GitHub, sans rien installer :** chaque envoi sur la branche `main` compile l'exe automatiquement
-(environ 11 min). Onglet **Actions** > dernière exécution de « Construire l'app Windows » > artefact
+(environ 11 min). Un tag de version (`git tag v1.2.0` puis `git push origin v1.2.0`) crée en plus une Release
+avec l'exe. Onglet **Actions** > dernière exécution de « Construire l'app Windows » > artefact
 `Cockpit-telemetrie` (un zip qui contient l'exe, gardé 90 jours). Pour relancer sans modification :
 **Run workflow**.
 
