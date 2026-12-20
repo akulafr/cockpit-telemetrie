@@ -22,6 +22,7 @@
     <div class="toggles" id="toggles" title="Afficher / masquer les panneaux"></div>
     <button id="btn-zoom" class="ghost small" title="Zoom : clic = automatique · Ctrl + molette ou Ctrl +/− pour régler · Ctrl 0 = automatique">AUTO</button>
     <div class="unofficial">Outil non officiel · non affilié à Cloud Imperium Games</div>
+    <button id="btn-game" class="ghost small" hidden>Jeu</button>
     <button id="btn-share" class="ghost small" hidden>Partage</button>
     <button id="btn-settings" class="ghost small">Connexion</button>
   </header>
@@ -32,7 +33,7 @@
     <form id="login-form" class="card">
       <h1>Connexion au jeu</h1>
       <p class="hint unoff">Outil non officiel, non affilié à Cloud Imperium Games. Lecture seule : aucune action n'est envoyée au jeu.</p>
-      <p class="hint">Active la télémétrie dans <code>user.cfg</code>
+      <p class="hint">Le plus simple : <b>Configurer le jeu automatiquement</b> ci-dessous. Sinon, active la télémétrie dans <code>user.cfg</code>
         (<code>server.game.telemetry.enabled = 1</code>), lance le jeu, puis copie la phrase de passe dans
         <b>Options &gt; Comms, FOIP, VR &amp; Head Tracking</b>.</p>
       <label>Adresse <input id="in-addr" value="127.0.0.1:2942" spellcheck="false" /></label>
@@ -42,6 +43,7 @@
       </label>
       <label class="check"><input id="in-remember" type="checkbox" checked /> Se souvenir et se connecter au démarrage</label>
       <div id="login-error" class="error"></div>
+      <button type="button" id="btn-autocfg" class="ghost" hidden>Configurer le jeu automatiquement…</button>
       <div class="row">
         <button type="submit" id="btn-connect">Se connecter</button>
         <button type="button" id="btn-demo" class="ghost">Mode démo</button>
@@ -74,6 +76,31 @@
         </div>
       </div>
       <div class="row"><button type="button" id="sh-close">Fermer</button></div>
+    </div>
+  </div>
+
+  <div id="game" class="overlay" hidden>
+    <div class="card wide">
+      <h1>Configuration du jeu</h1>
+      <p class="hint">L'app modifie le fichier <code>user.cfg</code> du dossier du jeu (celui qui contient
+        <code>Data.p4k</code>, par exemple <code>…\StarCitizen\LIVE</code>). Seules les lignes de télémétrie sont
+        touchées ; une copie <code>user.cfg.bak</code> est faite avant chaque modification.</p>
+      <label>Dossier du jeu
+        <span class="pw"><select id="g-dir"></select>
+        <button type="button" id="g-browse" class="ghost small">Parcourir…</button></span></label>
+      <div id="g-state" class="gstate"></div>
+      <label class="check"><input id="g-enabled" type="checkbox" checked /> Activer la télémétrie
+        <small>(server.game.telemetry.enabled = 1)</small></label>
+      <label class="check"><input id="g-pass" type="checkbox" checked /> Fixer la phrase de passe depuis l'app
+        <small>(plus besoin de la copier depuis le jeu)</small></label>
+      <label class="check"><input id="g-debug" type="checkbox" /> Statistiques FPS et ping
+        <small>(server.game.telemetry.debug.displayinfo = 1)</small></label>
+      <div id="g-error" class="error"></div>
+      <div id="g-ok" class="okmsg"></div>
+      <div class="row">
+        <button type="button" id="g-apply">Appliquer</button>
+        <button type="button" id="g-close" class="ghost">Fermer</button>
+      </div>
     </div>
   </div>
 

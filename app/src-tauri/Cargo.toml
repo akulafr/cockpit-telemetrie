@@ -7,6 +7,8 @@ edition = "2021"
 tauri = { version = "2", features = ["devtools"] }
 # Mémorise la taille et la position de la fenêtre entre deux lancements.
 tauri-plugin-window-state = "2"
+# Sélecteur de dossier (dossier d'installation du jeu).
+tauri-plugin-dialog = "2"
 # The SDK crates, shared with the StarDeck Stream Deck plugin.
 sc-telemetry-proto = { path = "../../crates/sc-telemetry-proto" }
 sc-telemetry-client = { path = "../../crates/sc-telemetry-client" }

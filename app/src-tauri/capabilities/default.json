@@ -1,10 +1,13 @@
 {
   "identifier": "default",
-  "description": "Lecture seule : écouter les événements du flux de télémétrie",
-  "windows": ["main"],
+  "description": "Écouter le flux de télémétrie ; choisir le dossier du jeu",
+  "windows": [
+    "main"
+  ],
   "permissions": [
     "core:default",
     "core:event:default",
-    "core:event:allow-listen"
+    "core:event:allow-listen",
+    "dialog:allow-open"
   ]
 }

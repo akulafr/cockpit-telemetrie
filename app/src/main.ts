@@ -669,6 +669,104 @@ function setupShare(): void {
   if (share.enabled) shareApply(); else showShareInfo(null);
 }
 
+// ───────────────────────── Configuration du jeu (user.cfg) ─────────────────────────
+
+const GAMEDIR_KEY = "cockpit.gamedir";
+const K_ENABLED = "server.game.telemetry.enabled";
+const K_PASS = "server.game.telemetry.passphrase";
+const K_DEBUG = "server.game.telemetry.debug.displayinfo";
+interface CfgState { dir: string; cfg_path: string; looks_like_game: boolean; cfg_exists: boolean; values: Record<string, string>; }
+interface CfgChange { key: string; value: string | null; }
+let gameState: CfgState | null = null;
+
+function gameDirSaved(): string { try { return localStorage.getItem(GAMEDIR_KEY) ?? ""; } catch { return ""; } }
+function gameDirSave(d: string): void { try { localStorage.setItem(GAMEDIR_KEY, d); } catch { /* rien */ } }
+
+function fillDirSelect(dirs: string[], selected: string): void {
+  const sel = $<HTMLSelectElement>("g-dir");
+  const all = Array.from(new Set([selected, ...dirs].filter(Boolean)));
+  sel.innerHTML = all.length
+    ? all.map((d) => `<option value="${escapeHtml(d)}"${d === selected ? " selected" : ""}>${escapeHtml(d)}</option>`).join("")
+    : `<option value="">Aucun dossier trouvé : clique sur « Parcourir… »</option>`;
+}
+
+async function showGameState(dir: string): Promise<void> {
+  $("g-error").textContent = ""; $("g-ok").textContent = "";
+  if (!dir) { gameState = null; $("g-state").innerHTML = ""; return; }
+  const st = await invoke<CfgState>("game_cfg_read", { dir });
+  gameState = st;
+  const v = st.values;
+  const yes = (k: string) => v[k] === "1";
+  $("g-state").innerHTML = [
+    st.looks_like_game ? `<span class="good">✓ Dossier du jeu reconnu (Data.p4k présent)</span>`
+      : `<span class="warn">⚠ Pas de Data.p4k ici : choisis le dossier LIVE (ou PTU), pas le dossier parent.</span>`,
+    `Fichier : <b>${escapeHtml(st.cfg_path)}</b> ${st.cfg_exists ? "" : "(sera créé)"}`,
+    `Télémétrie : <b>${yes(K_ENABLED) ? "activée" : "non activée"}</b> · Phrase de passe : <b>${v[K_PASS] ? "définie dans user.cfg" : "non définie (le jeu en génère une)"}</b> · FPS/ping : <b>${yes(K_DEBUG) ? "oui" : "non"}</b>`,
+  ].join("<br>");
+  $<HTMLInputElement>("g-debug").checked = yes(K_DEBUG);
+}
+
+async function openGameDialog(): Promise<void> {
+  $("game").hidden = false;
+  const saved = gameDirSaved();
+  fillDirSelect([], saved);
+  if (saved) await showGameState(saved);
+  const found = await invoke<string[]>("game_detect").catch(() => []);
+  const pick = saved || found[0] || "";
+  fillDirSelect(found, pick);
+  if (pick && pick !== saved) await showGameState(pick);
+}
+
+async function applyGameCfg(): Promise<void> {
+  $("g-error").textContent = ""; $("g-ok").textContent = "";
+  const dir = $<HTMLSelectElement>("g-dir").value;
+  if (!dir) { $("g-error").textContent = "Choisis d'abord le dossier du jeu."; return; }
+  const changes: CfgChange[] = [
+    { key: K_ENABLED, value: $<HTMLInputElement>("g-enabled").checked ? "1" : "0" },
+    { key: K_DEBUG, value: $<HTMLInputElement>("g-debug").checked ? "1" : null },
+  ];
+  let pass: string | null = null;
+  if ($<HTMLInputElement>("g-pass").checked) {
+    // On garde la phrase déjà présente dans user.cfg (d'autres outils, comme StarDeck, peuvent l'utiliser).
+    const existing = gameState?.dir === dir ? gameState.values[K_PASS] : undefined;
+    pass = existing && /^[\x21-\x7e]{1,128}$/.test(existing) ? existing : await invoke<string>("game_new_passphrase");
+    changes.push({ key: K_PASS, value: pass });
+  }
+  try {
+    gameState = await invoke<CfgState>("game_cfg_write", { dir, changes });
+    gameDirSave(dir);
+    await showGameState(dir);
+    if (pass) {
+      settings = { ...settings, passphrase: pass, remember: true };
+      saveSettings(settings);
+    }
+    $("g-ok").textContent = "Appliqué. Le jeu lit user.cfg au démarrage : lance-le (ou relance-le s'il tourne déjà)."
+      + (pass ? " L'app connaît la phrase de passe et se connectera toute seule." : "");
+    if (pass && (mode === "idle" || !$("login").hidden)) { showLogin(false); connect(); }
+  } catch (e) {
+    $("g-error").textContent = String(e);
+  }
+}
+
+function setupGame(): void {
+  if (!IS_TAURI) return;
+  $("btn-game").hidden = false;
+  $("btn-autocfg").hidden = false;
+  $("btn-game").addEventListener("click", openGameDialog);
+  $("btn-autocfg").addEventListener("click", () => { openGameDialog(); });
+  $("g-close").addEventListener("click", () => { $("game").hidden = true; });
+  $("g-dir").addEventListener("change", () => showGameState($<HTMLSelectElement>("g-dir").value));
+  $("g-apply").addEventListener("click", applyGameCfg);
+  $("g-browse").addEventListener("click", async () => {
+    const { open } = await import("@tauri-apps/plugin-dialog");
+    const picked = await open({ directory: true, multiple: false, title: "Dossier du jeu (LIVE, PTU…)" }).catch(() => null);
+    if (typeof picked === "string" && picked) {
+      fillDirSelect(Array.from($<HTMLSelectElement>("g-dir").options).map((o) => o.value), picked);
+      await showGameState(picked);
+    }
+  });
+}
+
 // ───────────────────────── Connexion et boucle ─────────────────────────
 
 type Mode = "idle" | "connecting" | "connected" | "waiting" | "demo" | "relay";
@@ -804,6 +902,7 @@ async function main(): Promise<void> {
     startRelayClient();
   });
   setupShare();
+  setupGame();
 
   // Adresse passée en ligne de commande (--endpoint, --host, --port ou --connect) : elle prime.
   if (IS_TAURI) {

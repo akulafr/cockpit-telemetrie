@@ -7,6 +7,7 @@
 // Modified: read-only build. The commands that send game actions are removed.
 
 mod catalog;
+mod gamecfg;
 mod grpc;
 mod relay;
 mod proto;
@@ -130,6 +131,28 @@ fn share_new_code() -> String {
     relay::new_code()
 }
 
+// ── Configuration du jeu (user.cfg) ──
+
+#[tauri::command]
+async fn game_detect() -> Vec<String> {
+    tokio::task::spawn_blocking(gamecfg::detect).await.unwrap_or_default()
+}
+
+#[tauri::command]
+fn game_cfg_read(dir: String) -> gamecfg::CfgState {
+    gamecfg::read_state(&dir)
+}
+
+#[tauri::command]
+fn game_cfg_write(dir: String, changes: Vec<gamecfg::CfgChange>) -> Result<gamecfg::CfgState, String> {
+    gamecfg::write(&dir, &changes)
+}
+
+#[tauri::command]
+fn game_new_passphrase() -> String {
+    gamecfg::new_passphrase()
+}
+
 #[tauri::command]
 fn toggle_console() -> bool {
     #[cfg(windows)]
@@ -159,11 +182,12 @@ fn toggle_console() -> bool {
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_window_state::Builder::default().build())
+        .plugin(tauri_plugin_dialog::init())
         .manage(Arc::new(Mutex::new(GrpcClient::new())) as SharedGrpcClient)
         .manage(Arc::new(std::sync::Mutex::new(None::<JsTelemetryFrame>)) as LatestFrame)
         .manage(AutoConnect(parse_autoconnect()))
         .manage(relay::SharedRelay::default())
-        .invoke_handler(tauri::generate_handler![connect, disconnect, get_latest_frame, toggle_console, get_autoconnect, get_field_catalog, share_start, share_stop, share_status, share_new_code])
+        .invoke_handler(tauri::generate_handler![connect, disconnect, get_latest_frame, toggle_console, get_autoconnect, get_field_catalog, share_start, share_stop, share_status, share_new_code, game_detect, game_cfg_read, game_cfg_write, game_new_passphrase])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

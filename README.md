@@ -33,7 +33,20 @@ du programme, il ne peut rien déclencher.
 
 ## 1. Activer la télémétrie dans le jeu
 
-Ajoute ces lignes dans le fichier `user.cfg` du dossier d'installation du jeu (crée-le s'il n'existe pas) :
+**Le plus simple :** dans l'app, bouton **Jeu** (ou « Configurer le jeu automatiquement… » à la connexion).
+L'app cherche le dossier du jeu (celui qui contient `Data.p4k`, par exemple `…\StarCitizen\LIVE`), ou tu le
+choisis avec **Parcourir…**, puis **Appliquer** écrit les réglages dans `user.cfg` :
+
+- `server.game.telemetry.enabled = 1` (télémétrie activée) ;
+- en option, une **phrase de passe fixée par l'app** (`server.game.telemetry.passphrase`) : l'app la connaît
+  et se connecte seule, sans copier-coller. Si une phrase est déjà dans `user.cfg`, elle est gardée ;
+- en option, les statistiques FPS et ping (`server.game.telemetry.debug.displayinfo = 1`).
+
+Seules ces lignes sont modifiées, et une copie `user.cfg.bak` est faite avant chaque modification. Le jeu lit
+`user.cfg` à son lancement : relance-le s'il tourne déjà. Si Windows refuse l'écriture (jeu installé dans
+`Program Files`), lance l'app une fois avec « Exécuter en tant qu'administrateur » pour appliquer.
+
+**À la main :** ajoute ces lignes dans le fichier `user.cfg` du dossier d'installation du jeu (crée-le s'il n'existe pas) :
 
 ```
 server.game.telemetry.enabled = 1
