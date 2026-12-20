@@ -116,15 +116,24 @@ h3 .tag { margin-left: 4px; }
 /* ── Vaisseau */
 .shipname b { display: block; font-size: 30px; font-weight: 700; line-height: 1.1; }
 .shipname span { color: var(--dim); font-size: 16px; }
-.faces { display: grid; grid-template-columns: 30px 70px 30px; grid-template-rows: 14px 70px 14px; gap: 4px; justify-content: center; margin: 10px 0 0; }
-.faces i { --o: 1; background: var(--green); opacity: var(--o); }
-.faces i[data-s="warning"] { background: var(--amber); }
-.faces i[data-s="danger"] { background: var(--orange); }
-.faces i[data-s="critical"] { background: var(--red); animation: blink 0.8s infinite; }
-.faces i[data-s="na"] { background: transparent; }
-.f-front { grid-column: 2; grid-row: 1; } .f-back { grid-column: 2; grid-row: 3; }
-.f-left { grid-column: 1; grid-row: 2; } .f-right { grid-column: 3; grid-row: 2; }
-.hullicon { grid-column: 2; grid-row: 2; border: 1px solid var(--line2); clip-path: polygon(50% 0, 85% 35%, 85% 100%, 15% 100%, 15% 35%); background: rgba(79, 209, 255, 0.12); }
+.shieldwrap { display: flex; justify-content: center; margin: 6px 0 0; }
+.shield { width: 100%; max-width: 280px; height: auto; overflow: visible; }
+.sh-thin { fill: none; stroke: rgba(150, 215, 245, 0.75); stroke-width: 2; }
+.sh-tick { stroke: rgba(150, 215, 245, 0.75); stroke-width: 2; }
+.sh-track { fill: none; stroke: rgba(79, 209, 255, 0.1); }
+.sh-fill { fill: none; stroke: #6cc4e6; filter: drop-shadow(0 0 4px rgba(108, 196, 230, 0.6)); transition: d 0.15s linear; }
+.sh-fill[data-s="warning"] { stroke: var(--amber); filter: drop-shadow(0 0 4px rgba(255, 179, 71, 0.6)); }
+.sh-fill[data-s="danger"] { stroke: var(--orange); filter: drop-shadow(0 0 4px rgba(255, 138, 61, 0.6)); }
+.sh-fill[data-s="critical"] { stroke: var(--red); }
+.sh-val { fill: var(--txt); font-family: var(--font); font-size: 26px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+.sh-val[data-s="warning"] { fill: var(--amber); }
+.sh-val[data-s="danger"] { fill: var(--orange); }
+.sh-val[data-s="critical"] { fill: var(--red); animation: blink 0.8s infinite; }
+.sh-hub { fill: rgba(4, 12, 20, 0.85); stroke: rgba(150, 215, 245, 0.7); stroke-width: 2; }
+.sh-lbg { fill: #08131c; }
+.sh-letter { fill: #e6f6ff; font-family: var(--font); font-size: 18px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+.sh-cross { stroke: rgba(150, 215, 245, 0.55); stroke-width: 1.2; }
+.sh-ship { fill: rgba(79, 209, 255, 0.12); stroke: rgba(150, 215, 245, 0.8); stroke-width: 1.5; stroke-linejoin: round; }
 
 /* ── Navigation */
 .crumbs { font-size: 22px; font-weight: 600; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }

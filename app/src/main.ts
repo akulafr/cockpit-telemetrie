@@ -148,11 +148,7 @@ function buildPanels(): void {
     <div class="body" data-k="shp.body" hidden>
       <div class="shipname"><b data-k="shp.name">${DASH}</b><span data-k="shp.manu"></span></div>
       ${meter("shp.hull", "Coque")}${meter("shp.shld", "Boucliers")}
-      <div class="faces" data-k="shp.faces">
-        <i data-k="shp.f0" class="f-front"></i><i data-k="shp.f2" class="f-left"></i>
-        <div class="hullicon"></div>
-        <i data-k="shp.f3" class="f-right"></i><i data-k="shp.f1" class="f-back"></i>
-      </div>
+      <div class="shieldwrap" data-k="shp.faces"><svg class="shield" id="shield-svg" viewBox="0 0 300 300" aria-label="Boucliers par face"></svg></div>
       <h3>Voyants</h3>
       <div class="lamps">${ANN.map(([k, l]) => `<span class="lamp" data-k="ann.${k}">${l}</span>`).join("")}</div>
       <h3>Énergie</h3>
@@ -232,6 +228,81 @@ function drawCompass(heading: number): void {
   ctx.fillRect(w / 2 - 1, 34, 2, h - 34);
 }
 
+// ───────────────────────── Boucliers ronds ─────────────────────────
+// Faces reçues dans l'ordre Avant, Arrière, Gauche, Droite, avec 1 (bulle), 2 (avant/arrière) ou 4 entrées.
+// Chaque face : un anneau fin extérieur, l'arc épais du niveau (il se vide vers son centre) et un anneau fin intérieur.
+
+const C = 150; // centre du dessin (viewBox 300 x 300)
+const R_OUT = 110, R_BAR = 96, R_BAR_W = 16, R_IN = 82, R_HUB = 66, R_LABEL = 134;
+interface Seg { face: number; a0: number; a1: number; }
+const LAYOUTS: Record<number, Seg[]> = {
+  // angles en degrés, 0 = avant (haut), sens horaire
+  4: [{ face: 0, a0: -40, a1: 40 }, { face: 3, a0: 50, a1: 130 }, { face: 1, a0: 140, a1: 220 }, { face: 2, a0: 230, a1: 310 }],
+  2: [{ face: 0, a0: -84, a1: 84 }, { face: 1, a0: 96, a1: 264 }],
+  1: [{ face: 0, a0: -40, a1: 40 }, { face: 0, a0: 50, a1: 130 }, { face: 0, a0: 140, a1: 220 }, { face: 0, a0: 230, a1: 310 }],
+};
+function pt(r: number, deg: number): string {
+  const a = ((deg - 90) * Math.PI) / 180;
+  return `${(C + r * Math.cos(a)).toFixed(2)} ${(C + r * Math.sin(a)).toFixed(2)}`;
+}
+function arcPath(r: number, a0: number, a1: number): string {
+  if (a1 - a0 < 0.05) return "";
+  return `M ${pt(r, a0)} A ${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${pt(r, a1)}`;
+}
+const level = (v: number): string => (v <= 0.01 ? "critical" : v < 0.25 ? "danger" : v < 0.5 ? "warning" : "on");
+
+let shieldLayout = 0;
+function buildShields(n: number): void {
+  const svg = document.getElementById("shield-svg");
+  if (!svg) return;
+  const segs = LAYOUTS[n] ?? LAYOUTS[4];
+  const showLabel = (i: number) => n !== 1 || i === 0; // bulle : un seul chiffre
+  const segHtml = segs.map((g, i) => {
+    const mid = (g.a0 + g.a1) / 2;
+    const tickA = [g.a0, g.a1].map((a) => `<path class="sh-tick" d="M ${pt(R_OUT - 5, a)} L ${pt(R_OUT + 5, a)}"/>`).join("");
+    const lbl = showLabel(i)
+      ? `<text class="sh-val" data-sv="${i}" x="${pt(R_LABEL, mid).split(" ")[0]}" y="${pt(R_LABEL, mid).split(" ")[1]}">—</text>` : "";
+    return `<g>
+      <path class="sh-thin" d="${arcPath(R_OUT, g.a0, g.a1)}"/>${tickA}
+      <path class="sh-track" d="${arcPath(R_BAR, g.a0, g.a1)}" stroke-width="${R_BAR_W}"/>
+      <path class="sh-fill" data-sf="${i}" d="" stroke-width="${R_BAR_W}"/>
+      <path class="sh-thin" d="${arcPath(R_IN, g.a0 + 3, g.a1 - 3)}"/>
+      ${lbl}</g>`;
+  }).join("");
+  const letters = (n === 2 ? [["F", 0], ["B", 180]] : [["F", 0], ["R", 90], ["B", 180], ["L", 270]]) as [string, number][];
+  const hub = `
+    <circle class="sh-hub" cx="${C}" cy="${C}" r="${R_HUB}"/>
+    ${letters.map(([l, a]) => { const [x, y] = pt(R_HUB, a).split(" "); return `<circle class="sh-lbg" cx="${x}" cy="${y}" r="10"/><text class="sh-letter" x="${x}" y="${y}">${l}</text>`; }).join("")}
+    <path class="sh-cross" d="M ${C} ${C - 46} V ${C + 46} M ${C - 46} ${C} H ${C + 46}"/>
+    <path class="sh-ship" d="M ${C} ${C - 40} L ${C + 7} ${C - 14} L ${C + 9} ${C + 2} L ${C + 34} ${C + 20} L ${C + 34} ${C + 27} L ${C + 9} ${C + 21} L ${C + 6} ${C + 34} L ${C + 15} ${C + 40} L ${C + 15} ${C + 44} L ${C} ${C + 41} L ${C - 15} ${C + 44} L ${C - 15} ${C + 40} L ${C - 6} ${C + 34} L ${C - 9} ${C + 21} L ${C - 34} ${C + 27} L ${C - 34} ${C + 20} L ${C - 9} ${C + 2} L ${C - 7} ${C - 14} Z"/>`;
+  svg.innerHTML = segHtml + hub;
+  shieldLayout = n;
+}
+function renderShields(faces: number[]): void {
+  const n = faces.length >= 4 ? 4 : faces.length >= 2 ? 2 : 1;
+  if (n !== shieldLayout) buildShields(n);
+  const svg = document.getElementById("shield-svg");
+  if (!svg) return;
+  const segs = LAYOUTS[n];
+  segs.forEach((g, i) => {
+    const v = Math.max(0, Math.min(1, faces[g.face] ?? 0));
+    const mid = (g.a0 + g.a1) / 2, half = ((g.a1 - g.a0) / 2) * v;
+    const fill = svg.querySelector<SVGPathElement>(`[data-sf="${i}"]`);
+    if (fill) {
+      const d = arcPath(R_BAR, mid - half, mid + half);
+      if (fill.getAttribute("d") !== d) fill.setAttribute("d", d);
+      const s = level(v);
+      if (fill.dataset.s !== s) fill.dataset.s = s;
+    }
+    const t = svg.querySelector<SVGTextElement>(`[data-sv="${i}"]`);
+    if (t) {
+      const txt = `${Math.round(v * 100)}`;
+      if (t.textContent !== txt) t.textContent = txt;
+      t.dataset.s = level(v);
+    }
+  });
+}
+
 // ───────────────────────── Rendu d'une trame ─────────────────────────
 
 const avail = (a: Availability | undefined): string => (!a ? "na" : !a.enabled ? "na" : a.active ? "on" : "off");
@@ -279,13 +350,7 @@ function render(f: TelemetryFrame): void {
     text("shp.shld.t", ft("shields")); bar("shp.shld.b", v.shields?.level ?? null, fl("shields"));
     const faces = v.shields?.faces ?? [];
     show("shp.faces", faces.length > 0);
-    for (let i = 0; i < 4; i++) {
-      // 1 face = bulle (toutes les faces), 2 = avant/arrière, 4 = quadrants
-      const val = faces.length === 1 ? faces[0] : faces.length === 2 ? faces[i === 1 ? 1 : 0] : faces[i];
-      const s = val == null ? "na" : val <= 0.01 ? "critical" : val < 0.25 ? "danger" : val < 0.5 ? "warning" : "on";
-      state(`shp.f${i}`, faces.length === 2 && i > 1 ? "na" : s);
-      for (const n of el(`shp.f${i}`)) n.style.setProperty("--o", String(0.55 + 0.45 * Math.max(0, Math.min(1, val ?? 0))));
-    }
+    if (faces.length > 0) renderShields(faces);
     const a = v.annunciators;
     for (const [k] of ANN) state(`ann.${k}`, a ? (a as unknown as Record<string, string>)[k] : "off");
     const p = v.power;
