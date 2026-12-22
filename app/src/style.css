@@ -140,6 +140,10 @@ h3 .tag { margin-left: 4px; }
 .sh-ship { fill: rgba(79, 209, 255, 0.12); stroke: rgba(150, 215, 245, 0.8); stroke-width: 1.5; stroke-linejoin: round; }
 
 /* ── Carte */
+.grid.tuck [data-panel="vol"] { grid-area: 1 / 1; }
+.grid.tuck [data-panel="perso"] { grid-area: 2 / 1; }
+.grid.tuck [data-panel="vaisseau"] { grid-area: 1 / 2 / span 2; }
+.grid.tuck [data-panel="nav"] { grid-area: 1 / 3 / span 2; }
 .mapsec { position: relative; margin: 0 14px 14px; overflow: hidden; border: 1px solid var(--line); box-sizing: border-box; }
 .grid[hidden] + .mapsec { margin-top: 14px; }
 .scroll:has(.grid[hidden]) .mapsec, body.mapfull .mapsec { height: calc(100% - 28px) !important; margin: 14px; }
@@ -238,6 +242,8 @@ label.check small { color: #5d7688; font-size: 13px; }
   .brand { font-size: 17px; }
   .brand span { display: none; }
   .spacer { display: none; }
+  #btn-zoom { display: none; }
+  .status { flex: 1; }
   .toggles { order: 5; width: 100%; justify-content: space-between; }
   .tog { flex: 1; }
   .grid { padding: 8px; gap: 8px; }

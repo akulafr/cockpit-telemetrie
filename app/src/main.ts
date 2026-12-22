@@ -553,7 +553,12 @@ function overflows(): boolean {
 // dans la fenêtre sans défilement, avec des colonnes d'au moins 340 px. On garde la meilleure disposition.
 // Si rien ne tient à 85 %, on garde la disposition qui déborde le moins et on laisse défiler.
 const COL_MIN = 340, MAP_MIN = 300;
-function setCols(c: number): void { $("grid").style.gridTemplateColumns = `repeat(${c}, minmax(0, 1fr))`; }
+function setCols(c: number): void {
+  $("grid").style.gridTemplateColumns = `repeat(${c}, minmax(0, 1fr))`;
+  // 4 panneaux sur 3 colonnes (demi-écran) : Personnage se range sous Vol, à la place du vide.
+  const hidden = effectiveHidden();
+  $("grid").classList.toggle("tuck", c === 3 && PANELS.every(([id]) => id === "carte" || !hidden.has(id)));
+}
 function bestLayout(n: number, W: number): { c: number; z: number; fits: boolean; ratio: number } {
   let best = { c: 1, z: 0.85, fits: false, ratio: Infinity };
   for (let c = 1; c <= n; c++) {
