@@ -8,6 +8,7 @@ import "@fontsource/saira-condensed/700.css";
 import type { TelemetryFrame, FieldReading, Availability } from "./types";
 import { demoFrame } from "./demo";
 import qrcode from "qrcode-generator";
+import { StarMap } from "./starmap";
 
 // ───────────────────────── Pont natif (Tauri) ─────────────────────────
 
@@ -111,6 +112,8 @@ const T: Record<string, Record<string, string>> = {
 };
 const tr = (map: string, v: string | null | undefined): string => (v == null ? DASH : T[map][v] ?? v.toUpperCase());
 
+let starmap: StarMap | null = null;
+
 // ───────────────────────── Construction des panneaux ─────────────────────────
 
 const ANN = [["pwr", "PWR"], ["wpn", "WPN"], ["thr", "THR"], ["shld", "SHLD"], ["cool", "COOL"],
@@ -197,8 +200,14 @@ function buildPanels(): void {
       </div>
       <div class="seat" data-k="act.seat"></div>
     </div>
+  </section>
+
+  <section class="panel mappanel" data-panel="carte">
+    <h2>Carte <small class="tag">position approximative</small></h2>
+    <div class="mapwrap"><canvas id="map-canvas"></canvas><div id="map-hud" class="maphud"></div></div>
   </section>`;
   nodes.clear();
+  starmap = new StarMap($<HTMLCanvasElement>("map-canvas"), $("map-hud"));
 }
 
 // ───────────────────────── Boussole ─────────────────────────
@@ -395,6 +404,14 @@ function render(f: TelemetryFrame): void {
   text("qt.spool.t", q ? `${fmtInt.format(q.spool_ratio * 100)} %` : DASH); bar("qt.spool.b", q?.spool_ratio ?? 0, "info");
   text("qt.calib.t", q ? `${fmtInt.format(q.calibration_ratio * 100)} %` : DASH); bar("qt.calib.b", q?.calibration_ratio ?? 0, "info");
 
+  starmap?.update(f.has_actor ? {
+    location: f.actor.state.location?.hierarchy ?? [],
+    qtState: q?.state ?? null,
+    qtDest: q?.destination ?? null,
+    qtRemainingM: q?.remaining_distance_m ?? null,
+    playerName: f.actor.state.player_name,
+  } : null);
+
   const tc = f.has_actor ? f.actor.state.tracked_contract : null;
   const cd = tc?.details ?? null;
   show("ctr.empty", !cd); show("ctr.body", !!cd);
@@ -448,7 +465,7 @@ function escapeHtml(s: string): string {
 
 // ───────────────────────── Panneaux visibles et zoom ─────────────────────────
 
-const PANELS = [["vol", "Vol"], ["vaisseau", "Vaisseau"], ["nav", "Nav"], ["perso", "Perso"]] as const;
+const PANELS = [["vol", "Vol"], ["vaisseau", "Vaisseau"], ["nav", "Nav"], ["perso", "Perso"], ["carte", "Carte"]] as const;
 const VIEW_KEY = "cockpit.view";
 // hidden = panneaux masqués à la main ; autoVehicle = masquer Vol / Vaisseau quand on n'est pas à bord.
 interface View { hidden: string[]; zoom: number | null; autoVehicle: boolean; } // zoom null = automatique

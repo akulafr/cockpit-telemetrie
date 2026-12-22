@@ -139,6 +139,29 @@ h3 .tag { margin-left: 4px; }
 .sh-cross { stroke: rgba(150, 215, 245, 0.55); stroke-width: 1.2; }
 .sh-ship { fill: rgba(79, 209, 255, 0.12); stroke: rgba(150, 215, 245, 0.8); stroke-width: 1.5; stroke-linejoin: round; }
 
+/* ── Carte */
+.mappanel { grid-column: 1 / -1; }
+.mapwrap { position: relative; height: clamp(340px, 56vh, 760px); margin: 0 -4px; border: 1px solid var(--line); overflow: hidden; }
+#map-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+#map-canvas:active { cursor: grabbing; }
+.maphud { position: absolute; inset: 0; pointer-events: none; font-family: var(--font); }
+.maphud > * { pointer-events: auto; }
+.map-tabs { position: absolute; top: 10px; left: 10px; display: flex; gap: 4px; }
+.map-tools { position: absolute; top: 10px; right: 10px; display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+.map-tab, .map-btn { font-size: 13px; padding: 4px 10px; background: rgba(4, 12, 20, 0.7); color: #7f9cb0; border: 1px solid rgba(90, 190, 240, 0.25);
+  clip-path: none; letter-spacing: 0.1em; text-transform: uppercase; backdrop-filter: blur(4px); }
+.map-tab[data-s="on"] { color: #04121b; background: var(--cyan); border-color: var(--cyan); }
+.map-btn[data-s="on"] { color: var(--amber); border-color: rgba(255, 179, 71, 0.6); }
+.map-card { position: absolute; left: 10px; bottom: 34px; min-width: 220px; max-width: 300px; padding: 10px 12px; background: rgba(4, 12, 20, 0.85);
+  border: 1px solid var(--line2); border-left: 2px solid var(--amber); backdrop-filter: blur(6px); }
+.map-card b { display: block; font-size: 19px; color: #fff; }
+.map-card span { color: var(--dim); font-size: 14px; }
+.map-card dl { margin: 8px 0 0; display: grid; grid-template-columns: auto auto; gap: 2px 12px; font-size: 14px; }
+.map-card dt { color: var(--dim); } .map-card dd { margin: 0; text-align: right; color: var(--txt); font-variant-numeric: tabular-nums; }
+.map-x { position: absolute; top: 4px; right: 4px; padding: 0 8px; font-size: 18px; background: transparent; color: var(--dim); clip-path: none; }
+.map-foot { position: absolute; left: 0; right: 0; bottom: 0; padding: 4px 10px; font-size: 12px; color: #5d7688; background: linear-gradient(transparent, rgba(3, 8, 14, 0.8)); pointer-events: none; }
+.map-status.err { color: var(--amber); }
+
 /* ── Navigation */
 .crumbs { font-size: 22px; font-weight: 600; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
 .crumbs i { color: var(--cyan); font-style: normal; opacity: 0.7; }

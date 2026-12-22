@@ -1,0 +1,576 @@
+// Carte des systèmes (Stanton, Pyro, Nyx) : vue de dessus, position du joueur, trajectoire quantique.
+//
+// Données : positions extraites des fichiers du jeu par la communauté (projet scunpacked-data du
+// Star Citizen Wiki). Elles ne sont pas incluses dans l'app : elles sont téléchargées au premier
+// affichage depuis leur source, puis gardées en cache dans le navigateur de l'app (fonctionne hors ligne).
+// La télémétrie ne donne que des noms de lieux : la position du joueur est donc celle du lieu reconnu
+// (approximative pour une planète ou une lune), et estimée le long de la trajectoire en saut quantique.
+
+const DATA_URL = "https://raw.githubusercontent.com/StarCitizenWiki/scunpacked-data/master/starmap_positions.json";
+const CACHE_KEY = "cockpit.starmap.v1";
+const REFRESH_AFTER_MS = 7 * 24 * 3600 * 1000;
+const AU = 1.495978707e11;
+
+export type Kind = "star" | "planet" | "moon" | "city" | "station" | "jump" | "outpost";
+export interface Ent { n: string; k: Kind; s: string; p: string; x: number; y: number; z: number; }
+interface Cache { at: number; ents: Ent[]; }
+
+export const SYSTEMS = [
+  { id: "stanton", name: "Stanton", star: "#fff1c9", glow: "255, 214, 140", tint: ["#0b1c2e", "#06101a"] },
+  { id: "pyro", name: "Pyro", star: "#ffb27a", glow: "255, 120, 60", tint: ["#2a0e0a", "#0e0607"] },
+  { id: "nyx", name: "Nyx", star: "#e4f0ff", glow: "170, 200, 255", tint: ["#1a1030", "#08060f"] },
+] as const;
+type SysId = (typeof SYSTEMS)[number]["id"];
+
+// ───────────────────────── Données ─────────────────────────
+
+function kindOf(type: string, name: string, hidden: boolean): Kind | null {
+  if (name.startsWith("UGF_") || /^jumppoint/i.test(name) || /wreck/i.test(name)) return null;
+  switch (type) {
+    case "Star": return "star";
+    case "Planet": return "planet";
+    case "Moon": return "moon";
+    case "LandingZone": return hidden ? null : "city";
+    case "Manmade": return hidden ? null : /^Comm Array/i.test(name) ? null : "station";
+    case "Manmade_VisibleOnInteraction": return "station";
+    case "JumpPoint": return "jump";
+    case "Outpost": return hidden ? null : "outpost";
+    default: return type === "unknown" && /Jump Point$/i.test(name) ? "jump" : null;
+  }
+}
+
+function compact(raw: { entities: Array<Record<string, unknown>> }): Ent[] {
+  const byId = new Map<string, Record<string, unknown>>();
+  for (const e of raw.entities) if (!byId.has(String(e.uuid))) byId.set(String(e.uuid), e);
+  const seen = new Set<string>(); const out: Ent[] = [];
+  for (const e of raw.entities) {
+    const id = String(e.uuid); if (seen.has(id)) continue; seen.add(id);
+    const k = kindOf(String(e.type), String(e.name), !!e.hidden);
+    if (!k) continue;
+    const parent = byId.get(String(e.parent_uuid));
+    out.push({ n: String(e.name), k, s: String(e.system), p: parent ? String(parent.name) : "",
+      x: Math.round(Number(e.x) / 1000), y: Math.round(Number(e.y) / 1000), z: Math.round(Number(e.z) / 1000) });
+  }
+  return out; // coordonnées en km
+}
+
+function readCache(): Cache | null {
+  try { const c = JSON.parse(localStorage.getItem(CACHE_KEY) ?? "null"); return c && Array.isArray(c.ents) ? c : null; }
+  catch { return null; }
+}
+
+async function download(): Promise<Cache> {
+  const r = await fetch(DATA_URL, { cache: "no-store" });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  const ents = compact(await r.json());
+  if (ents.length < 50) throw new Error("données incomplètes");
+  const c = { at: Date.now(), ents };
+  try { localStorage.setItem(CACHE_KEY, JSON.stringify(c)); } catch { /* cache plein : on garde en mémoire */ }
+  return c;
+}
+
+// ───────────────────────── Reconnaissance des lieux ─────────────────────────
+
+const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+  .replace(/\((stanton|pyro|nyx)\)/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+const KIND_RANK: Record<Kind, number> = { city: 0, station: 1, outpost: 2, moon: 3, planet: 4, jump: 5, star: 6 };
+
+export interface Fix { ent: Ent; approx: boolean; }
+
+class Locator {
+  private idx = new Map<string, Ent[]>();
+  constructor(ents: Ent[]) {
+    for (const e of ents) {
+      const keys = [norm(e.n)];
+      if (e.k === "star") keys.push(norm(e.s)); // "Stanton" = étoile et système
+      for (const key of keys) { const l = this.idx.get(key) ?? []; l.push(e); this.idx.set(key, l); }
+    }
+    for (const l of this.idx.values()) l.sort((a, b) => KIND_RANK[a.k] - KIND_RANK[b.k]);
+  }
+  private one(raw: string, sys?: string): Ent | null {
+    const q = norm(raw);
+    if (!q) return null;
+    const pick = (l?: Ent[]) => l?.find((e) => !sys || e.s === sys) ?? null;
+    let hit = pick(this.idx.get(q));
+    if (hit) return hit;
+    // Identifiants du type "Stanton_Crusader_Orison" : on essaie la fin, du plus précis au plus large.
+    const parts = q.split(" ");
+    for (let i = 1; i < parts.length && !hit; i++) hit = pick(this.idx.get(parts.slice(i).join(" ")));
+    if (hit) return hit;
+    // Nom partiel ("Green Glade" pour "HUR-L1 Green Glade Station"), seulement pour un nom assez long.
+    if (q.length >= 6) for (const [k, l] of this.idx) if (k.includes(q)) { hit = pick(l); if (hit) return hit; }
+    return null;
+  }
+  /** Lieux reçus du plus large au plus précis (système > planète > lieu). Renvoie le plus précis reconnu. */
+  resolve(names: { id: string; display_name: string }[]): Fix | null {
+    const sysName = names[0] ? norm(names[0].display_name || names[0].id) : "";
+    const sys = SYSTEMS.find((s) => norm(s.name) === sysName)?.id;
+    for (let i = names.length - 1; i >= 0; i--) {
+      for (const raw of [names[i].display_name, names[i].id]) {
+        const e = raw ? this.one(raw, sys) : null;
+        if (e) return { ent: e, approx: e.k === "planet" || e.k === "moon" || e.k === "star" };
+      }
+    }
+    return null;
+  }
+  find(raw: string | undefined, sys?: string): Ent | null { return raw ? this.one(raw, sys) : null; }
+}
+
+// ───────────────────────── Carte ─────────────────────────
+
+export interface MapInput {
+  location: { id: string; display_name: string }[];
+  qtState: string | null;
+  qtDest: { id: string; display_name: string } | null;
+  qtRemainingM: number | null;
+  playerName: string;
+}
+
+interface View { cx: number; cy: number; scale: number; } // km au centre, pixels écran par km
+
+function hashHue(s: string): number { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % 360; }
+function fmtDist(km: number): string {
+  if (km < 1000) return `${Math.round(km).toLocaleString("fr-FR")} km`;
+  if (km < 1e6) return `${(km / 1000).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} Mm`;
+  return `${(km / 1e6).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} Gm`;
+}
+
+export class StarMap {
+  private ents: Ent[] = [];
+  private loc: Locator | null = null;
+  private cacheAt = 0;
+  private sys: SysId = "stanton";
+  private view: View = { cx: 0, cy: 0, scale: 1 };
+  private target: View | null = null;
+  private follow = true;
+  private showOutposts = false;
+  private selected: Ent | null = null;
+  private player: { x: number; y: number; approx: boolean; label: string; sys: string } | null = null;
+  private lastFix: { x: number; y: number; sys: string } | null = null;
+  private qt: { ox: number; oy: number; hasOrigin: boolean; dx: number; dy: number; remKm: number; dest: string } | null = null;
+  private stars: { x: number; y: number; r: number; a: number }[] = [];
+  private dirty = true;
+  private drag: { x: number; y: number; cx: number; cy: number; moved: boolean } | null = null;
+  private pinch: { d: number; scale: number } | null = null;
+  private pointers = new Map<number, { x: number; y: number }>();
+  private ctx: CanvasRenderingContext2D;
+  private W = 0; private H = 0; private px = 1; // taille du canevas en pixels réels, pixels réels par px CSS
+
+  constructor(private canvas: HTMLCanvasElement, private hud: HTMLElement) {
+    this.ctx = canvas.getContext("2d")!;
+    this.buildHud();
+    new ResizeObserver(() => this.resize()).observe(canvas);
+    this.bindInput();
+    const tick = (t: number) => { requestAnimationFrame(tick); this.frame(t); };
+    requestAnimationFrame(tick);
+    this.load();
+  }
+
+  // ── Chargement
+  private async load(force = false): Promise<void> {
+    const c = readCache();
+    if (c && !force) this.setData(c);
+    if (!c || force || Date.now() - c.at > REFRESH_AFTER_MS) {
+      this.status(c ? "Mise à jour des données de la carte…" : "Téléchargement des données de la carte…");
+      try { this.setData(await download()); }
+      catch (e) {
+        this.status(c ? `Mise à jour impossible (${e instanceof Error ? e.message : e}) : données en cache utilisées.`
+          : "Impossible de télécharger la carte. Une connexion Internet est nécessaire au premier affichage.", true);
+        return;
+      }
+    }
+  }
+  private setData(c: Cache): void {
+    this.ents = c.ents; this.loc = new Locator(c.ents); this.cacheAt = c.at;
+    const d = new Date(c.at).toLocaleDateString("fr-FR");
+    this.status(`Données communautaires (scunpacked-data) du ${d} · ${c.ents.length} lieux`);
+    this.fitSystem(true);
+  }
+  private status(t: string, err = false): void {
+    const el = this.hud.querySelector<HTMLElement>(".map-status")!;
+    el.textContent = t; el.classList.toggle("err", err);
+  }
+
+  // ── Interface au-dessus du canevas
+  private buildHud(): void {
+    this.hud.innerHTML = `
+      <div class="map-tabs">${SYSTEMS.map((s) => `<button class="map-tab" data-sys="${s.id}">${s.name}</button>`).join("")}</div>
+      <div class="map-tools">
+        <button class="map-btn" data-act="follow" title="Centrer sur ta position et la suivre">◎ Suivre</button>
+        <button class="map-btn" data-act="fit" title="Voir tout le système">⤢ Système</button>
+        <button class="map-btn" data-act="outposts" title="Afficher les avant-postes (au zoom)">Avant-postes</button>
+        <button class="map-btn" data-act="refresh" title="Retélécharger les données de la carte">↻</button>
+      </div>
+      <div class="map-card" hidden></div>
+      <div class="map-foot"><span class="map-status"></span></div>`;
+    this.hud.addEventListener("click", (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLElement>("button");
+      if (!b) return;
+      if (b.dataset.sys) { this.sys = b.dataset.sys as SysId; this.follow = false; this.selected = null; this.fitSystem(); }
+      const act = b.dataset.act;
+      if (act === "follow") { this.follow = true; this.centerOnPlayer(); }
+      if (act === "fit") { this.follow = false; this.fitSystem(); }
+      if (act === "outposts") this.showOutposts = !this.showOutposts;
+      if (act === "refresh") this.load(true);
+      if (act === "close") this.selected = null;
+      this.dirty = true; this.syncHud();
+    });
+    this.syncHud();
+  }
+  private syncHud(): void {
+    for (const b of this.hud.querySelectorAll<HTMLElement>(".map-tab")) b.dataset.s = b.dataset.sys === this.sys ? "on" : "";
+    this.hud.querySelector<HTMLElement>('[data-act="follow"]')!.dataset.s = this.follow && this.player ? "on" : "";
+    this.hud.querySelector<HTMLElement>('[data-act="outposts"]')!.dataset.s = this.showOutposts ? "on" : "";
+    const card = this.hud.querySelector<HTMLElement>(".map-card")!;
+    const e = this.selected;
+    card.hidden = !e;
+    if (e) {
+      const KIND: Record<Kind, string> = { star: "Étoile", planet: "Planète", moon: "Lune", city: "Ville", station: "Station",
+        jump: "Point de saut", outpost: "Avant-poste" };
+      const fromStar = Math.hypot(e.x, e.y, e.z);
+      const me = this.player && this.player.sys === e.s ? Math.hypot(e.x - this.player.x, e.y - this.player.y) : null;
+      card.innerHTML = `<button class="map-x" data-act="close">×</button>
+        <b>${esc(e.n)}</b><span>${KIND[e.k]}${e.p && e.k !== "planet" ? ` · ${esc(e.p)}` : ""}</span>
+        <dl><dt>Distance à l'étoile</dt><dd>${(fromStar * 1000 / AU).toLocaleString("fr-FR", { maximumFractionDigits: 3 })} UA</dd>
+        ${me != null ? `<dt>Distance de toi</dt><dd>${this.player!.approx ? "≈ " : ""}${fmtDist(me)}</dd>` : ""}</dl>`;
+    }
+  }
+
+  // ── Position du joueur (appelé à chaque trame de télémétrie)
+  update(inp: MapInput | null): void {
+    if (!this.loc || !inp) return;
+    const fix = this.loc.resolve(inp.location);
+    const traveling = inp.qtState === "traveling";
+    const dest = inp.qtDest ? this.loc.find(inp.qtDest.display_name, fix?.ent.s) ?? this.loc.find(inp.qtDest.id, fix?.ent.s) : null;
+    if (traveling && dest && inp.qtRemainingM != null) {
+      const remKm = inp.qtRemainingM / 1000;
+      if (!this.qt || this.qt.dest !== dest.n) {
+        const o = this.lastFix && this.lastFix.sys === dest.s ? this.lastFix : null;
+        this.qt = { ox: o?.x ?? dest.x, oy: o?.y ?? dest.y, hasOrigin: !!o, dx: dest.x, dy: dest.y, remKm, dest: dest.n };
+      }
+      this.qt.remKm = remKm;
+      const vx = this.qt.ox - this.qt.dx, vy = this.qt.oy - this.qt.dy, len = Math.hypot(vx, vy);
+      if (this.qt.hasOrigin && len > 1) {
+        const f = Math.min(1, remKm / len);
+        this.player = { x: this.qt.dx + vx * f, y: this.qt.dy + vy * f, approx: true, label: `→ ${dest.n}`, sys: dest.s };
+      } else {
+        this.player = { x: dest.x, y: dest.y, approx: true, label: `→ ${dest.n} · ${fmtDist(remKm)}`, sys: dest.s };
+      }
+    } else {
+      this.qt = null;
+      if (fix) {
+        // Sur une planète ou une lune, la position exacte est inconnue : on se place sur l'astre.
+        this.player = { x: fix.ent.x, y: fix.ent.y, approx: fix.approx, label: fix.ent.n, sys: fix.ent.s };
+        if (fix.ent.k !== "star") this.lastFix = { x: fix.ent.x, y: fix.ent.y, sys: fix.ent.s };
+      } else this.player = null;
+    }
+    if (this.player && this.follow && this.player.sys !== this.sys) { this.sys = this.player.sys as SysId; this.fitSystem(); }
+    if (this.follow) this.centerOnPlayer(true);
+    this.syncHud();
+    this.dirty = true;
+  }
+
+  // ── Caméra
+  private sysEnts(): Ent[] { return this.ents.filter((e) => e.s === this.sys); }
+  private fitSystem(instant = false): void {
+    const es = this.sysEnts().filter((e) => e.k !== "outpost");
+    if (!es.length || !this.W) return;
+    // Cadrage sur la boîte englobante (la carte est souvent plus large que haute).
+    const xs = es.map((e) => e.x), ys = es.map((e) => e.y);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    const m = 1.12, pad = 40 * this.px;
+    const scale = Math.min((this.W - 2 * pad) / ((x1 - x0) * m || 1), (this.H - 2 * pad) / ((y1 - y0) * m || 1));
+    const v = { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, scale };
+    if (instant) this.view = v; else this.target = v;
+    this.dirty = true;
+  }
+  private centerOnPlayer(soft = false): void {
+    if (!this.player || this.player.sys !== this.sys) return;
+    const scale = soft ? this.view.scale : Math.max(this.view.scale, (Math.min(this.W, this.H) / 2) / 3e6);
+    this.target = { cx: this.player.x, cy: this.player.y, scale };
+  }
+  private toScreen(x: number, y: number): [number, number] {
+    return [this.W / 2 + (x - this.view.cx) * this.view.scale, this.H / 2 - (y - this.view.cy) * this.view.scale];
+  }
+  private toWorld(sx: number, sy: number): [number, number] {
+    return [this.view.cx + (sx - this.W / 2) / this.view.scale, this.view.cy - (sy - this.H / 2) / this.view.scale];
+  }
+
+  // ── Entrées : molette, glisser, pincer, cliquer
+  private evPos(e: { clientX: number; clientY: number }): [number, number] {
+    const r = this.canvas.getBoundingClientRect();
+    return [(e.clientX - r.left) * (this.W / r.width), (e.clientY - r.top) * (this.H / r.height)];
+  }
+  private zoomAt(sx: number, sy: number, f: number): void {
+    const [wx, wy] = this.toWorld(sx, sy);
+    const scale = Math.min(Math.max(this.view.scale * f, 1e-8), 0.2);
+    this.view = { scale, cx: wx - (sx - this.W / 2) / scale, cy: wy + (sy - this.H / 2) / scale };
+    this.target = null; this.dirty = true;
+  }
+  private bindInput(): void {
+    const c = this.canvas;
+    c.addEventListener("wheel", (e) => {
+      if (e.ctrlKey) return; // Ctrl + molette = zoom de l'interface
+      e.preventDefault();
+      const [x, y] = this.evPos(e); this.zoomAt(x, y, Math.exp(-e.deltaY * 0.0015));
+    }, { passive: false });
+    c.addEventListener("pointerdown", (e) => {
+      c.setPointerCapture(e.pointerId);
+      const p = this.evPos(e); this.pointers.set(e.pointerId, { x: p[0], y: p[1] });
+      if (this.pointers.size === 1) this.drag = { x: p[0], y: p[1], cx: this.view.cx, cy: this.view.cy, moved: false };
+      if (this.pointers.size === 2) {
+        const [a, b] = [...this.pointers.values()];
+        this.pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), scale: this.view.scale }; this.drag = null;
+      }
+    });
+    c.addEventListener("pointermove", (e) => {
+      if (!this.pointers.has(e.pointerId)) return;
+      const p = this.evPos(e); this.pointers.set(e.pointerId, { x: p[0], y: p[1] });
+      if (this.pinch && this.pointers.size === 2) {
+        const [a, b] = [...this.pointers.values()];
+        const f = Math.hypot(a.x - b.x, a.y - b.y) / this.pinch.d;
+        this.zoomAt((a.x + b.x) / 2, (a.y + b.y) / 2, (this.pinch.scale * f) / this.view.scale);
+        this.follow = false; this.syncHud(); return;
+      }
+      if (this.drag) {
+        const dx = p[0] - this.drag.x, dy = p[1] - this.drag.y;
+        if (Math.hypot(dx, dy) > 4 * this.px) { this.drag.moved = true; this.follow = false; this.syncHud(); }
+        if (this.drag.moved) {
+          this.view = { ...this.view, cx: this.drag.cx - dx / this.view.scale, cy: this.drag.cy + dy / this.view.scale };
+          this.target = null; this.dirty = true;
+        }
+      }
+    });
+    const end = (e: PointerEvent) => {
+      if (!this.pointers.has(e.pointerId)) return;
+      const p = this.evPos(e);
+      if (this.drag && !this.drag.moved && this.pointers.size === 1) this.pick(p[0], p[1]);
+      this.pointers.delete(e.pointerId);
+      if (this.pointers.size < 2) this.pinch = null;
+      if (this.pointers.size === 0) this.drag = null;
+    };
+    c.addEventListener("pointerup", end);
+    c.addEventListener("pointercancel", end);
+    c.addEventListener("dblclick", (e) => { const [x, y] = this.evPos(e); this.zoomAt(x, y, 3); });
+  }
+  private visibleEnts: { e: Ent; x: number; y: number }[] = [];
+  private pick(sx: number, sy: number): void {
+    let best: Ent | null = null, bd = 16 * this.px;
+    for (const v of this.visibleEnts) { const d = Math.hypot(v.x - sx, v.y - sy); if (d < bd) { bd = d; best = v.e; } }
+    this.selected = best;
+    if (best && (best.k === "planet" || best.k === "moon")) {
+      this.follow = false;
+      const kids = this.sysEnts().filter((e) => e.p === best!.n);
+      const r = Math.max(2e4, ...kids.map((k) => Math.hypot(k.x - best!.x, k.y - best!.y))) * 1.4;
+      this.target = { cx: best.x, cy: best.y, scale: (Math.min(this.W, this.H) / 2) / r };
+    }
+    this.syncHud(); this.dirty = true;
+  }
+
+  // ── Dessin
+  private resize(): void {
+    const r = this.canvas.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    const W = Math.max(1, Math.round(r.width * dpr)), H = Math.max(1, Math.round(r.height * dpr));
+    if (W === this.W && H === this.H) return;
+    const first = !this.W;
+    this.canvas.width = W; this.canvas.height = H; this.W = W; this.H = H;
+    this.px = W / Math.max(1, this.canvas.clientWidth) || dpr;
+    // Champ d'étoiles fixe (graine stable pour éviter le scintillement au redimensionnement).
+    let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    this.stars = Array.from({ length: Math.round((W * H) / (2600 * this.px * this.px)) }, () =>
+      ({ x: rnd() * W, y: rnd() * H, r: (rnd() < 0.92 ? 0.6 : 1.3) * this.px, a: 0.15 + rnd() * 0.55 }));
+    if (first) this.fitSystem(true);
+    this.dirty = true;
+  }
+
+  private frame(t: number): void {
+    if (!this.W || this.canvas.offsetParent === null) return; // panneau masqué : on ne dessine rien
+    if (this.target) {
+      const k = 0.18, v = this.view, g = this.target;
+      const ls = Math.log(v.scale) + (Math.log(g.scale) - Math.log(v.scale)) * k;
+      this.view = { cx: v.cx + (g.cx - v.cx) * k, cy: v.cy + (g.cy - v.cy) * k, scale: Math.exp(ls) };
+      if (Math.abs(Math.log(g.scale / this.view.scale)) < 0.002 && Math.hypot(g.cx - this.view.cx, g.cy - this.view.cy) * this.view.scale < 0.5) {
+        this.view = g; this.target = null;
+      }
+      this.dirty = true;
+    }
+    // Redessin continu à ~30 i/s pour l'animation du marqueur, sinon seulement si quelque chose a changé.
+    if (!this.dirty && !this.player) return;
+    if (!this.dirty && t - this.lastDraw < 33) return;
+    this.lastDraw = t; this.dirty = false;
+    this.draw(t);
+  }
+  private lastDraw = 0;
+
+  private draw(t: number): void {
+    const { ctx, W, H, px } = this;
+    const sysDef = SYSTEMS.find((s) => s.id === this.sys)!;
+    const sc = this.view.scale;
+    // Fond : dégradé teinté par système, nébuleuse et étoiles.
+    const bg = ctx.createRadialGradient(W * 0.3, H * 0.2, 0, W * 0.5, H * 0.5, Math.max(W, H));
+    bg.addColorStop(0, sysDef.tint[0]); bg.addColorStop(1, sysDef.tint[1]);
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    const neb = ctx.createRadialGradient(W * 0.75, H * 0.7, 0, W * 0.75, H * 0.7, Math.max(W, H) * 0.6);
+    neb.addColorStop(0, `rgba(${sysDef.glow}, 0.07)`); neb.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = neb; ctx.fillRect(0, 0, W, H);
+    for (const s of this.stars) { ctx.globalAlpha = s.a; ctx.fillStyle = "#cfe8ff"; ctx.fillRect(s.x, s.y, s.r, s.r); }
+    ctx.globalAlpha = 1;
+
+    const es = this.sysEnts();
+    const [ox, oy] = this.toScreen(0, 0);
+    // Anneaux de distance (UA).
+    const step = [0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1].find((a) => a * AU / 1000 * sc > 90 * px) ?? 1;
+    ctx.save();
+    ctx.setLineDash([2 * px, 6 * px]); ctx.lineWidth = px; ctx.strokeStyle = "rgba(120, 200, 240, 0.13)";
+    ctx.font = `${10 * px}px "Saira Condensed", sans-serif`; ctx.fillStyle = "rgba(140, 190, 215, 0.45)";
+    const maxR = Math.hypot(W, H) * 1.2;
+    for (let i = 1; i < 60; i++) {
+      const r = i * step * AU / 1000 * sc;
+      if (r > maxR + Math.hypot(ox - W / 2, oy - H / 2)) break;
+      ctx.beginPath(); ctx.arc(ox, oy, r, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillText(`${(i * step).toLocaleString("fr-FR")} UA`, ox + r * 0.707 + 4 * px, oy - r * 0.707 - 4 * px);
+    }
+    ctx.restore();
+
+    const labels: { x: number; y: number; w: number; h: number }[] = [];
+    const label = (txt: string, x: number, y: number, size: number, color: string, weight = 600, upper = true) => {
+      ctx.font = `${weight} ${size * px}px "Saira Condensed", sans-serif`;
+      const s = upper ? txt.toUpperCase() : txt;
+      const w = ctx.measureText(s).width + 4 * px, h = size * px * 1.2;
+      const box = { x: x - 2 * px, y: y - h * 0.8, w, h };
+      if (labels.some((b) => b.x < box.x + box.w && box.x < b.x + b.w && b.y < box.y + box.h && box.y < b.y + b.h)) return;
+      labels.push(box);
+      ctx.fillStyle = "rgba(3, 8, 14, 0.55)"; ctx.fillRect(box.x, box.y, box.w, box.h);
+      ctx.fillStyle = color; ctx.fillText(s, x, y);
+    };
+    this.visibleEnts = [];
+    const onScreen = (x: number, y: number, m = 40 * px) => x > -m && y > -m && x < W + m && y < H + m;
+    const byName = new Map(es.map((e) => [e.n, e]));
+    const offsetPx = (e: Ent) => { const p = byName.get(e.p); return p && p.k !== "star" ? Math.hypot(e.x - p.x, e.y - p.y) * sc : Infinity; };
+
+    // Orbites des planètes autour de l'étoile, et des lunes autour de leur planète quand elles sont visibles.
+    const playerBody = this.player && this.player.sys === this.sys ? this.player.label : "";
+    for (const e of es) {
+      if (e.k === "planet" && byName.get(e.p)?.k === "star") {
+        const highlight = playerBody === e.n || byName.get(playerBody)?.p === e.n;
+        // Au fort zoom, l'orbite devient une ligne quasi droite qui traverse la vue : on l'estompe.
+        const rPx = Math.hypot(e.x, e.y) * sc, fade = Math.max(0, Math.min(1, 1 - (rPx / Math.max(W, H) - 3) / 5));
+        if (fade <= 0.02) continue;
+        ctx.globalAlpha = fade;
+        ctx.strokeStyle = highlight ? "rgba(255, 179, 71, 0.45)" : "rgba(90, 190, 240, 0.28)";
+        ctx.lineWidth = (highlight ? 1.6 : 1) * px;
+        ctx.beginPath(); ctx.arc(ox, oy, rPx, 0, Math.PI * 2); ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+      if (e.k === "moon" && offsetPx(e) > 14 * px) {
+        const p = byName.get(e.p)!; const [cx, cy] = this.toScreen(p.x, p.y);
+        ctx.strokeStyle = "rgba(90, 190, 240, 0.2)"; ctx.lineWidth = px;
+        ctx.beginPath(); ctx.arc(cx, cy, offsetPx(e), 0, Math.PI * 2); ctx.stroke();
+      }
+    }
+
+    // Trajectoire quantique.
+    if (this.qt && this.player?.sys === this.sys) {
+      const [ax, ay] = this.toScreen(this.qt.ox, this.qt.oy), [bx, by] = this.toScreen(this.qt.dx, this.qt.dy);
+      const [mx, my] = this.toScreen(this.player.x, this.player.y);
+      ctx.save(); ctx.lineWidth = 2 * px; ctx.lineCap = "round";
+      if (this.qt.hasOrigin) {
+        ctx.strokeStyle = "rgba(255, 179, 71, 0.9)"; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(mx, my); ctx.stroke();
+        ctx.setLineDash([6 * px, 6 * px]); ctx.lineDashOffset = -t / 40;
+        ctx.strokeStyle = "rgba(255, 179, 71, 0.55)"; ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(bx, by); ctx.stroke();
+      } else {
+        // Point de départ inconnu : cercle des positions possibles à la distance restante.
+        ctx.setLineDash([4 * px, 6 * px]); ctx.strokeStyle = "rgba(255, 179, 71, 0.45)";
+        ctx.beginPath(); ctx.arc(bx, by, this.qt.remKm * sc, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.restore();
+      ctx.strokeStyle = "rgba(255, 179, 71, 0.9)"; ctx.lineWidth = 1.5 * px;
+      ctx.beginPath(); ctx.arc(bx, by, 9 * px, 0, Math.PI * 2); ctx.stroke();
+    }
+
+    // Corps célestes et lieux, du plus large au plus précis.
+    const order: Kind[] = ["jump", "star", "planet", "moon", "station", "city", "outpost"];
+    for (const k of order) for (const e of es) {
+      if (e.k !== k) continue;
+      const [x, y] = this.toScreen(e.x, e.y);
+      if (!onScreen(x, y)) continue;
+      const off = offsetPx(e);
+      const sel = this.selected === e;
+      if (k === "star") {
+        const g = ctx.createRadialGradient(x, y, 0, x, y, 70 * px);
+        g.addColorStop(0, `rgba(${sysDef.glow}, 0.55)`); g.addColorStop(0.25, `rgba(${sysDef.glow}, 0.18)`); g.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, 70 * px, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = sysDef.star; ctx.shadowColor = sysDef.star; ctx.shadowBlur = 18 * px;
+        ctx.beginPath(); ctx.arc(x, y, 9 * px, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
+        label(e.n, x + 14 * px, y + 4 * px, 13, sysDef.star, 700);
+      } else if (k === "planet") {
+        const hue = hashHue(e.n), r = 7 * px;
+        const g = ctx.createRadialGradient(x - r * 0.4, y - r * 0.4, r * 0.1, x, y, r);
+        g.addColorStop(0, `hsl(${hue}, 45%, 72%)`); g.addColorStop(1, `hsl(${hue}, 40%, 28%)`);
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = sel ? "#ffb347" : "rgba(160, 220, 255, 0.6)"; ctx.lineWidth = (sel ? 2 : 1) * px; ctx.stroke();
+        label(e.n, x + 11 * px, y - 8 * px, 14, "#e6f6ff", 700);
+      } else if (k === "moon") {
+        if (off < 8 * px) continue;
+        const hue = hashHue(e.n), r = 4 * px;
+        ctx.fillStyle = `hsl(${hue}, 25%, 62%)`; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+        if (sel) { ctx.strokeStyle = "#ffb347"; ctx.lineWidth = 2 * px; ctx.stroke(); }
+        label(e.n, x + 7 * px, y - 5 * px, 12, "#b9d4e3", 600);
+      } else if (k === "station") {
+        if (off < 10 * px) continue;
+        const s = 4 * px;
+        ctx.fillStyle = sel ? "#ffb347" : "#4fd1ff";
+        ctx.beginPath(); ctx.moveTo(x, y - s); ctx.lineTo(x + s, y); ctx.lineTo(x, y + s); ctx.lineTo(x - s, y); ctx.closePath(); ctx.fill();
+        if (sc * 4e5 > 60 * px || byName.get(e.p)?.k === "star") label(e.n, x + 7 * px, y + 4 * px, 11, "#7fd8ff", 500, false);
+      } else if (k === "city") {
+        if (off < 10 * px) continue;
+        ctx.fillStyle = sel ? "#ffb347" : "#5ee38a"; ctx.fillRect(x - 3 * px, y - 3 * px, 6 * px, 6 * px);
+        label(e.n, x + 7 * px, y + 4 * px, 12, "#8ff0b0", 600);
+      } else if (k === "jump") {
+        ctx.strokeStyle = "rgba(200, 160, 255, 0.85)"; ctx.lineWidth = 2 * px; ctx.shadowColor = "#b58cff"; ctx.shadowBlur = 10 * px;
+        ctx.beginPath(); ctx.arc(x, y, 6 * px, 0, Math.PI * 2); ctx.stroke(); ctx.shadowBlur = 0;
+        label(e.n.replace(/ Jump Point$/i, ""), x + 10 * px, y + 4 * px, 11, "#cdb4ff", 600, false);
+      } else if (k === "outpost") {
+        if (!this.showOutposts || off < 24 * px) continue;
+        ctx.fillStyle = sel ? "#ffb347" : "rgba(220, 230, 240, 0.75)"; ctx.fillRect(x - 1.5 * px, y - 1.5 * px, 3 * px, 3 * px);
+        if (off > 120 * px) label(e.n, x + 5 * px, y + 3 * px, 10, "#a9bccb", 500, false);
+      }
+      this.visibleEnts.push({ e, x, y });
+    }
+
+    // Marqueur du joueur : losange ambre avec onde pulsée.
+    if (this.player && this.player.sys === this.sys) {
+      const [x, y] = this.toScreen(this.player.x, this.player.y);
+      const ph = (t % 1800) / 1800;
+      ctx.strokeStyle = `rgba(255, 179, 71, ${0.7 * (1 - ph)})`; ctx.lineWidth = 2 * px;
+      ctx.beginPath(); ctx.arc(x, y, (10 + ph * 26) * px, 0, Math.PI * 2); ctx.stroke();
+      if (this.player.approx) {
+        ctx.setLineDash([3 * px, 4 * px]); ctx.strokeStyle = "rgba(255, 179, 71, 0.5)"; ctx.lineWidth = px;
+        ctx.beginPath(); ctx.arc(x, y, 16 * px, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+      }
+      const s = 7 * px;
+      ctx.fillStyle = "#ffb347"; ctx.shadowColor = "#ffb347"; ctx.shadowBlur = 14 * px;
+      ctx.beginPath(); ctx.moveTo(x, y - s); ctx.lineTo(x + s, y); ctx.lineTo(x, y + s); ctx.lineTo(x - s, y); ctx.closePath(); ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.font = `700 ${12 * px}px "Saira Condensed", sans-serif`;
+      const txt = `TOI${this.player.approx ? " ≈" : ""} · ${this.player.label}`;
+      const w = ctx.measureText(txt).width;
+      ctx.fillStyle = "rgba(20, 12, 2, 0.75)"; ctx.fillRect(x + 12 * px, y - 26 * px, w + 10 * px, 18 * px);
+      ctx.fillStyle = "#ffcf8a"; ctx.fillText(txt, x + 17 * px, y - 13 * px);
+    }
+
+    // Échelle en bas à gauche.
+    const units = [1, 2, 5].flatMap((m) => [1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9].map((u) => m * u)).sort((a, b) => a - b);
+    const unitKm = units.find((u) => u * sc > 70 * px) ?? 1e9;
+    const bw = unitKm * sc;
+    ctx.strokeStyle = "rgba(160, 210, 235, 0.7)"; ctx.lineWidth = px;
+    ctx.beginPath(); ctx.moveTo(14 * px, H - 34 * px); ctx.lineTo(14 * px + bw, H - 34 * px); ctx.stroke();
+    ctx.font = `${11 * px}px "Saira Condensed", sans-serif`; ctx.fillStyle = "rgba(160, 210, 235, 0.8)";
+    ctx.fillText(fmtDist(unitKm), 14 * px, H - 40 * px);
+  }
+}
+
+function esc(s: string): string {
+  return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+}

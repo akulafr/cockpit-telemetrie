@@ -29,7 +29,26 @@ du programme, il ne peut rien déclencher.
 <td align="center">Demi-écran (zoom auto)</td><td align="center">Téléphone (partage)</td><td align="center">Boucliers par face</td>
 </tr></table>
 
-**Pas de radar, de carte stellaire ni de route :** le jeu n'envoie pas ces données dans cette version de l'API.
+### Carte des systèmes
+
+![Carte de Stanton avec un saut quantique en cours](docs/captures/carte.png)
+
+Vue de dessus de Stanton, Pyro et Nyx : étoile, planètes, lunes, villes, stations, points de saut,
+et avant-postes au zoom. La carte suit ta position et bascule toute seule sur le système où tu es.
+
+- **Ta position est approximative** : la télémétrie ne donne que des noms de lieux. L'app te place sur le lieu
+  reconnu (station ou ville : précis ; planète ou lune : sur l'astre, marqué « ≈ »).
+- **En saut quantique**, la trajectoire est tracée du lieu de départ à la destination, et ta position est estimée
+  grâce à la distance restante.
+- Molette ou pincement pour zoomer, glisser pour se déplacer, clic sur une planète pour voir ses lunes
+  et la distance qui t'en sépare. **Suivre** recentre sur toi, **Système** montre tout le système.
+- **Données** : positions extraites des fichiers du jeu par la communauté
+  ([scunpacked-data](https://github.com/StarCitizenWiki/scunpacked-data), Star Citizen Wiki). Elles ne sont
+  **pas incluses** dans ce dépôt : l'app les télécharge au premier affichage de la carte, puis les garde en cache
+  (fonctionne hors ligne ensuite, mise à jour automatique chaque semaine ou avec ↻).
+
+**Pas de radar ni de route planifiée :** le jeu n'envoie pas ces données dans cette version de l'API. La carte ci-dessus est construite à part,
+à partir des positions des lieux.
 
 ## 1. Activer la télémétrie dans le jeu
 
