@@ -2,7 +2,7 @@
 // (variables de télémétrie documentées dans le SDK, docs/telemetry-service.md).
 //
 // Ajout à l'app. Règles : on ne touche qu'aux clés demandées, toutes les autres lignes restent
-// identiques ; une copie user.cfg.bak est faite avant chaque écriture ; l'écriture passe par un
+// identiques ; l'original est copié dans user.cfg.bak à la première écriture, puis jamais écrasé ; l'écriture passe par un
 // fichier temporaire puis un renommage, pour ne jamais laisser un user.cfg à moitié écrit.
 
 use std::collections::BTreeMap;
@@ -16,8 +16,6 @@ pub const KEYS: &[&str] = &[
     "server.game.telemetry.enabled",
     "server.game.telemetry.passphrase",
     "server.game.telemetry.debug.displayinfo",
-    "server.game.telemetry.trigger.actions.enabled",
-    "grpc.client.server.external",
 ];
 
 #[derive(Serialize)]
@@ -62,10 +60,16 @@ fn parse_line(line: &str) -> Option<(String, String)> {
     Some((k.to_ascii_lowercase(), v.trim().to_string()))
 }
 
+/// Lit le fichier octet par octet (Latin-1) : un user.cfg qui n'est pas en UTF-8 reste intact à la réécriture.
 fn read_text(path: &Path) -> std::io::Result<String> {
     let bytes = fs::read(path)?;
-    let bytes = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF][..]).unwrap_or(&bytes);
-    Ok(String::from_utf8_lossy(bytes).into_owned())
+    Ok(bytes.strip_prefix(BOM).unwrap_or(&bytes).iter().map(|&b| b as char).collect())
+}
+const BOM: &[u8] = &[0xEF, 0xBB, 0xBF];
+
+/// Inverse de read_text : chaque caractère redevient son octet d'origine.
+fn to_bytes(text: &str) -> Vec<u8> {
+    text.chars().map(|c| c as u32 as u8).collect()
 }
 
 pub fn read_state(dir: &str) -> CfgState {
@@ -120,9 +124,9 @@ fn validate(changes: &[CfgChange]) -> Result<(), String> {
             return Err(format!("Clé non prise en charge : {}", ch.key));
         }
         if let Some(v) = &ch.value {
-            let ok = !v.is_empty() && v.len() <= 128 && v.chars().all(|c| c.is_ascii_graphic()) ;
+            let ok = !v.is_empty() && v.len() <= 128 && v.trim() == v && v.chars().all(|c| c == ' ' || c.is_ascii_graphic());
             if !ok {
-                return Err(format!("Valeur invalide pour {} (1 à 128 caractères ASCII, sans espace).", ch.key));
+                return Err(format!("Valeur invalide pour {} (1 à 128 caractères ASCII, sans espace au début ni à la fin).", ch.key));
             }
         }
     }
@@ -147,11 +151,13 @@ pub fn write(dir: &str, changes: &[CfgChange]) -> Result<CfgState, String> {
             format!("Écriture impossible : {e}")
         }
     };
-    if p.is_file() {
-        fs::copy(&p, d.join("user.cfg.bak")).map_err(denied)?;
+    // La première sauvegarde est l'original : on ne l'écrase jamais.
+    let bak = d.join("user.cfg.bak");
+    if p.is_file() && !bak.exists() {
+        fs::copy(&p, &bak).map_err(denied)?;
     }
     let tmp = d.join("user.cfg.cockpit-tmp");
-    fs::write(&tmp, new.as_bytes()).map_err(denied)?;
+    fs::write(&tmp, to_bytes(&new)).map_err(denied)?;
     fs::rename(&tmp, &p).map_err(|e| {
         let _ = fs::remove_file(&tmp);
         denied(e)
@@ -239,7 +245,8 @@ mod tests {
     #[test]
     fn rejects_unknown_key_and_bad_values() {
         assert!(validate(&[ch("r_displayinfo", Some("1"))]).is_err());
-        assert!(validate(&[ch("server.game.telemetry.passphrase", Some("a b"))]).is_err());
+        assert!(validate(&[ch("server.game.telemetry.passphrase", Some(" ab"))]).is_err());
+        assert!(validate(&[ch("server.game.telemetry.passphrase", Some("a b"))]).is_ok());
         assert!(validate(&[ch("server.game.telemetry.passphrase", Some(&new_passphrase()))]).is_ok());
     }
 
@@ -253,6 +260,20 @@ mod tests {
         assert_eq!(fs::read_to_string(dir.join("user.cfg")).unwrap(), "g_language = english\r\nserver.game.telemetry.enabled = 1\r\n");
         assert!(dir.join("user.cfg.bak").is_file());
         assert!(!dir.join("user.cfg.cockpit-tmp").exists());
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn keeps_non_utf8_bytes_and_first_backup() {
+        let dir = std::env::temp_dir().join(format!("cockpit-cfg-test2-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let original = b"; r\xe9glages\r\nfoo = 1\r\n";
+        fs::write(dir.join("user.cfg"), original).unwrap();
+        let d = dir.to_str().unwrap();
+        write(d, &[ch("server.game.telemetry.enabled", Some("1"))]).unwrap();
+        write(d, &[ch("server.game.telemetry.enabled", Some("0"))]).unwrap();
+        assert!(fs::read(dir.join("user.cfg")).unwrap().starts_with(original));
+        assert_eq!(fs::read(dir.join("user.cfg.bak")).unwrap(), original);
         fs::remove_dir_all(&dir).unwrap();
     }
 }

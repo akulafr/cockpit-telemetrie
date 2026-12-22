@@ -27,7 +27,8 @@
     <button id="btn-settings" class="ghost small">Connexion</button>
   </header>
 
-  <main id="scroll" class="scroll"><div id="grid" class="grid"></div></main>
+  <main id="scroll" class="scroll"><div id="grid" class="grid"></div>
+    <section id="mapsec" class="mapsec" data-panel="carte"><canvas id="map-canvas"></canvas><div id="map-hud" class="maphud"></div></section></main>
 
   <div id="login" class="overlay">
     <form id="login-form" class="card">
@@ -42,6 +43,7 @@
         <button type="button" id="btn-show" class="ghost small">Voir</button></span>
       </label>
       <label class="check"><input id="in-remember" type="checkbox" checked /> Se souvenir et se connecter au démarrage</label>
+      <button type="button" id="btn-lic" class="linkbtn">Licences et mentions</button>
       <div id="login-error" class="error"></div>
       <button type="button" id="btn-autocfg" class="ghost" hidden>Configurer le jeu automatiquement…</button>
       <div class="row">
@@ -69,7 +71,7 @@
       <div id="sh-live" class="sharelive" hidden>
         <div id="sh-qr" class="qr"></div>
         <div>
-          <p class="hint">Scanne le QR code avec le téléphone, ou ouvre&nbsp;:</p>
+          <p class="hint">Scanne le QR code avec le téléphone. S'il ne répond pas, clique sur une autre adresse&nbsp;:</p>
           <div id="sh-urls" class="urls"></div>
           <p class="hint unoff">Au premier partage, Windows demande d'autoriser l'app dans le pare-feu :
             coche « Réseaux privés ».</p>
@@ -101,6 +103,14 @@
         <button type="button" id="g-apply">Appliquer</button>
         <button type="button" id="g-close" class="ghost">Fermer</button>
       </div>
+    </div>
+  </div>
+
+  <div id="lic" class="overlay" hidden>
+    <div class="card wide">
+      <h1>Licences</h1>
+      <pre id="lic-text"></pre>
+      <div class="row"><button type="button" id="lic-close">Fermer</button></div>
     </div>
   </div>
 

@@ -200,19 +200,17 @@ function buildPanels(): void {
       </div>
       <div class="seat" data-k="act.seat"></div>
     </div>
-  </section>
-
-  <section class="panel mappanel" data-panel="carte">
-    <h2>Carte <small class="tag">position approximative</small></h2>
-    <div class="mapwrap"><canvas id="map-canvas"></canvas><div id="map-hud" class="maphud"></div></div>
   </section>`;
   nodes.clear();
-  starmap = new StarMap($<HTMLCanvasElement>("map-canvas"), $("map-hud"));
 }
 
 // ───────────────────────── Boussole ─────────────────────────
 
+let compassKey = "";
 function drawCompass(heading: number): void {
+  const key = `${heading.toFixed(1)}|${document.fonts?.status}`;
+  if (key === compassKey) return;
+  compassKey = key;
   const c = el("flt.compass")[0] as HTMLCanvasElement | undefined;
   if (!c) return;
   const ctx = c.getContext("2d");
@@ -468,11 +466,11 @@ function escapeHtml(s: string): string {
 const PANELS = [["vol", "Vol"], ["vaisseau", "Vaisseau"], ["nav", "Nav"], ["perso", "Perso"], ["carte", "Carte"]] as const;
 const VIEW_KEY = "cockpit.view";
 // hidden = panneaux masqués à la main ; autoVehicle = masquer Vol / Vaisseau quand on n'est pas à bord.
-interface View { hidden: string[]; zoom: number | null; autoVehicle: boolean; } // zoom null = automatique
+interface View { hidden: string[]; zoom: number | null; autoVehicle: boolean; mapFull?: boolean; } // zoom null = automatique
 let view: View = (() => {
   try {
     const v = JSON.parse(localStorage.getItem(VIEW_KEY) ?? "{}");
-    return { hidden: Array.isArray(v.hidden) ? v.hidden : [], zoom: typeof v.zoom === "number" ? v.zoom : null, autoVehicle: v.autoVehicle !== false };
+    return { hidden: Array.isArray(v.hidden) ? v.hidden : [], zoom: typeof v.zoom === "number" ? v.zoom : null, autoVehicle: v.autoVehicle !== false, mapFull: !!v.mapFull };
   } catch { return { hidden: [], zoom: null, autoVehicle: true }; }
 })();
 
@@ -518,6 +516,7 @@ function applyPanels(): void {
     tog.dataset.s = view.hidden.includes(id) ? "off" : hide ? "auto" : "on";
     tog.title = tog.dataset.s === "auto" ? "Masqué automatiquement (pas à bord). Clic : masquer aussi à bord." : "";
   }
+  document.body.classList.toggle("mapfull", !!view.mapFull && !hidden.has("carte"));
   const a = document.querySelector<HTMLElement>(`[data-toggle="auto"]`);
   if (a) a.dataset.s = view.autoVehicle ? "on" : "off";
   fitZoom();
@@ -546,30 +545,23 @@ function setZoom(z: number): void {
   $("btn-zoom").dataset.s = view.zoom == null ? "on" : "off";
 }
 // La grille est zoomée, pas la zone qui défile : on compare la hauteur affichée de la grille à la fenêtre.
+let reserve = 0; // hauteur gardée pour la carte, sous les panneaux
 function overflows(): boolean {
-  return $("grid").getBoundingClientRect().height > $("scroll").clientHeight + 1;
+  return $("grid").getBoundingClientRect().height > $("scroll").clientHeight - reserve + 1;
 }
 // Mode automatique : pour chaque nombre de colonnes (1 à 4), on cherche le plus grand zoom qui tient
 // dans la fenêtre sans défilement, avec des colonnes d'au moins 340 px. On garde la meilleure disposition.
 // Si rien ne tient à 85 %, on garde la disposition qui déborde le moins et on laisse défiler.
-const COL_MIN = 340;
+const COL_MIN = 340, MAP_MIN = 300;
 function setCols(c: number): void { $("grid").style.gridTemplateColumns = `repeat(${c}, minmax(0, 1fr))`; }
-function fitZoom(): void {
-  const sc = $("scroll");
-  const n = Math.max(1, PANELS.length - effectiveHidden().size);
-  const W = sc.clientWidth - 28;
-  if (view.zoom != null) {
-    const c = Math.max(1, Math.min(n, Math.floor(W / view.zoom / COL_MIN)));
-    setCols(c); setZoom(view.zoom); return;
-  }
+function bestLayout(n: number, W: number): { c: number; z: number; fits: boolean; ratio: number } {
   let best = { c: 1, z: 0.85, fits: false, ratio: Infinity };
   for (let c = 1; c <= n; c++) {
     const zCap = Math.min(1.8, W / (c * COL_MIN + (c - 1) * 14));
     if (zCap < 0.85) break;
-    setCols(c);
-    setZoom(0.85);
+    setCols(c); setZoom(0.85);
     if (overflows()) {
-      const ratio = $("grid").getBoundingClientRect().height / sc.clientHeight;
+      const ratio = $("grid").getBoundingClientRect().height / Math.max(1, $("scroll").clientHeight - reserve);
       if (!best.fits && ratio < best.ratio) best = { c, z: 0.85, fits: false, ratio };
       continue;
     }
@@ -577,7 +569,33 @@ function fitZoom(): void {
     for (let i = 0; i < 7; i++) { const mid = (lo + hi) / 2; setZoom(mid); if (overflows()) hi = mid; else lo = mid; }
     if (!best.fits || lo > best.z) best = { c, z: lo, fits: true, ratio: 0 };
   }
-  setCols(best.c); setZoom(best.z);
+  return best;
+}
+/** Place la carte : sous les panneaux si elle tient, sinon sur sa propre page en dessous. */
+function fitMap(): void {
+  const page = $("scroll").clientHeight;
+  const left = page - Math.ceil($("grid").getBoundingClientRect().height);
+  // 85 % de la page : il reste toujours un bord pour faire défiler au doigt sur téléphone.
+  $("mapsec").style.height = `${left >= MAP_MIN ? left : Math.max(MAP_MIN, Math.round(page * 0.85))}px`;
+}
+function fitZoom(): void {
+  const sc = $("scroll"), hidden = effectiveHidden();
+  const map = !hidden.has("carte");
+  const n = PANELS.filter(([id]) => id !== "carte" && !hidden.has(id)).length;
+  $("grid").hidden = n === 0;
+  const W = sc.clientWidth - 28;
+  if (n > 0 && view.zoom != null) {
+    setCols(Math.max(1, Math.min(n, Math.floor(W / view.zoom / COL_MIN)))); setZoom(view.zoom);
+  } else if (n > 0) {
+    let best = { c: 1, z: 0.85, fits: false, ratio: Infinity };
+    for (const r of map ? [Math.max(MAP_MIN, sc.clientHeight * 0.4), MAP_MIN, 0] : [0]) {
+      reserve = r; best = bestLayout(n, W);
+      if (best.fits) break;
+    }
+    reserve = 0;
+    setCols(best.c); setZoom(best.z);
+  }
+  if (map) fitMap();
 }
 let fitTimer: number | undefined;
 function scheduleFit(): void { window.clearTimeout(fitTimer); fitTimer = window.setTimeout(fitZoom, 120); }
@@ -588,6 +606,10 @@ function manualZoom(delta: number | null): void {
 }
 
 function setupView(): void {
+  starmap = new StarMap($<HTMLCanvasElement>("map-canvas"), $("map-hud"), {
+    toggleFull: () => { view.mapFull = !view.mapFull; saveView(); applyPanels(); return !!view.mapFull; },
+    isFull: () => !!view.mapFull,
+  });
   buildToggles(); applyPanels();
   window.addEventListener("resize", scheduleFit);
   // La hauteur du contenu change (mission qui apparaît, vaisseau quitté…) : on réajuste.
@@ -632,7 +654,7 @@ async function relayFetch(path: string, init: RequestInit = {}, code = relayCode
 async function probeRelay(): Promise<number | null> {
   try {
     const r = await relayFetch("/api/v1/info");
-    return r.status === 200 || r.status === 401 ? r.status : null;
+    return [200, 401, 429].includes(r.status) ? r.status : null;
   } catch { return null; }
 }
 
@@ -656,11 +678,10 @@ function relayTick(): void {
     if (!r.ok) throw new Error(String(r.status));
     relayFailSince = 0;
     const f = (await r.json()) as TelemetryFrame | null;
-    if (f && f.vehicle && f.actor) {
-      if (f.header.sequence !== lastSeq) { lastSeq = f.header.sequence; lastFrameAt = performance.now(); }
-      if (performance.now() - lastFrameAt < 5000) { render(f); setStatus("ok", "Relais · en direct"); }
-      else setStatus("stale", "Aucune donnée récente (jeu en menu, ou app PC déconnectée)");
-    } else setStatus("stale", "Le PC n'est pas connecté au jeu");
+    if (acceptFrame(f)) setStatus("ok", "Relais · en direct");
+    else if (performance.now() - lastFrameAt > STALE_MS) {
+      setStatus("stale", f ? "Aucune donnée récente (jeu en menu, ou app PC déconnectée)" : "Le PC n'est pas connecté au jeu");
+    }
   }).catch(() => {
     if (!relayFailSince) relayFailSince = performance.now();
     if (performance.now() - relayFailSince > 2000) setStatus("wait", "PC injoignable, nouvel essai…");
@@ -689,12 +710,16 @@ function showShareInfo(info: RelayInfo | null, error = ""): void {
   $("sh-live").hidden = !info?.running;
   if (info?.running) {
     const urls = info.urls.length ? info.urls : [`http://<adresse-du-PC>:${info.port}`];
-    $("sh-urls").innerHTML = urls.map((u) => `<code>${escapeHtml(u)}</code>`).join("");
-    if (info.urls.length) {
+    const pick = (url: string) => {
+      $("sh-urls").innerHTML = urls.map((u) => `<button type="button" class="url" data-s="${u === url ? "on" : ""}" data-url="${escapeHtml(u)}">${escapeHtml(u)}</button>`).join("");
       const qr = qrcode(0, "M");
-      qr.addData(`${info.urls[0]}/?code=${info.code}`);
+      qr.addData(`${url}/?code=${info.code}`);
       qr.make();
       $("sh-qr").innerHTML = qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+    };
+    if (info.urls.length) {
+      pick(info.urls[0]);
+      $("sh-urls").onclick = (e) => { const u = (e.target as HTMLElement).dataset.url; if (u) pick(u); };
     } else $("sh-qr").innerHTML = "";
   }
 }
@@ -789,7 +814,7 @@ async function applyGameCfg(): Promise<void> {
   if ($<HTMLInputElement>("g-pass").checked) {
     // On garde la phrase déjà présente dans user.cfg (d'autres outils, comme StarDeck, peuvent l'utiliser).
     const existing = gameState?.dir === dir ? gameState.values[K_PASS] : undefined;
-    pass = existing && /^[\x21-\x7e]{1,128}$/.test(existing) ? existing : await invoke<string>("game_new_passphrase");
+    pass = existing && /^[\x21-\x7e]([\x20-\x7e]{0,126}[\x21-\x7e])?$/.test(existing) ? existing : await invoke<string>("game_new_passphrase");
     changes.push({ key: K_PASS, value: pass });
   }
   try {
@@ -837,6 +862,7 @@ let retryTimer: number | undefined;
 let settings = loadSettings();
 
 function setStatus(kind: "off" | "wait" | "ok" | "stale" | "demo", label: string): void {
+  if ($("st-text").textContent === label && document.body.dataset.conn === kind) return;
   $("st-dot").className = `dot ${kind}`;
   $("st-text").textContent = label;
   document.body.dataset.conn = kind;
@@ -890,6 +916,15 @@ function startDemo(): void {
   setStatus("demo", "Mode démo (données fictives)");
 }
 
+const STALE_MS = 5000;
+/** Affiche la trame si elle est nouvelle. Le pont natif renvoie toujours la dernière trame reçue, même ancienne. */
+function acceptFrame(f: TelemetryFrame | null): boolean {
+  if (!f || !f.vehicle || !f.actor || f.header.sequence === lastSeq) return false;
+  lastSeq = f.header.sequence; lastFrameAt = performance.now();
+  render(f);
+  return true;
+}
+
 let lastRender = 0;
 function loop(now: number): void {
   requestAnimationFrame(loop);
@@ -899,11 +934,9 @@ function loop(now: number): void {
   if (mode === "relay") { relayTick(); return; }
   if (mode !== "connected") return;
   invoke<TelemetryFrame | null>("get_latest_frame").then((f) => {
-    if (f && f.vehicle && f.actor) {
-      if (f.header.sequence !== lastSeq) { lastSeq = f.header.sequence; lastFrameAt = performance.now(); }
-      render(f);
-      setStatus("ok", `Connecté · ${settings.address}`);
-    } else if (performance.now() - lastFrameAt > 5000) {
+    const fresh = acceptFrame(f);
+    if (fresh) setStatus("ok", `Connecté · ${settings.address}`);
+    else if (performance.now() - lastFrameAt > STALE_MS) {
       setStatus("stale", lastFrameAt ? "Aucune donnée récente (menu ou chargement ?)" : "Connecté · en attente des données du jeu");
     }
   }).catch(() => {});
@@ -956,6 +989,7 @@ async function main(): Promise<void> {
     if (code.length !== 6) { $("code-error").textContent = "Le code fait 6 chiffres."; return; }
     const r = await relayFetch("/api/v1/info", {}, code).catch(() => null);
     if (!r) { $("code-error").textContent = "PC injoignable. L'app est-elle ouverte, avec le partage actif ?"; return; }
+    if (r.status === 429) { $("code-error").textContent = "Trop d'essais. Attends une minute."; return; }
     if (r.status !== 200) { $("code-error").textContent = "Code incorrect."; return; }
     relayCode = code;
     try { localStorage.setItem(RELAY_CODE_KEY, code); } catch { /* rien */ }
@@ -963,6 +997,11 @@ async function main(): Promise<void> {
   });
   setupShare();
   setupGame();
+  $("btn-lic").addEventListener("click", async () => {
+    $("lic").hidden = false;
+    $("lic-text").textContent = await fetch("./licences.txt").then((r) => r.text()).catch(() => "Texte introuvable.");
+  });
+  $("lic-close").addEventListener("click", () => { $("lic").hidden = true; });
 
   // Adresse passée en ligne de commande (--endpoint, --host, --port ou --connect) : elle prime.
   if (IS_TAURI) {

@@ -47,6 +47,7 @@ function compact(raw: { entities: Array<Record<string, unknown>> }): Ent[] {
     const id = String(e.uuid); if (seen.has(id)) continue; seen.add(id);
     const k = kindOf(String(e.type), String(e.name), !!e.hidden);
     if (!k) continue;
+    if (![e.x, e.y, e.z].every((v) => Number.isFinite(Number(v)))) continue;
     const parent = byId.get(String(e.parent_uuid));
     out.push({ n: String(e.name), k, s: String(e.system), p: parent ? String(parent.name) : "",
       x: Math.round(Number(e.x) / 1000), y: Math.round(Number(e.y) / 1000), z: Math.round(Number(e.z) / 1000) });
@@ -156,10 +157,12 @@ export class StarMap {
   private ctx: CanvasRenderingContext2D;
   private W = 0; private H = 0; private px = 1; // taille du canevas en pixels réels, pixels réels par px CSS
 
-  constructor(private canvas: HTMLCanvasElement, private hud: HTMLElement) {
+  constructor(private canvas: HTMLCanvasElement, private hud: HTMLElement,
+    private host: { toggleFull: () => boolean; isFull: () => boolean }) {
     this.ctx = canvas.getContext("2d")!;
     this.buildHud();
     new ResizeObserver(() => this.resize()).observe(canvas);
+    new IntersectionObserver((es) => { this.onScreen = es[es.length - 1].isIntersecting; this.dirty = true; }).observe(canvas);
     this.bindInput();
     const tick = (t: number) => { requestAnimationFrame(tick); this.frame(t); };
     requestAnimationFrame(tick);
@@ -199,8 +202,10 @@ export class StarMap {
         <button class="map-btn" data-act="follow" title="Centrer sur ta position et la suivre">◎ Suivre</button>
         <button class="map-btn" data-act="fit" title="Voir tout le système">⤢ Système</button>
         <button class="map-btn" data-act="outposts" title="Afficher les avant-postes (au zoom)">Avant-postes</button>
+        <button class="map-btn" data-act="full" title="Carte sur toute la fenêtre">⛶</button>
         <button class="map-btn" data-act="refresh" title="Retélécharger les données de la carte">↻</button>
       </div>
+      <div class="map-pos"></div>
       <div class="map-card" hidden></div>
       <div class="map-foot"><span class="map-status"></span></div>`;
     this.hud.addEventListener("click", (e) => {
@@ -212,15 +217,20 @@ export class StarMap {
       if (act === "fit") { this.follow = false; this.fitSystem(); }
       if (act === "outposts") this.showOutposts = !this.showOutposts;
       if (act === "refresh") this.load(true);
+      if (act === "full") this.host.toggleFull();
       if (act === "close") this.selected = null;
       this.dirty = true; this.syncHud();
     });
     this.syncHud();
   }
+  private posText = ""; private cardHtml = "";
   private syncHud(): void {
     for (const b of this.hud.querySelectorAll<HTMLElement>(".map-tab")) b.dataset.s = b.dataset.sys === this.sys ? "on" : "";
     this.hud.querySelector<HTMLElement>('[data-act="follow"]')!.dataset.s = this.follow && this.player ? "on" : "";
     this.hud.querySelector<HTMLElement>('[data-act="outposts"]')!.dataset.s = this.showOutposts ? "on" : "";
+    this.hud.querySelector<HTMLElement>('[data-act="full"]')!.dataset.s = this.host.isFull() ? "on" : "";
+    const pos = this.hud.querySelector<HTMLElement>(".map-pos")!;
+    if (pos.textContent !== this.posText) pos.textContent = this.posText;
     const card = this.hud.querySelector<HTMLElement>(".map-card")!;
     const e = this.selected;
     card.hidden = !e;
@@ -229,40 +239,54 @@ export class StarMap {
         jump: "Point de saut", outpost: "Avant-poste" };
       const fromStar = Math.hypot(e.x, e.y, e.z);
       const me = this.player && this.player.sys === e.s ? Math.hypot(e.x - this.player.x, e.y - this.player.y) : null;
-      card.innerHTML = `<button class="map-x" data-act="close">×</button>
+      const html = `<button class="map-x" data-act="close">×</button>
         <b>${esc(e.n)}</b><span>${KIND[e.k]}${e.p && e.k !== "planet" ? ` · ${esc(e.p)}` : ""}</span>
         <dl><dt>Distance à l'étoile</dt><dd>${(fromStar * 1000 / AU).toLocaleString("fr-FR", { maximumFractionDigits: 3 })} UA</dd>
         ${me != null ? `<dt>Distance de toi</dt><dd>${this.player!.approx ? "≈ " : ""}${fmtDist(me)}</dd>` : ""}</dl>`;
+      // Réécrit seulement si le contenu change : sinon le bouton × est recréé sous le clic.
+      if (html !== this.cardHtml) { card.innerHTML = html; this.cardHtml = html; }
     }
   }
 
   // ── Position du joueur (appelé à chaque trame de télémétrie)
+  private inputKey = "";
   update(inp: MapInput | null): void {
     if (!this.loc || !inp) return;
+    const key = `${this.cacheAt}|${inp.location.map((l) => l.id + l.display_name).join(">")}|${inp.qtState}|${inp.qtDest?.id}|${inp.qtRemainingM}`;
+    if (key === this.inputKey) return; // rien de neuf pour la carte
+    this.inputKey = key;
     const fix = this.loc.resolve(inp.location);
-    const traveling = inp.qtState === "traveling";
+    const raw = inp.location.map((l) => l.display_name).filter(Boolean).join(" › ");
     const dest = inp.qtDest ? this.loc.find(inp.qtDest.display_name, fix?.ent.s) ?? this.loc.find(inp.qtDest.id, fix?.ent.s) : null;
-    if (traveling && dest && inp.qtRemainingM != null) {
+    this.player = null;
+    if (inp.qtState === "traveling" && dest && inp.qtRemainingM != null) {
       const remKm = inp.qtRemainingM / 1000;
       if (!this.qt || this.qt.dest !== dest.n) {
+        // Le départ n'est retenu que si sa distance à la destination colle avec celle annoncée par le jeu.
         const o = this.lastFix && this.lastFix.sys === dest.s ? this.lastFix : null;
-        this.qt = { ox: o?.x ?? dest.x, oy: o?.y ?? dest.y, hasOrigin: !!o, dx: dest.x, dy: dest.y, remKm, dest: dest.n };
+        const len = o ? Math.hypot(o.x - dest.x, o.y - dest.y) : 0;
+        const ok = !!o && len > 1 && Math.abs(remKm / len - 1) < 0.15;
+        this.qt = { ox: ok ? o!.x : dest.x, oy: ok ? o!.y : dest.y, hasOrigin: ok, dx: dest.x, dy: dest.y, remKm, dest: dest.n };
       }
-      this.qt.remKm = remKm;
-      const vx = this.qt.ox - this.qt.dx, vy = this.qt.oy - this.qt.dy, len = Math.hypot(vx, vy);
-      if (this.qt.hasOrigin && len > 1) {
-        const f = Math.min(1, remKm / len);
-        this.player = { x: this.qt.dx + vx * f, y: this.qt.dy + vy * f, approx: true, label: `→ ${dest.n}`, sys: dest.s };
-      } else {
-        this.player = { x: dest.x, y: dest.y, approx: true, label: `→ ${dest.n} · ${fmtDist(remKm)}`, sys: dest.s };
+      const q = this.qt; q.remKm = remKm;
+      if (q.hasOrigin) {
+        const vx = q.ox - q.dx, vy = q.oy - q.dy, f = Math.min(1, remKm / Math.hypot(vx, vy));
+        this.player = { x: q.dx + vx * f, y: q.dy + vy * f, approx: true, label: `→ ${dest.n}`, sys: dest.s };
       }
+      this.posText = `→ ${dest.n} · ${fmtDist(remKm)}${q.hasOrigin ? "" : " · départ inconnu"}`;
+      if (this.follow && dest.s !== this.sys) { this.sys = dest.s as SysId; this.fitSystem(); }
     } else {
       this.qt = null;
-      if (fix) {
+      if (fix && fix.ent.k !== "star") {
         // Sur une planète ou une lune, la position exacte est inconnue : on se place sur l'astre.
         this.player = { x: fix.ent.x, y: fix.ent.y, approx: fix.approx, label: fix.ent.n, sys: fix.ent.s };
-        if (fix.ent.k !== "star") this.lastFix = { x: fix.ent.x, y: fix.ent.y, sys: fix.ent.s };
-      } else this.player = null;
+        this.lastFix = { x: fix.ent.x, y: fix.ent.y, sys: fix.ent.s };
+        this.posText = `${fix.approx ? "≈ " : ""}${raw || fix.ent.n}`;
+      } else if (fix) {
+        // Seul le système est connu (espace profond) : ne pas te dessiner sur l'étoile.
+        this.posText = `${raw} · position inconnue`;
+        if (this.follow && fix.ent.s !== this.sys) { this.sys = fix.ent.s as SysId; this.fitSystem(); }
+      } else this.posText = raw ? `${raw} · lieu absent de la carte` : "Position inconnue";
     }
     if (this.player && this.follow && this.player.sys !== this.sys) { this.sys = this.player.sys as SysId; this.fitSystem(); }
     if (this.follow) this.centerOnPlayer(true);
@@ -271,7 +295,14 @@ export class StarMap {
   }
 
   // ── Caméra
-  private sysEnts(): Ent[] { return this.ents.filter((e) => e.s === this.sys); }
+  private sysEnts(): Ent[] {
+    const key = `${this.sys}|${this.cacheAt}|${this.ents.length}`;
+    if (key !== this.listKey) {
+      this.listKey = key; this.list = this.ents.filter((e) => e.s === this.sys);
+      this.names = new Map(this.list.map((e) => [e.n, e]));
+    }
+    return this.list;
+  }
   private fitSystem(instant = false): void {
     const es = this.sysEnts().filter((e) => e.k !== "outpost");
     if (!es.length || !this.W) return;
@@ -373,7 +404,7 @@ export class StarMap {
     const dpr = window.devicePixelRatio || 1;
     const W = Math.max(1, Math.round(r.width * dpr)), H = Math.max(1, Math.round(r.height * dpr));
     if (W === this.W && H === this.H) return;
-    const first = !this.W;
+    const first = this.W < 2;
     this.canvas.width = W; this.canvas.height = H; this.W = W; this.H = H;
     this.px = W / Math.max(1, this.canvas.clientWidth) || dpr;
     // Champ d'étoiles fixe (graine stable pour éviter le scintillement au redimensionnement).
@@ -385,7 +416,7 @@ export class StarMap {
   }
 
   private frame(t: number): void {
-    if (!this.W || this.canvas.offsetParent === null) return; // panneau masqué : on ne dessine rien
+    if (this.W < 2 || !this.onScreen || document.hidden || this.canvas.offsetParent === null) return; // invisible : on ne dessine rien
     if (this.target) {
       const k = 0.18, v = this.view, g = this.target;
       const ls = Math.log(v.scale) + (Math.log(g.scale) - Math.log(v.scale)) * k;
@@ -395,27 +426,41 @@ export class StarMap {
       }
       this.dirty = true;
     }
-    // Redessin continu à ~30 i/s pour l'animation du marqueur, sinon seulement si quelque chose a changé.
+    // Au repos, seul le marqueur est animé.
+    const moving = !!this.target || !!this.drag || !!this.pinch;
     if (!this.dirty && !this.player) return;
-    if (!this.dirty && t - this.lastDraw < 33) return;
+    if (!moving && t - this.lastDraw < 66) return; // ~15 i/s au repos, fluide pendant un déplacement
     this.lastDraw = t; this.dirty = false;
     this.draw(t);
   }
   private lastDraw = 0;
+  private onScreen = true;
+  private bg: HTMLCanvasElement | null = null; private bgSys = "";
+  private list: Ent[] = []; private listKey = ""; private names = new Map<string, Ent>();
+
+  /** Fond (dégradé, nébuleuse, étoiles) dessiné une seule fois par système et par taille. */
+  private background(def: (typeof SYSTEMS)[number]): HTMLCanvasElement {
+    const { W, H } = this, key = `${def.id}|${W}|${H}`;
+    if (this.bg && this.bgSys === key) return this.bg;
+    const c = this.bg ?? document.createElement("canvas"); c.width = W; c.height = H;
+    const g = c.getContext("2d")!;
+    const base = g.createRadialGradient(W * 0.3, H * 0.2, 0, W * 0.5, H * 0.5, Math.max(W, H));
+    base.addColorStop(0, def.tint[0]); base.addColorStop(1, def.tint[1]);
+    g.fillStyle = base; g.fillRect(0, 0, W, H);
+    const neb = g.createRadialGradient(W * 0.75, H * 0.7, 0, W * 0.75, H * 0.7, Math.max(W, H) * 0.6);
+    neb.addColorStop(0, `rgba(${def.glow}, 0.07)`); neb.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = neb; g.fillRect(0, 0, W, H);
+    g.fillStyle = "#cfe8ff";
+    for (const s of this.stars) { g.globalAlpha = s.a; g.fillRect(s.x, s.y, s.r, s.r); }
+    this.bg = c; this.bgSys = key;
+    return c;
+  }
 
   private draw(t: number): void {
     const { ctx, W, H, px } = this;
     const sysDef = SYSTEMS.find((s) => s.id === this.sys)!;
     const sc = this.view.scale;
-    // Fond : dégradé teinté par système, nébuleuse et étoiles.
-    const bg = ctx.createRadialGradient(W * 0.3, H * 0.2, 0, W * 0.5, H * 0.5, Math.max(W, H));
-    bg.addColorStop(0, sysDef.tint[0]); bg.addColorStop(1, sysDef.tint[1]);
-    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
-    const neb = ctx.createRadialGradient(W * 0.75, H * 0.7, 0, W * 0.75, H * 0.7, Math.max(W, H) * 0.6);
-    neb.addColorStop(0, `rgba(${sysDef.glow}, 0.07)`); neb.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.fillStyle = neb; ctx.fillRect(0, 0, W, H);
-    for (const s of this.stars) { ctx.globalAlpha = s.a; ctx.fillStyle = "#cfe8ff"; ctx.fillRect(s.x, s.y, s.r, s.r); }
-    ctx.globalAlpha = 1;
+    ctx.drawImage(this.background(sysDef), 0, 0);
 
     const es = this.sysEnts();
     const [ox, oy] = this.toScreen(0, 0);
@@ -446,7 +491,7 @@ export class StarMap {
     };
     this.visibleEnts = [];
     const onScreen = (x: number, y: number, m = 40 * px) => x > -m && y > -m && x < W + m && y < H + m;
-    const byName = new Map(es.map((e) => [e.n, e]));
+    const byName = this.names;
     const offsetPx = (e: Ent) => { const p = byName.get(e.p); return p && p.k !== "star" ? Math.hypot(e.x - p.x, e.y - p.y) * sc : Infinity; };
 
     // Orbites des planètes autour de l'étoile, et des lunes autour de leur planète quand elles sont visibles.
@@ -471,9 +516,9 @@ export class StarMap {
     }
 
     // Trajectoire quantique.
-    if (this.qt && this.player?.sys === this.sys) {
+    if (this.qt && this.names.has(this.qt.dest)) {
       const [ax, ay] = this.toScreen(this.qt.ox, this.qt.oy), [bx, by] = this.toScreen(this.qt.dx, this.qt.dy);
-      const [mx, my] = this.toScreen(this.player.x, this.player.y);
+      const [mx, my] = this.player ? this.toScreen(this.player.x, this.player.y) : [bx, by];
       ctx.save(); ctx.lineWidth = 2 * px; ctx.lineCap = "round";
       if (this.qt.hasOrigin) {
         ctx.strokeStyle = "rgba(255, 179, 71, 0.9)"; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(mx, my); ctx.stroke();
@@ -556,8 +601,8 @@ export class StarMap {
       ctx.font = `700 ${12 * px}px "Saira Condensed", sans-serif`;
       const txt = `TOI${this.player.approx ? " ≈" : ""} · ${this.player.label}`;
       const w = ctx.measureText(txt).width;
-      ctx.fillStyle = "rgba(20, 12, 2, 0.75)"; ctx.fillRect(x + 12 * px, y - 26 * px, w + 10 * px, 18 * px);
-      ctx.fillStyle = "#ffcf8a"; ctx.fillText(txt, x + 17 * px, y - 13 * px);
+      ctx.fillStyle = "rgba(20, 12, 2, 0.75)"; ctx.fillRect(x + 12 * px, y + 12 * px, w + 10 * px, 18 * px);
+      ctx.fillStyle = "#ffcf8a"; ctx.fillText(txt, x + 17 * px, y + 25 * px);
     }
 
     // Échelle en bas à gauche.

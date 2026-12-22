@@ -8,8 +8,14 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+    paths-ignore: ["**.md", "docs/**"]   # un changement de doc ne recompile pas l'exe
   release:
     types: [published]
+
+# Un nouvel envoi sur main annule la compilation précédente encore en cours (jamais celle d'une Release).
+concurrency:
+  group: ${{ github.event_name == 'release' && github.run_id || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   windows:
@@ -26,6 +32,14 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-pc-windows-msvc
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            app/src-tauri/target
+          key: rust-${{ runner.os }}-${{ hashFiles('app/src-tauri/Cargo.lock') }}
+          restore-keys: rust-${{ runner.os }}-
       - name: protoc
         shell: pwsh
         run: |
@@ -40,7 +54,9 @@ jobs:
           npm run build
       - name: Programme
         working-directory: app/src-tauri
-        run: cargo build --release
+        run: |
+          cargo test --release
+          cargo build --release
       - name: Préparer l'exe
         shell: pwsh
         run: Copy-Item app/src-tauri/target/x86_64-pc-windows-msvc/release/cockpit-telemetrie.exe Cockpit-telemetrie.exe

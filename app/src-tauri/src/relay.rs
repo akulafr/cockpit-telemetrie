@@ -8,12 +8,13 @@
 // commune à toutes les routes /api/v1. Une future route d'action (POST /api/v1/action) en hériterait
 // sans rien changer d'autre. Aucune route d'action n'existe aujourd'hui.
 
-use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::collections::HashMap;
+use std::net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use axum::body::Body;
-use axum::extract::{Query, Request, State};
+use axum::extract::{ConnectInfo, Query, Request, State};
 use axum::middleware::{self, Next};
 use axum::http::{header, HeaderMap, StatusCode, Uri};
 use axum::response::{IntoResponse, Response};
@@ -33,8 +34,20 @@ struct Assets;
 
 #[derive(Default)]
 pub struct Relay {
-    running: Option<(CancellationToken, u16, String)>,
+    running: Option<Running>,
 }
+
+struct Running {
+    token: CancellationToken,
+    task: tokio::task::JoinHandle<()>,
+    port: u16,
+    code: String,
+}
+
+/// Essais de code ratés par appareil : au-delà de MAX_FAILS, l'appareil attend BLOCK.
+const MAX_FAILS: u32 = 8;
+const BLOCK: Duration = Duration::from_secs(60);
+type Fails = Arc<std::sync::Mutex<HashMap<IpAddr, (u32, Instant)>>>;
 
 pub type SharedRelay = Arc<Mutex<Relay>>;
 
@@ -50,6 +63,7 @@ pub struct RelayInfo {
 struct Ctx {
     code: Arc<String>,
     latest: LatestFrame,
+    fails: Fails,
 }
 
 #[derive(Deserialize)]
@@ -62,6 +76,14 @@ pub fn new_code() -> String {
     format!("{:06}", rand::random_range(0..1_000_000u32))
 }
 
+/// Adresse du PC sur la carte réseau qui mène à Internet : la bonne pour un téléphone sur la même box.
+/// Un "connect" UDP choisit seulement la route, aucun paquet n'est envoyé.
+fn main_ip() -> Option<IpAddr> {
+    let s = UdpSocket::bind("0.0.0.0:0").ok()?;
+    s.connect("192.0.2.1:9").ok()?;
+    s.local_addr().ok().map(|a| a.ip())
+}
+
 /// Adresses IPv4 du PC sur le réseau local (192.168.x.x, 10.x.x.x, 172.16-31.x.x).
 fn lan_urls(port: u16) -> Vec<String> {
     let mut ips: Vec<Ipv4Addr> = if_addrs::get_if_addrs()
@@ -72,8 +94,9 @@ fn lan_urls(port: u16) -> Vec<String> {
             _ => None,
         })
         .collect();
-    // Les adresses privées d'abord (les plus probables pour un réseau domestique).
-    ips.sort_by_key(|ip| !ip.is_private());
+    // La carte réseau principale d'abord (avant les cartes virtuelles : WSL, VPN…), puis les adresses privées.
+    let main = main_ip();
+    ips.sort_by_key(|ip| (Some(IpAddr::V4(*ip)) != main, !ip.is_private(), *ip));
     ips.dedup();
     ips.into_iter().map(|ip| format!("http://{ip}:{port}")).collect()
 }
@@ -89,10 +112,28 @@ fn code_ok(ctx: &Ctx, headers: &HeaderMap, q: &CodeQuery) -> bool {
 }
 
 /// Couche commune à toute l'API : refuse toute requête sans le bon code d'accès.
-async fn require_code(State(ctx): State<Ctx>, Query(q): Query<CodeQuery>, req: Request, next: Next) -> Response {
+async fn require_code(
+    State(ctx): State<Ctx>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    Query(q): Query<CodeQuery>,
+    req: Request,
+    next: Next,
+) -> Response {
+    let ip = peer.ip();
+    let blocked = {
+        let mut f = ctx.fails.lock().unwrap_or_else(|e| e.into_inner());
+        f.retain(|_, (_, at)| at.elapsed() < BLOCK);
+        f.get(&ip).is_some_and(|(n, _)| *n >= MAX_FAILS)
+    };
+    if blocked {
+        return (StatusCode::TOO_MANY_REQUESTS, "Trop d'essais, attends une minute").into_response();
+    }
     if !code_ok(&ctx, req.headers(), &q) {
-        // Petit délai pour rendre inutile un essai de tous les codes.
-        tokio::time::sleep(Duration::from_millis(600)).await;
+        {
+            let mut f = ctx.fails.lock().unwrap_or_else(|e| e.into_inner());
+            let e = f.entry(ip).or_insert((0, Instant::now()));
+            *e = (e.0 + 1, Instant::now());
+        }
         return (StatusCode::UNAUTHORIZED, "Code d'accès incorrect").into_response();
     }
     next.run(req).await
@@ -137,7 +178,7 @@ pub async fn start(relay: &SharedRelay, latest: &LatestFrame, port: u16, code: S
         .await
         .map_err(|e| format!("Impossible d'ouvrir le port {port} : {e}. Essaie un autre port."))?;
 
-    let ctx = Ctx { code: Arc::new(code.clone()), latest: Arc::clone(latest) };
+    let ctx = Ctx { code: Arc::new(code.clone()), latest: Arc::clone(latest), fails: Fails::default() };
     let api = Router::new()
         .route("/info", get(api_info))
         .route("/frame", get(api_frame))
@@ -149,24 +190,63 @@ pub async fn start(relay: &SharedRelay, latest: &LatestFrame, port: u16, code: S
 
     let token = CancellationToken::new();
     let stop_token = token.clone();
-    tokio::spawn(async move {
-        let _ = axum::serve(listener, app)
+    let task = tokio::spawn(async move {
+        let _ = axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>())
             .with_graceful_shutdown(async move { stop_token.cancelled().await })
             .await;
     });
-    relay.lock().await.running = Some((token, port, code.clone()));
+    relay.lock().await.running = Some(Running { token, task, port, code: code.clone() });
     Ok(RelayInfo { running: true, port, code, urls: lan_urls(port) })
 }
 
 pub async fn stop(relay: &SharedRelay) {
-    if let Some((token, _, _)) = relay.lock().await.running.take() {
-        token.cancel();
+    let running = relay.lock().await.running.take();
+    if let Some(mut r) = running {
+        r.token.cancel();
+        // Attendre la fermeture libère le port : sinon « Nouveau code » échoue avec « port déjà utilisé ».
+        if tokio::time::timeout(Duration::from_secs(1), &mut r.task).await.is_err() {
+            r.task.abort();
+            let _ = r.task.await;
+        }
     }
 }
 
 pub async fn status(relay: &SharedRelay) -> RelayInfo {
     match &relay.lock().await.running {
-        Some((_, port, code)) => RelayInfo { running: true, port: *port, code: code.clone(), urls: lan_urls(*port) },
+        Some(r) => RelayInfo { running: true, port: r.port, code: r.code.clone(), urls: lan_urls(r.port) },
         None => RelayInfo { running: false, port: 0, code: String::new(), urls: vec![] },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    async fn get(port: u16, code: &str) -> u16 {
+        let mut s = tokio::net::TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+        let req = format!("GET /api/v1/info HTTP/1.1\r\nHost: x\r\nx-code: {code}\r\nConnection: close\r\n\r\n");
+        s.write_all(req.as_bytes()).await.unwrap();
+        let mut out = String::new();
+        s.read_to_string(&mut out).await.unwrap();
+        out.split(' ').nth(1).unwrap().parse().unwrap()
+    }
+
+    #[tokio::test]
+    async fn restarts_on_same_port_and_blocks_guessing() {
+        let relay = SharedRelay::default();
+        let latest = LatestFrame::default();
+        let port = 18420;
+        for i in 0..5 {
+            let code = format!("00000{i}");
+            start(&relay, &latest, port, code.clone()).await.expect("redémarrage sur le même port");
+            assert_eq!(get(port, &code).await, 200);
+        }
+        for _ in 0..MAX_FAILS {
+            assert_eq!(get(port, "999999").await, 401);
+        }
+        assert_eq!(get(port, "999999").await, 429);
+        assert_eq!(get(port, "000004").await, 429); // bloqué même avec le bon code
+        stop(&relay).await;
     }
 }

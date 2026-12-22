@@ -18,7 +18,7 @@ export function demoFrame(t: number): TelemetryFrame {
   const p = (t % cycle) / cycle;
   const travelling = p > 0.15 && p < 0.85;
   const aligning = p <= 0.15;
-  const totalDist = 38.6e9;
+  const totalDist = 57.48e9; // Crusader → Port Tressler
   const remaining = travelling ? totalDist * (1 - (p - 0.15) / 0.7) : aligning ? totalDist : 0;
   const speed = travelling ? 0.2 * 299792458 * Math.sin(Math.PI * (p - 0.15) / 0.7) + 1200 : 185 + 20 * Math.sin(t / 3);
   const heading = (t * 6) % 360;
@@ -70,7 +70,7 @@ export function demoFrame(t: number): TelemetryFrame {
         operator_mode: travelling || aligning ? "quantum_navigation" : "flight",
         location: {
           hierarchy: [{ id: "stanton", display_name: "Stanton" }, { id: "crusader", display_name: "Crusader" },
-            { id: "space", display_name: "Espace" }],
+            { id: "orison", display_name: "Orison" }],
           jurisdiction: { id: "crusader_ind", display_name: "Crusader Industries" }, armistice_zone: false,
         },
         tracked_contract: {

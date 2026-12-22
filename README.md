@@ -39,9 +39,11 @@ et avant-postes au zoom. La carte suit ta position et bascule toute seule sur le
 - **Ta position est approximative** : la télémétrie ne donne que des noms de lieux. L'app te place sur le lieu
   reconnu (station ou ville : précis ; planète ou lune : sur l'astre, marqué « ≈ »).
 - **En saut quantique**, la trajectoire est tracée du lieu de départ à la destination, et ta position est estimée
-  grâce à la distance restante.
+  grâce à la distance restante. Si le départ est inconnu, un cercle montre les positions possibles.
+- **Dans l'espace profond**, seul le système est connu : la carte l'indique et ne te place pas au hasard.
 - Molette ou pincement pour zoomer, glisser pour se déplacer, clic sur une planète pour voir ses lunes
-  et la distance qui t'en sépare. **Suivre** recentre sur toi, **Système** montre tout le système.
+  et la distance qui t'en sépare. **Suivre** recentre sur toi, **Système** montre tout le système,
+  **⛶** affiche la carte sur toute la fenêtre.
 - **Données** : positions extraites des fichiers du jeu par la communauté
   ([scunpacked-data](https://github.com/StarCitizenWiki/scunpacked-data), Star Citizen Wiki). Elles ne sont
   **pas incluses** dans ce dépôt : l'app les télécharge au premier affichage de la carte, puis les garde en cache
@@ -63,7 +65,7 @@ choisis avec **Parcourir…**, puis **Appliquer** écrit les réglages dans `use
   et se connecte seule, sans copier-coller. Si une phrase est déjà dans `user.cfg`, elle est gardée ;
 - en option, les statistiques FPS et ping (`server.game.telemetry.debug.displayinfo = 1`).
 
-Seules ces lignes sont modifiées, et une copie `user.cfg.bak` est faite avant chaque modification. Le jeu lit
+Seules ces lignes sont modifiées, et l'original est copié dans `user.cfg.bak` à la première modification. Le jeu lit
 `user.cfg` à son lancement : relance-le s'il tourne déjà. Si Windows refuse l'écriture (jeu installé dans
 `Program Files`), lance l'app une fois avec « Exécuter en tant qu'administrateur » pour appliquer.
 
@@ -107,8 +109,8 @@ Windows SmartScreen peut avertir que l'exe n'est pas signé : « Informations co
 - **Zoom auto** (bouton AUTO) : l'interface choisit le nombre de colonnes et la taille pour remplir la fenêtre
   sans défilement. `Ctrl + molette` ou `Ctrl +` / `Ctrl −` pour régler à la main, `Ctrl 0` pour revenir en auto.
 - **Auto** (activé par défaut) : à pied, Vol et Vaisseau se masquent ; ils reviennent quand tu montes à bord
-  (Vaisseau dès que tu es dans un véhicule, Vol quand tu es aux commandes). En pointillés = masqué automatiquement.
-- **Vol / Vaisseau / Nav / Perso** : masquer ou afficher un panneau à la main (prioritaire sur Auto). Pratique en demi-écran 1080p,
+  (le jeu n'envoie que le véhicule que tu contrôles : comme passager, ils peuvent rester masqués). En pointillés = masqué automatiquement.
+- **Vol / Vaisseau / Nav / Perso / Carte** : masquer ou afficher un panneau à la main (prioritaire sur Auto). Pratique en demi-écran 1080p,
   où les quatre panneaux ne tiennent pas sans défiler.
 - **Mode démo** (écran de connexion) : données fictives, pour voir l'interface sans le jeu.
 - Autre port ou autre PC : `Cockpit-telemetrie.exe --endpoint 192.168.1.20:2942`. Pour un autre PC, active d'abord
@@ -124,6 +126,8 @@ Bouton **Partage** dans la barre du haut, puis coche « Partager sur le réseau 
   Sinon, ouvre l'adresse affichée (ex. `http://192.168.1.20:8420`) et tape le **code d'accès à 6 chiffres**.
 - Sur iPhone : Partager > « Sur l'écran d'accueil » pour l'avoir en plein écran comme une app.
 - Au premier partage, Windows demande d'autoriser l'app dans le pare-feu : coche **Réseaux privés**.
+- Si le QR code ne répond pas, clique sur une autre adresse de la liste (VPN ou carte réseau virtuelle).
+- Après 8 codes faux, un appareil est bloqué une minute.
 - **Nouveau** change le code : les appareils déjà connectés devront saisir le nouveau.
 - Lecture seule : la page ne peut rien envoyer au jeu. Le PC doit garder l'app ouverte.
 - La page n'est pas chiffrée : le code empêche seulement les autres appareils du réseau de la lire.
@@ -136,9 +140,16 @@ API du relais (pour une évolution future) : `GET /api/v1/info` et `GET /api/v1/
 `x-code`. Toute route sous `/api/v1` passe par la même vérification du code. `info` annonce `"actions": false` :
 aucune action n'est disponible à ce jour.
 
+## Tes données
+
+Tout reste sur ton PC. Réglages, phrase de passe (si « Se souvenir » est coché) et code de partage sont gardés
+en clair dans le profil Windows de l'app. Seule connexion Internet : le téléchargement des données de la carte
+depuis GitHub, sans rien envoyer sur toi.
+
 ## Licence
 
 Ce projet reprend le Star Citizen SDK, sous la licence *Star Citizen Developer Terms* (voir `LICENSE`) :
+les textes de licence sont aussi dans l'app (écran de connexion > « Licences et mentions ») ;
 usage gratuit et non commercial uniquement, à présenter comme non officiel. Les crates du SDK (`crates/`)
 sont inchangées, sauf l'ajout de `crates/sc-telemetry-mock/examples/serve_demo.rs` (faux serveur de test).
 L'app (`app/`) vient du Telemetry Viewer : le côté Rust est modifié (actions retirées, messages en français,
