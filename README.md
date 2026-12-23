@@ -17,10 +17,6 @@ du programme, il ne peut rien déclencher.
 > This project is unofficial and independent. It is neither endorsed nor supported by Roberts Space Industries
 > or Cloud Imperium Games.
 
-**Version publiée ou version en cours :** ce README décrit la version 1.3.0, en cours de test. La dernière version
-publiée dans **Releases** est la 1.2.0 : elle n'a pas encore la carte des systèmes. Pour l'essayer avant la publication,
-voir [Obtenir l'exe](#2-obtenir-lexe).
-
 ## Ce qui s'affiche
 
 | Panneau | Contenu |
@@ -114,7 +110,7 @@ Lance le jeu, puis copie la phrase de passe dans **Options > Comms, FOIP, VR & H
 ## 2. Obtenir l'exe
 
 **Le plus simple :** page [Releases](https://github.com/akulafr/cockpit-telemetrie/releases), dernière version.
-Jusqu'à la 1.2.0, télécharge `Cockpit-telemetrie.exe`. À partir de la 1.3.0, télécharge `Cockpit-telemetrie.zip` et
+Télécharge `Cockpit-telemetrie.zip` et
 extrais-le : il contient l'exe et les textes de licence. L'exe fonctionne seul, sans installation. Il utilise WebView2, déjà présent dans Windows 11.
 
 **Mises à jour automatiques** (à partir de la 1.3.0) : à chaque lancement, l'app regarde s'il existe une Release plus

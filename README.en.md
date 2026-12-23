@@ -17,10 +17,6 @@ from the program, so it cannot trigger anything.
 > This project is unofficial and independent. It is neither endorsed nor supported by Roberts Space Industries
 > or Cloud Imperium Games.
 
-**Released version and version in progress:** this README describes version 1.3.0, currently being tested. The latest version
-in **Releases** is 1.2.0: it is in French only and does not have the system map yet. To try the new one before its release,
-see [Get the exe](#2-get-the-exe).
-
 ## What it shows
 
 | Panel | Content |
@@ -114,7 +110,7 @@ Start the game, then copy the passphrase from **Options > Comms, FOIP, VR & Head
 ## 2. Get the exe
 
 **Easiest way:** the [Releases](https://github.com/akulafr/cockpit-telemetrie/releases) page, latest version.
-Up to 1.2.0, download `Cockpit-telemetrie.exe`. From 1.3.0, download `Cockpit-telemetrie.zip` and
+Download `Cockpit-telemetrie.zip` and
 extract it: it contains the exe and the license texts. The exe runs on its own, with no installation. It uses WebView2, already included in Windows 11.
 
 **Automatic updates** (from 1.3.0): at each launch, the app checks for a newer Release. If there is one, it downloads
