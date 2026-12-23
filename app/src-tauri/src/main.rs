@@ -9,6 +9,7 @@
 mod catalog;
 mod gamecfg;
 mod grpc;
+mod lang;
 mod maj;
 mod relay;
 mod proto;
@@ -103,6 +104,13 @@ fn get_latest_frame(state: tauri::State<'_, LatestFrame>) -> Option<JsTelemetryF
     grpc::lock_frame(state.inner()).clone()
 }
 
+/// Langue des messages d'erreur et du titre de la fenêtre ("fr" ou "en").
+#[tauri::command]
+fn set_lang(window: tauri::WebviewWindow, lang: String) -> Result<(), String> {
+    lang::set(&lang);
+    window.set_title(lang::tr("Cockpit télémétrie", "Cockpit Telemetry")).map_err(|e| e.to_string())
+}
+
 // ── Partage sur le réseau local (relais en lecture seule) ──
 
 #[tauri::command]
@@ -171,7 +179,7 @@ async fn maj_check(app: tauri::AppHandle, pending: tauri::State<'_, maj::Pending
 /// Télécharge et met en place la version trouvée par maj_check. Elle sert au prochain lancement.
 #[tauri::command]
 async fn maj_install(pending: tauri::State<'_, maj::Pending>) -> Result<(), String> {
-    let update = pending.0.lock().unwrap_or_else(|e| e.into_inner()).take().ok_or("aucune mise à jour en attente")?;
+    let update = pending.0.lock().unwrap_or_else(|e| e.into_inner()).take().ok_or_else(|| lang::tr("aucune mise à jour en attente", "no update pending"))?;
     let data = maj::download(&update).await?;
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     tokio::task::spawn_blocking(move || maj::install(&data, &exe)).await.map_err(|e| e.to_string())?
@@ -221,7 +229,7 @@ fn main() {
         .manage(AutoConnect(parse_autoconnect()))
         .manage(relay::SharedRelay::default())
         .manage(maj::Pending::default())
-        .invoke_handler(tauri::generate_handler![connect, disconnect, get_latest_frame, toggle_console, get_autoconnect, get_field_catalog, share_start, share_stop, share_status, share_new_code, game_detect, game_cfg_read, game_cfg_write, game_new_passphrase, maj_check, maj_install, maj_restart])
+        .invoke_handler(tauri::generate_handler![connect, disconnect, get_latest_frame, toggle_console, get_autoconnect, get_field_catalog, share_start, share_stop, share_status, share_new_code, game_detect, game_cfg_read, game_cfg_write, game_new_passphrase, maj_check, maj_install, maj_restart, set_lang])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

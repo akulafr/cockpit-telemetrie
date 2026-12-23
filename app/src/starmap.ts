@@ -8,6 +8,7 @@
 
 import { bodyTexture, paintTextures } from "./planets";
 import { OLD_POIS } from "./releves2022";
+import { locale, t, tAny, type Key } from "./i18n";
 
 const DATA_URL = "https://raw.githubusercontent.com/StarCitizenWiki/scunpacked-data/master/starmap_positions.json";
 // Lieux de Nyx I, absents de scunpacked-data même en 5.0 : relevés dans les fichiers du jeu par le projet Quantum (Sammmy1036).
@@ -19,7 +20,7 @@ const REFRESH_AFTER_MS = 7 * 24 * 3600 * 1000;
 const AU = 1.495978707e11;
 
 export type Kind = "star" | "planet" | "moon" | "city" | "station" | "jump" | "outpost" | "poi" | "site" | "old";
-export interface Ent { n: string; k: Kind; s: string; p: string; x: number; y: number; z: number; t?: string; }
+export interface Ent { n: string; k: Kind; s: string; p: string; x: number; y: number; z: number; t?: string; } // t : catégorie, en français, traduite à l'affichage
 interface Cache { at: number; ents: Ent[]; }
 
 export const SYSTEMS = [
@@ -47,7 +48,7 @@ function kindOf(type: string, name: string, hidden: boolean): Kind | null {
 }
 
 /** Lieux au sol que la carte du jeu n'affiche pas : catégorie affichée et nom lisible, ou null si ce n'en est pas un. */
-function surfacePoi(type: string, name: string, hidden: boolean): { n: string; t: string } | null {
+function surfacePoi(type: string, name: string, hidden: boolean): { n: string; t: Key } | null {
   if (name.startsWith("UGF_")) { // installations souterraines nommées par leur identifiant : "UGF_SP_Thaquray"
     const id = name.slice(4);
     const n = ({ OldSecDep: "Security Depot Lyria-1", TheGarden: "The Garden", Connors: "Connor's" } as Record<string, string>)[id]
@@ -93,7 +94,7 @@ function readCache(): Cache | null {
 
 /** Grottes, épaves et circuits relevés en 2022, replacés autour de leur astre. */
 function oldPois(bodies: Ent[]): Ent[] {
-  const T = { cave: "Grotte", wreck: "Épave", race: "Circuit de course" };
+  const T: Record<string, Key> = { cave: "Grotte", wreck: "Épave", race: "Circuit de course" };
   const by = new Map(bodies.filter((b) => b.s === "stanton").map((b) => [b.n, b]));
   return OLD_POIS.flatMap(([body, cat, n, x, y, z]) => {
     const b = by.get(body);
@@ -102,10 +103,10 @@ function oldPois(bodies: Ent[]): Ent[] {
 }
 
 /** Lieu relevé autour de son astre : x, y, z en km depuis le centre, dans le même repère que scunpacked-data. */
-interface Site { n: string; z: boolean; t: string; x: number; y: number; zz: number; }
+interface Site { n: string; z: boolean; t: Key; x: number; y: number; zz: number; }
 
 /** Type de site, lu dans l'identifiant de son modèle ("location_ht_a_securitypost_m_001"). */
-const SITE_TYPES: Record<string, string> = {
+const SITE_TYPES: Record<string, Key> = {
   campsite: "Campement", habitation: "Habitations", outlaw: "Repaire hors-la-loi", securitypost: "Poste de sécurité",
   surveyance: "Site de relevé", science: "Site de recherche", extraction: "Site d'extraction", construction: "Chantier",
   agriculture: "Exploitation agricole", logistics: "Site logistique", communications: "Site de communications", cave: "Grotte",
@@ -144,7 +145,7 @@ async function download(): Promise<Cache> {
   const r = await fetch(DATA_URL, { cache: "no-store" });
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   const ents = compact(await r.json());
-  if (ents.length < 50) throw new Error("données incomplètes");
+  if (ents.length < 50) throw new Error(t("données incomplètes"));
   const c = { at: Date.now(), ents };
   try { localStorage.setItem(CACHE_KEY, JSON.stringify(c)); } catch { /* cache plein : on garde en mémoire */ }
   return c;
@@ -253,10 +254,16 @@ const MAX_SCALE = 12; // pixels par km : les sites de Nyx I sont à 2 ou 3 km le
 const SITE_SCALE = 0.8; // en dessous, seules les zones de Nyx I sont dessinées
 interface View { cx: number; cy: number; scale: number; } // km au centre, pixels écran par km
 
+/** Nom affiché. Les noms du jeu restent tels quels ; ceux des relevés de 2022 sont des noms communs français. */
+function placeName(e: Ent): string {
+  const m = e.k === "old" ? /^(Grotte|Épave|Circuit) (.+)$/.exec(e.n) : null;
+  return m ? t(`${m[1] as "Grotte" | "Épave" | "Circuit"} {0}`, m[2]) : e.n;
+}
+
 function fmtDist(km: number): string {
-  if (km < 1000) return `${Math.round(km).toLocaleString("fr-FR")} km`;
-  if (km < 1e6) return `${(km / 1000).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} Mm`;
-  return `${(km / 1e6).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} Gm`;
+  if (km < 1000) return `${Math.round(km).toLocaleString(locale())} km`;
+  if (km < 1e6) return `${(km / 1000).toLocaleString(locale(), { maximumFractionDigits: 1 })} Mm`;
+  return `${(km / 1e6).toLocaleString(locale(), { maximumFractionDigits: 2 })} Gm`;
 }
 
 export class StarMap {
@@ -300,11 +307,11 @@ export class StarMap {
     const nyx = readNyx(), staleNyx = force || !nyx || Date.now() - nyx.at > REFRESH_AFTER_MS;
     const nyxDone = staleNyx ? downloadNyx() : null;
     if (!c || force || Date.now() - c.at > REFRESH_AFTER_MS) {
-      this.status(c ? "Mise à jour des données de la carte…" : "Téléchargement des données de la carte…");
+      this.status(() => t(c ? "Mise à jour des données de la carte…" : "Téléchargement des données de la carte…"));
       try { this.setData(await download()); }
       catch (e) {
-        this.status(c ? `Mise à jour impossible (${e instanceof Error ? e.message : e}) : données en cache utilisées.`
-          : "Impossible de télécharger la carte. Une connexion Internet est nécessaire au premier affichage.", true);
+        this.status(() => c ? t("Mise à jour impossible ({0}) : données en cache utilisées.", e instanceof Error ? e.message : String(e))
+          : t("Impossible de télécharger la carte. Une connexion Internet est nécessaire au premier affichage."), true);
         return;
       }
     }
@@ -333,40 +340,52 @@ export class StarMap {
     const known = this.ents.length;
     this.ents = this.ents.concat(oldPois([...bodies.values()]));
     this.inputKey = "";
-    const d = new Date(c.at).toLocaleDateString("fr-FR");
-    this.status(`Données communautaires (scunpacked-data${this.ents.some((e) => e.k === "site") ? ", Quantum" : ""}) du ${d} · ${known} lieux`);
+    const source = `scunpacked-data${this.ents.some((e) => e.k === "site") ? ", Quantum" : ""}`;
+    this.status(() => t("Données communautaires ({0}) du {1} · {2} lieux", source, new Date(c.at).toLocaleDateString(locale(), { dateStyle: "medium" }), known));
     this.listKey = "";
     if (!keepView) this.fitSystem(true);
     this.dirty = true;
   }
-  private status(t: string, err = false): void {
+  private statusText: () => string = () => ""; private statusErr = false;
+  private status(make: () => string, err = false): void {
+    this.statusText = make; this.statusErr = err;
     const el = this.hud.querySelector<HTMLElement>(".map-status")!;
-    el.textContent = t; el.classList.toggle("err", err);
+    el.textContent = make(); el.classList.toggle("err", err);
   }
 
   // ── Interface au-dessus du canevas
-  private buildHud(): void {
+  /** Réécrit tous les textes dans la langue courante. */
+  relabel(): void {
+    this.fillHud();
+    this.posText = this.cardHtml = this.localHtml = this.inputKey = "";
+    this.status(this.statusText, this.statusErr);
+    this.syncHud(); this.dirty = true;
+  }
+  private fillHud(): void {
     this.hud.innerHTML = `
       <div class="map-tabs">${SYSTEMS.map((s) => `<button class="map-tab" data-sys="${s.id}">${s.name}</button>`).join("")}</div>
       <div class="map-tools">
-        <button class="map-btn" data-act="follow" title="Centrer sur ta position et la suivre">◎ Suivre</button>
-        <button class="map-btn" data-act="fit" title="Voir tout le système">⤢ Système</button>
-        <button class="map-btn" data-act="places" title="Choisir les lieux affichés sur les planètes et les lunes">Lieux ▾</button>
-        <button class="map-btn" data-act="full" title="Carte sur toute la fenêtre">⛶</button>
-        <button class="map-btn" data-act="refresh" title="Retélécharger les données de la carte">↻</button>
+        <button class="map-btn" data-act="follow" title="${t("Centrer sur ta position et la suivre")}">${t("◎ Suivre")}</button>
+        <button class="map-btn" data-act="fit" title="${t("Voir tout le système")}">${t("⤢ Système")}</button>
+        <button class="map-btn" data-act="places" title="${t("Choisir les lieux affichés sur les planètes et les lunes")}">${t("Lieux ▾")}</button>
+        <button class="map-btn" data-act="full" title="${t("Carte sur toute la fenêtre")}">⛶</button>
+        <button class="map-btn" data-act="refresh" title="${t("Retélécharger les données de la carte")}">↻</button>
       </div>
       <div class="map-layers" hidden>
-        ${LAYERS.map((l) => `<button data-layer="${l.id}" aria-pressed="false"><i class="${l.id}"></i><span>${l.name}<small>${l.hint}</small></span></button>`).join("")}
-        <p>Zoome sur une planète ou une lune pour les voir.</p>
+        ${LAYERS.map((l) => `<button data-layer="${l.id}" data-off="${t("masqué")}" data-on="${t("affiché")}" aria-pressed="false"><i class="${l.id}"></i><span>${t(l.name)}<small>${t(l.hint)}</small></span></button>`).join("")}
+        <p>${t("Zoome sur une planète ou une lune pour les voir.")}</p>
       </div>
       <div class="map-zoom">
-        <button class="map-btn" data-act="in" title="Zoomer (molette, ou touche +)">+</button>
-        <button class="map-btn" data-act="out" title="Dézoomer (molette, ou touche −)">−</button>
+        <button class="map-btn" data-act="in" title="${t("Zoomer (molette, ou touche +)")}">+</button>
+        <button class="map-btn" data-act="out" title="${t("Dézoomer (molette, ou touche −)")}">−</button>
       </div>
       <div class="map-pos"></div>
       <div class="map-local" hidden></div>
       <div class="map-card" hidden></div>
       <div class="map-foot"><span class="map-status"></span></div>`;
+  }
+  private buildHud(): void {
+    this.fillHud();
     this.hud.addEventListener("click", (e) => {
       const b = (e.target as HTMLElement).closest<HTMLElement>("button");
       if (!b) return;
@@ -409,14 +428,14 @@ export class StarMap {
     card.hidden = !e;
     this.hud.querySelector<HTMLElement>(".map-local")!.hidden = !!e || !this.localHtml || this.playerSys !== this.sys;
     if (e) {
-      const KIND: Record<Kind, string> = { star: "Étoile", planet: "Planète", moon: "Lune", city: "Ville", station: "Station",
+      const KIND: Record<Kind, Key> = { star: "Étoile", planet: "Planète", moon: "Lune", city: "Ville", station: "Station",
         jump: "Point de saut", outpost: "Avant-poste", poi: "Lieu", site: "Site", old: "Lieu" };
       const fromStar = Math.hypot(e.x, e.y, e.z);
       const me = this.player && this.player.sys === e.s ? Math.hypot(e.x - this.player.x, e.y - this.player.y) : null;
       const html = `<button class="map-x" data-act="close">×</button>
-        <b>${esc(e.n)}</b><span>${e.t ?? KIND[e.k]}${e.p && e.k !== "planet" ? ` · ${esc(e.p)}` : ""}</span>
-        <dl><dt>Distance à l'étoile</dt><dd>${(fromStar * 1000 / AU).toLocaleString("fr-FR", { maximumFractionDigits: 3 })} UA</dd>
-        ${me != null ? `<dt>Distance de toi</dt><dd>${this.player!.approx ? "≈ " : ""}${fmtDist(me)}</dd>` : ""}</dl>${e.k === "old" ? `<em>Relevé de mai 2022 (3.17), non vérifié depuis : ce lieu a pu bouger ou disparaître.</em>` : ""}`;
+        <b>${esc(placeName(e))}</b><span>${esc(tAny(e.t ?? KIND[e.k]))}${e.p && e.k !== "planet" ? ` · ${esc(e.p)}` : ""}</span>
+        <dl><dt>${t("Distance à l'étoile")}</dt><dd>${t("{0} UA", (fromStar * 1000 / AU).toLocaleString(locale(), { maximumFractionDigits: 3 }))}</dd>
+        ${me != null ? `<dt>${t("Distance de toi")}</dt><dd>${this.player!.approx ? "≈ " : ""}${fmtDist(me)}</dd>` : ""}</dl>${e.k === "old" ? `<em>${t("Relevé de mai 2022 (3.17), non vérifié depuis : ce lieu a pu bouger ou disparaître.")}</em>` : ""}`;
       // Réécrit seulement si le contenu change : sinon le bouton × est recréé sous le clic.
       if (html !== this.cardHtml) { card.innerHTML = html; this.cardHtml = html; }
     }
@@ -461,9 +480,9 @@ export class StarMap {
             x = r * Math.sin(o.a), y = -r * Math.cos(o.a);
           return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.6" class="${o.city ? "city" : ""}"/><text x="${(x + 4).toFixed(1)}" y="${(y + 3).toFixed(1)}">${i + 1}</text>`;
         }).join("");
-        html = `<svg viewBox="-60 -60 120 120" role="img" aria-label="Lieux proches de ${esc(e.n)}"><circle r="54" class="rim"/><circle r="25" class="ring"/><circle r="50" class="ring"/>
+        html = `<svg viewBox="-60 -60 120 120" role="img" aria-label="${esc(t("Lieux proches de {0}", e.n))}"><circle r="54" class="rim"/><circle r="25" class="ring"/><circle r="50" class="ring"/>
           <text x="0" y="-45" class="north">N</text>${dots}<path d="M0-5 5 0 0 5-5 0Z" class="me"/></svg>
-          <div><b>Alentours</b><ol>${near.map((o) => `<li><span>${esc(o.n)}</span><i>${fmtDist(Math.round(o.d))}</i></li>`).join("")}</ol></div>`;
+          <div><b>${t("Alentours")}</b><ol>${near.map((o) => `<li><span>${esc(o.n)}</span><i>${fmtDist(Math.round(o.d))}</i></li>`).join("")}</ol></div>`;
       }
     }
     if (html !== this.localHtml) { el.innerHTML = html; this.localHtml = html; }
@@ -496,7 +515,7 @@ export class StarMap {
         const vx = q.ox - q.dx, vy = q.oy - q.dy, f = Math.min(1, remKm / Math.hypot(vx, vy));
         this.player = { x: q.dx + vx * f, y: q.dy + vy * f, approx: true, label: `→ ${dest.n}`, sys: dest.s };
       }
-      this.posText = `→ ${dest.n} · ${fmtDist(remKm)}${q.hasOrigin ? "" : " · départ inconnu"}`;
+      this.posText = q.hasOrigin ? `→ ${dest.n} · ${fmtDist(remKm)}` : t("{0} · départ inconnu", `→ ${dest.n} · ${fmtDist(remKm)}`);
       here ??= dest.s as SysId;
     } else {
       this.qt = null;
@@ -507,8 +526,8 @@ export class StarMap {
         this.posText = `${fix.approx ? "≈ " : ""}${raw || fix.ent.n}`;
       } else if (fix) {
         // Seul le système est connu (espace profond) : ne pas te dessiner sur l'étoile.
-        this.posText = `${raw} · position inconnue${this.unknown(inp.location)}`;
-      } else this.posText = raw ? `${raw} · lieu absent de la carte${this.unknown(inp.location)}` : "Position inconnue";
+        this.posText = t("{0} · position inconnue", raw) + this.unknown(inp.location);
+      } else this.posText = raw ? t("{0} · lieu absent de la carte", raw) + this.unknown(inp.location) : t("Position inconnue");
     }
     // Changement de système : la carte y va toujours, même si le suivi était coupé.
     if (here && here !== this.playerSys) {
@@ -759,7 +778,7 @@ export class StarMap {
     ctx.beginPath(); ctx.moveTo(x0 + dx * a, y0 + dy * a); ctx.lineTo(x0 + dx * b, y0 + dy * b); ctx.stroke();
   }
 
-  private draw(t: number): void {
+  private draw(now: number): void {
     const { ctx, W, H, px } = this;
     const sysDef = SYSTEMS.find((s) => s.id === this.sys)!;
     const sc = this.view.scale;
@@ -778,7 +797,7 @@ export class StarMap {
     for (let i = Math.max(1, Math.ceil((dStar - reach) / ringPx)); i <= last; i++) {
       const r = i * ringPx;
       this.circle(ox, oy, r, 8 * px);
-      ctx.fillText(`${(i * step).toLocaleString("fr-FR")} UA`, ox + r * 0.707 + 4 * px, oy - r * 0.707 - 4 * px);
+      ctx.fillText(t("{0} UA", (i * step).toLocaleString(locale())), ox + r * 0.707 + 4 * px, oy - r * 0.707 - 4 * px);
     }
     ctx.restore();
 
@@ -903,7 +922,7 @@ export class StarMap {
         ctx.beginPath(); ctx.arc(x, y, 2.6 * px, 0, Math.PI * 2); // cercle creux : relevé ancien
         ctx.strokeStyle = HALO; ctx.lineWidth = 3.4 * px; ctx.stroke();
         ctx.strokeStyle = sel ? "#ffb347" : "#f0dc84"; ctx.lineWidth = 1.2 * px; ctx.stroke();
-        if (off > 120 * px) label(e.n, x + 6 * px, y + 3 * px, 10, "#cfc38f", 500, false);
+        if (off > 120 * px) label(placeName(e), x + 6 * px, y + 3 * px, 10, "#cfc38f", 500, false);
       }
       this.visibleEnts.push({ e, x, y });
     }
@@ -911,7 +930,7 @@ export class StarMap {
     // Marqueur du joueur : losange ambre avec onde pulsée.
     if (this.player && this.player.sys === this.sys) {
       const [x, y] = this.toScreen(this.player.x, this.player.y);
-      const ph = (t % 1800) / 1800;
+      const ph = (now % 1800) / 1800;
       ctx.strokeStyle = `rgba(255, 179, 71, ${0.7 * (1 - ph)})`; ctx.lineWidth = 2 * px;
       ctx.beginPath(); ctx.arc(x, y, (10 + ph * 26) * px, 0, Math.PI * 2); ctx.stroke();
       if (this.player.approx) {
@@ -923,7 +942,7 @@ export class StarMap {
       ctx.beginPath(); ctx.moveTo(x, y - s); ctx.lineTo(x + s, y); ctx.lineTo(x, y + s); ctx.lineTo(x - s, y); ctx.closePath(); ctx.fill();
       ctx.shadowBlur = 0;
       ctx.font = `700 ${12 * px}px "Saira Condensed", sans-serif`;
-      const txt = `TOI${this.player.approx ? " ≈" : ""} · ${this.player.label}`;
+      const txt = `${t("TOI")}${this.player.approx ? " ≈" : ""} · ${this.player.label}`;
       const w = ctx.measureText(txt).width;
       ctx.fillStyle = "rgba(20, 12, 2, 0.75)"; ctx.fillRect(x + 12 * px, y + 12 * px, w + 10 * px, 18 * px);
       ctx.fillStyle = "#ffcf8a"; ctx.fillText(txt, x + 17 * px, y + 25 * px);

@@ -19,6 +19,8 @@ use semver::Version;
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 
+use crate::lang::tr;
+
 /// Adresse remplaçable à la compilation seulement, pour l'essai de bout en bout (app/essai-maj.mjs).
 const LATEST: &str = match option_env!("COCKPIT_MAJ_API") {
     Some(url) => url,
@@ -88,7 +90,7 @@ pub async fn check(current: &Version) -> Result<Option<Update>, String> {
 }
 
 pub async fn download(update: &Update) -> Result<Vec<u8>, String> {
-    let fail = |e: reqwest::Error| format!("téléchargement interrompu ({e})");
+    let fail = |e: reqwest::Error| tr(format!("téléchargement interrompu ({e})"), format!("download interrupted ({e})"));
     let mut res = client(Duration::from_secs(600))?
         .get(&update.url)
         .send()
@@ -99,12 +101,12 @@ pub async fn download(update: &Update) -> Result<Vec<u8>, String> {
     while let Some(chunk) = res.chunk().await.map_err(fail)? {
         data.extend_from_slice(&chunk);
         if data.len() as u64 > MAX_SIZE {
-            return Err("fichier trop gros".into());
+            return Err(tr("fichier trop gros", "file too large").into());
         }
     }
     let sum: String = Sha256::digest(&data).iter().map(|b| format!("{b:02x}")).collect();
     if sum != update.sha256 {
-        return Err("fichier abîmé (empreinte différente de celle de GitHub)".into());
+        return Err(tr("fichier abîmé (empreinte différente de celle de GitHub)", "damaged file (its checksum differs from the one on GitHub)").into());
     }
     Ok(data)
 }
@@ -117,20 +119,21 @@ fn with_suffix(exe: &Path, suffix: &str) -> PathBuf {
 
 /// Remplace `exe` par celui du zip et met à jour les licences à côté. En cas d'échec, l'exe actuel reste en place.
 pub fn install(zip_data: &[u8], exe: &Path) -> Result<(), String> {
-    let dir = exe.parent().ok_or("dossier de l'app introuvable")?;
-    let mut zip = zip::ZipArchive::new(Cursor::new(zip_data)).map_err(|e| format!("zip illisible ({e})"))?;
+    let unreadable = |e: &dyn std::fmt::Display| tr(format!("zip illisible ({e})"), format!("unreadable zip ({e})"));
+    let dir = exe.parent().ok_or_else(|| tr("dossier de l'app introuvable", "app folder not found"))?;
+    let mut zip = zip::ZipArchive::new(Cursor::new(zip_data)).map_err(|e| unreadable(&e))?;
 
     // Tout est lu en mémoire avant de toucher au disque.
     let mut new_exe = None;
     let mut licences = Vec::new();
     for i in 0..zip.len() {
-        let file = zip.by_index(i).map_err(|e| format!("zip illisible ({e})"))?;
+        let file = zip.by_index(i).map_err(|e| unreadable(&e))?;
         if file.is_dir() {
             continue;
         }
         let name = file.name().replace('\\', "/");
         let mut data = Vec::new();
-        file.take(MAX_SIZE).read_to_end(&mut data).map_err(|e| format!("zip illisible ({e})"))?;
+        file.take(MAX_SIZE).read_to_end(&mut data).map_err(|e| unreadable(&e))?;
         if name == EXE_NAME {
             new_exe = Some(data);
         } else if let Some(n) = name.strip_prefix("licences/") {
@@ -140,12 +143,15 @@ pub fn install(zip_data: &[u8], exe: &Path) -> Result<(), String> {
             }
         }
     }
-    let new_exe = new_exe.filter(|d| d.starts_with(b"MZ")).ok_or("le zip ne contient pas l'app")?;
+    let new_exe = new_exe.filter(|d| d.starts_with(b"MZ")).ok_or_else(|| tr("le zip ne contient pas l'app", "the zip does not contain the app"))?;
     if licences.is_empty() {
-        return Err("le zip ne contient pas les licences".into());
+        return Err(tr("le zip ne contient pas les licences", "the zip does not contain the licenses").into());
     }
 
-    let refused = |e: std::io::Error| format!("écriture refusée dans {} ({e})", dir.display());
+    let refused = |e: std::io::Error| {
+        let d = dir.display();
+        tr(format!("écriture refusée dans {d} ({e})"), format!("cannot write to {d} ({e})"))
+    };
     let lic_dir = dir.join("licences");
     fs::create_dir_all(&lic_dir).map_err(refused)?;
     for (name, data) in licences {

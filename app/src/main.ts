@@ -9,6 +9,7 @@ import type { TelemetryFrame, FieldReading, Availability } from "./types";
 import { demoFrame } from "./demo";
 import qrcode from "qrcode-generator";
 import { StarMap } from "./starmap";
+import { collectPage, lang, locale, percent, say, sayRaw, setLang, t, translatePage, type Key } from "./i18n";
 
 // ───────────────────────── Pont natif (Tauri) ─────────────────────────
 
@@ -65,20 +66,25 @@ function bar(k: string, ratio: number | null, level: string = ""): void {
 
 const DASH = "—";
 let F: Record<string, FieldReading> = {};
-// Texte d'un champ du catalogue, avec les nombres au format français (virgule décimale, espace des milliers).
+// Texte d'un champ du catalogue, avec les nombres au format de la langue choisie.
 function ft(id: string, fallback = DASH): string {
   const r = F[id];
   if (!r) return fallback;
   if (r.value == null || !/^-?[\d.,]+$/.test(r.bare.trim())) return r.text;
   const dec = (r.bare.split(".")[1] ?? "").replace(/\D/g, "").length;
-  const num = r.value.toLocaleString("fr-FR", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+  const num = r.value.toLocaleString(locale(), { minimumFractionDigits: dec, maximumFractionDigits: dec });
   if (!r.unit) return num;
+  if (r.unit === "%") return percent(num);
   return r.unit.startsWith("°") && r.unit.length <= 2 ? `${num} ${r.unit === "°" ? "°C" : r.unit}` : `${num} ${r.unit}`;
 }
 const fl = (id: string): string => F[id]?.level ?? "";
 
-const fmtInt = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 });
-const fmt1 = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+let fmtInt: Intl.NumberFormat, fmt1: Intl.NumberFormat;
+function setFormats(): void {
+  fmtInt = new Intl.NumberFormat(locale(), { maximumFractionDigits: 0 });
+  fmt1 = new Intl.NumberFormat(locale(), { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+}
+setFormats();
 
 function duration(sec: number): string {
   const s = Math.max(0, Math.ceil(sec));
@@ -89,13 +95,13 @@ function distance(m: number): string {
   const v = Math.max(0, m);
   if (v < 1e3) return `${fmtInt.format(v)} m`;
   if (v < 1e6) return `${fmt1.format(v / 1e3)} km`;
-  if (v < 1e9) return `${(v / 1e6).toLocaleString("fr-FR", { maximumFractionDigits: 2, minimumFractionDigits: 2 })} Mm`;
-  return `${(v / 1e9).toLocaleString("fr-FR", { maximumFractionDigits: 2, minimumFractionDigits: 2 })} Gm`;
+  if (v < 1e9) return `${(v / 1e6).toLocaleString(locale(), { maximumFractionDigits: 2, minimumFractionDigits: 2 })} Mm`;
+  return `${(v / 1e9).toLocaleString(locale(), { maximumFractionDigits: 2, minimumFractionDigits: 2 })} Gm`;
 }
 
 // ───────────────────────── Traductions ─────────────────────────
 
-const T: Record<string, Record<string, string>> = {
+const T: Record<string, Record<string, Key | "—" | "">> = {
   master: { navigation: "NAV", scm: "SCM", stealth: "FURTIF", unspecified: "SMP" },
   gear: { retracted: "Rentré", deploying: "Sortie…", deployed: "Sorti", retracting: "Rentrée…", unspecified: DASH },
   qt: { off: "Éteint", idle: "Prêt", aligning: "Alignement", traveling: "En voyage", cooldown: "Refroidissement", unspecified: DASH },
@@ -110,7 +116,11 @@ const T: Record<string, Record<string, string>> = {
   game: { front_end: "Menu principal", loading: "Chargement", in_game: "En jeu", unspecified: DASH },
   vtype: { spaceship: "Vaisseau", ground: "Véhicule terrestre", gravlev: "Gravlev", boat: "Bateau", unspecified: "" },
 };
-const tr = (map: string, v: string | null | undefined): string => (v == null ? DASH : T[map][v] ?? v.toUpperCase());
+const tr = (map: string, v: string | null | undefined): string => {
+  if (v == null) return DASH;
+  const k = T[map][v];
+  return k === undefined ? v.toUpperCase() : k === "" || k === DASH ? k : t(k);
+};
 
 let starmap: StarMap | null = null;
 
@@ -125,15 +135,15 @@ const IFCS = [["ifcs_coupled", "Couplé"], ["ifcs_cruise_mode", "Croisière"], [
   ["ifcs_esp", "ESP"], ["ifcs_speed_limiter", "Limiteur"], ["ifcs_proximity_assist", "Assist. prox."],
   ["ifcs_gravity_compensation", "Comp. gravité"], ["ifcs_stability", "Stabilité"]] as const;
 
-const meter = (k: string, label: string) =>
-  `<div class="meter"><div class="mlabel"><span>${label}</span><b data-k="${k}.t">${DASH}</b></div><div class="mbar" data-k="${k}.b"><i></i></div></div>`;
-const cell = (k: string, label: string) => `<div class="cell"><span>${label}</span><b data-k="${k}">${DASH}</b></div>`;
+const meter = (k: string, label: Key) =>
+  `<div class="meter"><div class="mlabel"><span>${t(label)}</span><b data-k="${k}.t">${DASH}</b></div><div class="mbar" data-k="${k}.b"><i></i></div></div>`;
+const cell = (k: string, label: Key) => `<div class="cell"><span>${t(label)}</span><b data-k="${k}">${DASH}</b></div>`;
 
 function buildPanels(): void {
   $("grid").innerHTML = `
   <section class="panel" data-panel="vol">
-    <h2>Vol <small data-k="flt.mode" class="tag">${DASH}</small></h2>
-    <div class="empty" data-k="flt.empty">Pas aux commandes d'un vaisseau</div>
+    <h2>${t("Vol")} <small data-k="flt.mode" class="tag">${DASH}</small></h2>
+    <div class="empty" data-k="flt.empty">${t("Pas aux commandes d'un vaisseau")}</div>
     <div class="body" data-k="flt.body" hidden>
       <div class="speed"><b data-k="flt.speed">0</b><span data-k="flt.unit">m/s</span><em data-k="flt.kmh">${DASH}</em></div>
       <canvas class="compass" data-k="flt.compass" width="600" height="70"></canvas>
@@ -142,41 +152,41 @@ function buildPanels(): void {
         ${cell("flt.g", "Facteur G")}${cell("flt.atmo", "Densité atmo")}${cell("flt.gear", "Train")}
       </div>
       ${meter("flt.h2", "Hydrogène")}${meter("flt.qf", "Carburant quantique")}${meter("flt.boost", "Boost (réserve)")}
-      <div class="chips"><span class="chip" data-k="flt.landed">${DASH}</span><span class="chip" data-k="flt.boosting">BOOST</span><span class="chip" data-k="flt.spool">${DASH}</span></div>
+      <div class="chips"><span class="chip" data-k="flt.landed">${DASH}</span><span class="chip" data-k="flt.boosting">${t("BOOST")}</span><span class="chip" data-k="flt.spool">${DASH}</span></div>
     </div>
   </section>
 
   <section class="panel" data-panel="vaisseau">
-    <h2>Vaisseau <small data-k="shp.type" class="tag"></small></h2>
-    <div class="empty" data-k="shp.empty">Aucun vaisseau</div>
+    <h2>${t("Vaisseau")} <small data-k="shp.type" class="tag"></small></h2>
+    <div class="empty" data-k="shp.empty">${t("Aucun vaisseau")}</div>
     <div class="body" data-k="shp.body" hidden>
       <div class="shipname"><b data-k="shp.name">${DASH}</b><span data-k="shp.manu"></span></div>
       ${meter("shp.hull", "Coque")}${meter("shp.shld", "Boucliers")}
-      <div class="shieldwrap" data-k="shp.faces"><svg class="shield" id="shield-svg" viewBox="0 0 300 300" aria-label="Boucliers par face"></svg></div>
-      <h3>Voyants</h3>
+      <div class="shieldwrap" data-k="shp.faces"><svg class="shield" id="shield-svg" viewBox="0 0 300 300" aria-label="${t("Boucliers par face")}"></svg></div>
+      <h3>${t("Voyants")}</h3>
       <div class="lamps">${ANN.map(([k, l]) => `<span class="lamp" data-k="ann.${k}">${l}</span>`).join("")}</div>
-      <h3>Énergie</h3>
-      <div class="chips">${POWER.map(([k, l]) => `<span class="chip" data-k="pwr.${k}">${l}</span>`).join("")}</div>
-      <h3>IFCS</h3>
-      <div class="chips">${IFCS.map(([k, l]) => `<span class="chip" data-k="ifcs.${k}">${l}</span>`).join("")}</div>
+      <h3>${t("Énergie")}</h3>
+      <div class="chips">${POWER.map(([k, l]) => `<span class="chip" data-k="pwr.${k}">${t(l)}</span>`).join("")}</div>
+      <h3>${t("IFCS")}</h3>
+      <div class="chips">${IFCS.map(([k, l]) => `<span class="chip" data-k="ifcs.${k}">${t(l)}</span>`).join("")}</div>
       <div class="cells two">${cell("shp.lights", "Lumières")}${cell("shp.doors", "Portes")}</div>
     </div>
   </section>
 
   <section class="panel" data-panel="nav">
-    <h2>Navigation</h2>
+    <h2>${t("Navigation")}</h2>
     <div class="loc">
-      <div class="crumbs" data-k="nav.crumbs">Position inconnue</div>
+      <div class="crumbs" data-k="nav.crumbs">${t("Position inconnue")}</div>
       <div class="chips"><span class="chip" data-k="nav.armistice">${DASH}</span><span class="chip ghostchip" data-k="nav.juris"></span></div>
     </div>
-    <h3>Saut quantique <small class="tag" data-k="qt.state">${DASH}</small></h3>
+    <h3>${t("Saut quantique")} <small class="tag" data-k="qt.state">${DASH}</small></h3>
     <div class="qt">
-      <div class="dest" data-k="qt.dest">Aucune destination</div>
+      <div class="dest" data-k="qt.dest">${t("Aucune destination")}</div>
       <div class="cells two">${cell("qt.eta", "Arrivée dans")}${cell("qt.dist", "Distance restante")}</div>
       ${meter("qt.prog", "Progression")}${meter("qt.spool", "Spool")}${meter("qt.calib", "Calibration")}
     </div>
-    <h3>Mission suivie</h3>
-    <div class="empty small" data-k="ctr.empty">Aucune mission suivie</div>
+    <h3>${t("Mission suivie")}</h3>
+    <div class="empty small" data-k="ctr.empty">${t("Aucune mission suivie")}</div>
     <div class="contract" data-k="ctr.body" hidden>
       <div class="ctitle" data-k="ctr.title">${DASH}</div>
       <div class="cgiver" data-k="ctr.giver"></div>
@@ -187,11 +197,11 @@ function buildPanels(): void {
   </section>
 
   <section class="panel" data-panel="perso">
-    <h2>Personnage <small class="tag" data-k="act.loco">${DASH}</small></h2>
-    <div class="empty" data-k="act.empty">Personnage absent</div>
+    <h2>${t("Personnage")} <small class="tag" data-k="act.loco">${DASH}</small></h2>
+    <div class="empty" data-k="act.empty">${t("Personnage absent")}</div>
     <div class="body" data-k="act.body" hidden>
       <div class="pilot"><b data-k="act.name">${DASH}</b><span class="stars" data-k="act.crime"></span></div>
-      <div class="uec"><span>Solde</span><b data-k="act.uec">${DASH}</b></div>
+      <div class="uec"><span>${t("Solde")}</span><b data-k="act.uec">${DASH}</b></div>
       ${meter("act.health", "Santé")}${meter("act.oxy", "Oxygène")}${meter("act.hunger", "Faim")}${meter("act.thirst", "Soif")}
       <div class="cells">
         ${cell("act.temp", "Temp. corporelle")}${cell("act.bpm", "Rythme cardiaque")}${cell("act.grav", "Gravité")}
@@ -208,7 +218,7 @@ function buildPanels(): void {
 
 let compassKey = "";
 function drawCompass(heading: number): void {
-  const key = `${heading.toFixed(1)}|${document.fonts?.status}`;
+  const key = `${heading.toFixed(1)}|${document.fonts?.status}|${lang()}`;
   if (key === compassKey) return;
   compassKey = key;
   const c = el("flt.compass")[0] as HTMLCanvasElement | undefined;
@@ -219,7 +229,7 @@ function drawCompass(heading: number): void {
   ctx.clearRect(0, 0, w, h);
   ctx.font = "600 20px 'Saira Condensed', sans-serif";
   ctx.textAlign = "center";
-  const cards: Record<number, string> = { 0: "N", 45: "NE", 90: "E", 135: "SE", 180: "S", 225: "SO", 270: "O", 315: "NO" };
+  const cards: Record<number, Key> = { 0: "N", 45: "NE", 90: "E", 135: "SE", 180: "S", 225: "SO", 270: "O", 315: "NO" };
   const start = Math.floor(heading - w / 2 / pxPerDeg);
   for (let d = start; d <= heading + w / 2 / pxPerDeg; d++) {
     const deg = ((d % 360) + 360) % 360;
@@ -228,7 +238,7 @@ function drawCompass(heading: number): void {
     const major = deg % 15 === 0;
     ctx.strokeStyle = major ? "rgba(120,210,255,.9)" : "rgba(120,210,255,.35)";
     ctx.beginPath(); ctx.moveTo(x, h - 4); ctx.lineTo(x, h - (major ? 22 : 12)); ctx.stroke();
-    if (deg % 45 === 0) { ctx.fillStyle = "#cdeeff"; ctx.fillText(cards[deg], x, 26); }
+    if (deg % 45 === 0) { ctx.fillStyle = "#cdeeff"; ctx.fillText(t(cards[deg]), x, 26); }
     else if (major) { ctx.fillStyle = "rgba(160,200,225,.7)"; ctx.fillText(String(deg), x, 26); }
   }
   ctx.fillStyle = "#ffb347";
@@ -316,7 +326,9 @@ function renderShields(faces: number[]): void {
 const avail = (a: Availability | undefined): string => (!a ? "na" : !a.enabled ? "na" : a.active ? "on" : "off");
 let qtStartDist: number | null = null;
 
+let shown: TelemetryFrame | null = null; // dernière trame affichée
 function render(f: TelemetryFrame): void {
+  shown = f;
   F = f.fields ?? {};
   const v = f.vehicle.state;
   const fl1 = v.flight;
@@ -324,7 +336,7 @@ function render(f: TelemetryFrame): void {
   noteAboard(hasVehicle, !!fl1);
 
   // Barre du haut
-  $("top-game").textContent = tr("game", f.game.state) + (f.game.menu_open ? " · menu ouvert" : "");
+  $("top-game").textContent = f.game.menu_open ? t("{0} · menu ouvert", tr("game", f.game.state)) : tr("game", f.game.state);
   const d = f.game.debug;
   $("top-perf").textContent = d ? `${fmtInt.format(d.fps)} FPS${d.network ? ` · ${fmtInt.format(d.network.ping_ms)} ms` : ""}` : "";
 
@@ -337,19 +349,19 @@ function render(f: TelemetryFrame): void {
     const fast = ins.speed >= 10000;
     text("flt.speed", fast ? fmtInt.format(ins.speed / 1000) : fmtInt.format(ins.speed));
     text("flt.unit", fast ? "km/s" : "m/s");
-    text("flt.kmh", fast ? `${fmt1.format((ins.speed / 299792458) * 100)} % c` : `${fmtInt.format(ins.speed * 3.6)} km/h`);
+    text("flt.kmh", fast ? `${percent(fmt1.format((ins.speed / 299792458) * 100))} c` : `${fmtInt.format(ins.speed * 3.6)} km/h`);
     drawCompass(ins.heading);
     text("flt.alt", ft("alt")); text("flt.ralt", ft("radar_alt")); text("flt.vsi", ft("vsi"));
     text("flt.g", ins.g_meter ? `${fmt1.format(ins.g_meter.current)} / ${fmt1.format(ins.g_meter.max)}` : DASH);
     text("flt.atmo", ft("atmo_density")); text("flt.gear", tr("gear", fl1.state.gear));
     text("flt.h2.t", ft("h2_fuel")); bar("flt.h2.b", ins.hydrogen_fuel, fl("h2_fuel"));
     text("flt.qf.t", ins.quantum_fuel == null ? DASH : ft("qt_fuel")); bar("flt.qf.b", ins.quantum_fuel, fl("qt_fuel"));
-    text("flt.boost.t", `${fmtInt.format(ins.boost.reserves * 100)} %`);
+    text("flt.boost.t", percent(fmtInt.format(ins.boost.reserves * 100)));
     bar("flt.boost.b", ins.boost.reserves, ins.boost.critical ? "critical" : "");
-    text("flt.landed", fl1.state.is_landed ? "POSÉ" : "EN VOL"); state("flt.landed", fl1.state.is_landed ? "on" : "info");
+    text("flt.landed", t(fl1.state.is_landed ? "POSÉ" : "EN VOL")); state("flt.landed", fl1.state.is_landed ? "on" : "info");
     state("flt.boosting", ins.boost.engaged ? "warn" : "off");
     const sp = v.master_mode?.spooled;
-    text("flt.spool", sp == null ? DASH : sp ? "MODE PRÊT" : "SPOOL…"); state("flt.spool", sp ? "on" : "warn");
+    text("flt.spool", sp == null ? DASH : t(sp ? "MODE PRÊT" : "SPOOL…")); state("flt.spool", sp ? "on" : "warn");
   }
 
   // ── Vaisseau
@@ -369,7 +381,7 @@ function render(f: TelemetryFrame): void {
     for (const [k] of POWER) state(`pwr.${k}`, p ? ((p as unknown as Record<string, boolean>)[k] ? "on" : "off") : "na");
     const st = fl1?.settings as unknown as Record<string, Availability> | undefined;
     for (const [k] of IFCS) state(`ifcs.${k}`, st ? avail(st[k]) : "off");
-    text("shp.lights", v.lights_enabled ? "Allumées" : "Éteintes");
+    text("shp.lights", t(v.lights_enabled ? "Allumées" : "Éteintes"));
     text("shp.doors", v.doors ? [tr("door", v.doors.open_state), tr("lock", v.doors.lock_state).toLowerCase()].filter(Boolean).join(" · ") : DASH);
   }
 
@@ -377,30 +389,30 @@ function render(f: TelemetryFrame): void {
   const loc = f.has_actor ? f.actor.state.location : null;
   const crumbs = loc?.hierarchy?.map((x) => x.display_name).filter(Boolean) ?? [];
   for (const n of el("nav.crumbs")) {
-    const html = crumbs.length ? crumbs.map((c) => `<span>${escapeHtml(c)}</span>`).join("<i>›</i>") : "Position inconnue";
+    const html = crumbs.length ? crumbs.map((c) => `<span>${escapeHtml(c)}</span>`).join("<i>›</i>") : t("Position inconnue");
     if (n.dataset.h !== html) { n.innerHTML = html; n.dataset.h = html; }
   }
-  text("nav.armistice", loc ? (loc.armistice_zone ? "ZONE D'ARMISTICE" : "ZONE OUVERTE") : DASH);
+  text("nav.armistice", loc ? t(loc.armistice_zone ? "ZONE D'ARMISTICE" : "ZONE OUVERTE") : DASH);
   state("nav.armistice", loc ? (loc.armistice_zone ? "on" : "warn") : "off");
-  text("nav.juris", loc?.jurisdiction?.display_name ? `Juridiction : ${loc.jurisdiction.display_name}` : "");
+  text("nav.juris", loc?.jurisdiction?.display_name ? t("Juridiction : {0}", loc.jurisdiction.display_name) : "");
   show("nav.juris", !!loc?.jurisdiction?.display_name);
 
   const q = v.quantum_travel;
   text("qt.state", q ? tr("qt", q.state) : DASH);
   state("qt.state", q?.state === "traveling" ? "on" : q?.state === "aligning" ? "warn" : "");
-  text("qt.dest", q?.destination?.display_name || "Aucune destination");
+  text("qt.dest", q?.destination?.display_name || t("Aucune destination"));
   text("qt.eta", q?.eta_seconds != null ? duration(q.eta_seconds) : DASH);
   text("qt.dist", q?.remaining_distance_m != null ? distance(q.remaining_distance_m) : DASH);
   if (q?.state === "traveling" && q.remaining_distance_m != null) {
     if (qtStartDist == null || q.remaining_distance_m > qtStartDist) qtStartDist = q.remaining_distance_m;
     const r = qtStartDist > 0 ? 1 - q.remaining_distance_m / qtStartDist : 0;
-    text("qt.prog.t", `${fmtInt.format(r * 100)} %`); bar("qt.prog.b", r, "info");
+    text("qt.prog.t", percent(fmtInt.format(r * 100))); bar("qt.prog.b", r, "info");
   } else {
     if (q?.state !== "traveling") qtStartDist = null;
     text("qt.prog.t", DASH); bar("qt.prog.b", 0);
   }
-  text("qt.spool.t", q ? `${fmtInt.format(q.spool_ratio * 100)} %` : DASH); bar("qt.spool.b", q?.spool_ratio ?? 0, "info");
-  text("qt.calib.t", q ? `${fmtInt.format(q.calibration_ratio * 100)} %` : DASH); bar("qt.calib.b", q?.calibration_ratio ?? 0, "info");
+  text("qt.spool.t", q ? percent(fmtInt.format(q.spool_ratio * 100)) : DASH); bar("qt.spool.b", q?.spool_ratio ?? 0, "info");
+  text("qt.calib.t", q ? percent(fmtInt.format(q.calibration_ratio * 100)) : DASH); bar("qt.calib.b", q?.calibration_ratio ?? 0, "info");
 
   starmap?.update(f.has_actor ? {
     location: f.actor.state.location?.hierarchy ?? [],
@@ -416,16 +428,16 @@ function render(f: TelemetryFrame): void {
   show("ctr.empty", !cd); show("ctr.body", !!cd);
   if (cd) {
     text("ctr.title", cd.title || DASH);
-    text("ctr.giver", cd.giver_name ? `Donneur : ${cd.giver_name}` : "");
-    text("ctr.obj", cd.current_objective ?? "Aucun objectif visible");
+    text("ctr.giver", cd.giver_name ? t("Donneur : {0}", cd.giver_name) : "");
+    text("ctr.obj", cd.current_objective ?? t("Aucun objectif visible"));
     text("ctr.prog.t", `${cd.objectives_completed} / ${cd.objectives_total}`);
     bar("ctr.prog.b", cd.objectives_total ? cd.objectives_completed / cd.objectives_total : 0, "on");
-    if (cd.ends_at_unix_ms == null) text("ctr.time", "Illimité");
+    if (cd.ends_at_unix_ms == null) text("ctr.time", t("Illimité"));
     else {
       const left = (cd.ends_at_unix_ms - Date.now()) / 1000;
-      text("ctr.time", left > 0 ? duration(left) : "Expirée");
+      text("ctr.time", left > 0 ? duration(left) : t("Expirée"));
     }
-    text("ctr.state", tc?.pending ? "Mise à jour…" : "À jour");
+    text("ctr.state", t(tc?.pending ? "Mise à jour…" : "À jour"));
   }
 
   // ── Personnage
@@ -436,7 +448,7 @@ function render(f: TelemetryFrame): void {
     text("act.name", act.state.player_name || DASH);
     const cs = Math.max(0, Math.min(5, act.state.crime_stat));
     for (const n of el("act.crime")) {
-      const html = cs === 0 ? `<em>Casier vierge</em>` : `CrimeStat ${"★".repeat(cs)}<s>${"★".repeat(5 - cs)}</s>`;
+      const html = cs === 0 ? `<em>${t("Casier vierge")}</em>` : `CrimeStat ${"★".repeat(cs)}<s>${"★".repeat(5 - cs)}</s>`;
       if (n.dataset.h !== html) { n.innerHTML = html; n.dataset.h = html; }
       n.dataset.s = cs === 0 ? "on" : cs >= 3 ? "critical" : "warning";
     }
@@ -449,12 +461,13 @@ function render(f: TelemetryFrame): void {
     text("act.thirst.t", ft("thirst")); bar("act.thirst.b", g(vt.thirst), fl("thirst") || "on");
     text("act.temp", ft("body_temp")); text("act.bpm", ft("heart_rate")); text("act.grav", ft("gravity"));
     text("act.press", ft("pressure")); text("act.ext", ft("ext_temp")); text("act.rad", ft("ambient_radiation"));
-    text("act.atmo", act.environment.breathable_atmosphere ? "Respirable" : "Dangereuse");
-    text("act.drunk", (["Sobre", "Léger", "Ivre", "Overdose"])[Math.max(0, Math.min(3, Math.round(vt.intoxication_level)))] ?? DASH);
+    text("act.atmo", act.environment.breathable_atmosphere ? t("Respirable") : t("Dangereuse"));
+    const drunk = (["Sobre", "Léger", "Ivre", "Overdose"] as const)[Math.max(0, Math.min(3, Math.round(vt.intoxication_level)))];
+    text("act.drunk", drunk ? t(drunk) : DASH);
     text("act.role", tr("role", act.state.crew_role));
     const seat = act.state.seat_name;
     const op = act.state.operator_mode;
-    text("act.seat", [seat ? `Siège : ${seat}` : "", op && op !== "unspecified" ? `Mode : ${tr("op", op)}` : ""].filter(Boolean).join(" · "));
+    text("act.seat", [seat ? t("Siège : {0}", seat) : "", op && op !== "unspecified" ? t("Mode : {0}", tr("op", op)) : ""].filter(Boolean).join(" · "));
   }
 }
 
@@ -515,7 +528,7 @@ function applyPanels(): void {
     const tog = document.querySelector<HTMLElement>(`[data-toggle="${id}"]`)!;
     // "auto" : masqué seulement par le mode Auto (pas à bord) ; il reviendra tout seul.
     tog.dataset.s = view.hidden.includes(id) ? "off" : hide ? "auto" : "on";
-    tog.title = tog.dataset.s === "auto" ? "Masqué automatiquement (pas à bord). Clic : masquer aussi à bord." : "";
+    tog.title = tog.dataset.s === "auto" ? t("Masqué automatiquement (pas à bord). Clic : masquer aussi à bord.") : "";
   }
   document.body.classList.toggle("mapfull", !!view.mapFull && !hidden.has("carte"));
   const a = document.querySelector<HTMLElement>(`[data-toggle="auto"]`);
@@ -524,9 +537,9 @@ function applyPanels(): void {
 }
 
 function buildToggles(): void {
-  $("toggles").innerHTML = PANELS.map(([id, l]) => `<button class="tog" data-toggle="${id}">${l}</button>`).join("")
-    + `<button class="tog togauto" data-toggle="auto" title="Auto : masque Vol et Vaisseau quand tu n'es pas à bord, et les réaffiche quand tu montes dans un vaisseau">Auto</button>`;
-  $("toggles").addEventListener("click", (e) => {
+  $("toggles").innerHTML = PANELS.map(([id, l]) => `<button class="tog" data-toggle="${id}">${t(l)}</button>`).join("")
+    + `<button class="tog togauto" data-toggle="auto" title="${t("Auto : masque Vol et Vaisseau quand tu n'es pas à bord, et les réaffiche quand tu montes dans un vaisseau")}">${t("Auto")}</button>`;
+  $("toggles").onclick = (e) => {
     const id = (e.target as HTMLElement).dataset.toggle;
     if (!id) return;
     if (id === "auto") { view.autoVehicle = !view.autoVehicle; saveView(); applyPanels(); return; }
@@ -534,7 +547,7 @@ function buildToggles(): void {
     if (view.hidden.includes(id)) view.hidden = view.hidden.filter((x) => x !== id);
     else if (visible > 1) view.hidden.push(id); // on garde au moins un panneau
     saveView(); applyPanels();
-  });
+  };
 }
 
 const ZMIN = 0.6, ZMAX = 2.2;
@@ -542,7 +555,7 @@ let currentZoom = 1;
 function setZoom(z: number): void {
   currentZoom = Math.floor(Math.max(ZMIN, Math.min(ZMAX, z)) * 100) / 100;
   $("grid").style.setProperty("zoom", String(currentZoom));
-  $("btn-zoom").textContent = view.zoom == null ? `AUTO ${Math.round(currentZoom * 100)} %` : `${Math.round(currentZoom * 100)} %`;
+  $("btn-zoom").textContent = `${view.zoom == null ? `${t("AUTO")} ` : ""}${percent(String(Math.round(currentZoom * 100)))}`;
   $("btn-zoom").dataset.s = view.zoom == null ? "on" : "off";
 }
 // La grille est zoomée, pas la zone qui défile : on compare la hauteur affichée de la grille à la fenêtre.
@@ -664,9 +677,9 @@ async function probeRelay(): Promise<number | null> {
   } catch { return null; }
 }
 
-function showCodeGate(on: boolean, error = ""): void {
+function showCodeGate(on: boolean, error: Key | "" = ""): void {
   $("codegate").hidden = !on;
-  $("code-error").textContent = error;
+  say("code-error", error);
   if (on) { $<HTMLInputElement>("in-code").value = ""; window.setTimeout(() => $<HTMLInputElement>("in-code").focus(), 50); }
 }
 
@@ -707,15 +720,15 @@ let share: ShareCfg = (() => {
 function saveShare(): void { try { localStorage.setItem(SHARE_KEY, JSON.stringify(share)); } catch { /* rien */ } }
 
 function showShareInfo(info: RelayInfo | null, error = ""): void {
-  $("sh-error").textContent = error;
+  sayRaw("sh-error", error);
   $<HTMLInputElement>("sh-on").checked = !!info?.running;
   $<HTMLInputElement>("sh-port").value = String(share.port);
   $<HTMLInputElement>("sh-code").value = share.code || "——————";
   $("btn-share").dataset.s = info?.running ? "on" : "off";
-  $("btn-share").textContent = info?.running ? "Partagé" : "Partage";
+  say("btn-share", info?.running ? "Partagé" : "Partage");
   $("sh-live").hidden = !info?.running;
   if (info?.running) {
-    const urls = info.urls.length ? info.urls : [`http://<adresse-du-PC>:${info.port}`];
+    const urls = info.urls.length ? info.urls : [t("http://<adresse-du-PC>:{0}", info.port)];
     const pick = (url: string) => {
       $("sh-urls").innerHTML = urls.map((u) => `<button type="button" class="url" data-s="${u === url ? "on" : ""}" data-url="${escapeHtml(u)}">${escapeHtml(u)}</button>`).join("");
       const qr = qrcode(0, "M");
@@ -750,7 +763,7 @@ function setupShare(): void {
   $("sh-on").addEventListener("change", () => { share.enabled = $<HTMLInputElement>("sh-on").checked; shareApply(); });
   $("sh-port").addEventListener("change", () => {
     const p = Number($<HTMLInputElement>("sh-port").value);
-    if (!Number.isInteger(p) || p < 1024 || p > 65535) { $("sh-error").textContent = "Port entre 1024 et 65535."; return; }
+    if (!Number.isInteger(p) || p < 1024 || p > 65535) { say("sh-error", "Port entre 1024 et 65535."); return; }
     share.port = p; saveShare(); if (share.enabled) shareApply();
   });
   $("sh-new").addEventListener("click", async () => {
@@ -778,21 +791,21 @@ function fillDirSelect(dirs: string[], selected: string): void {
   const all = Array.from(new Set([selected, ...dirs].filter(Boolean)));
   sel.innerHTML = all.length
     ? all.map((d) => `<option value="${escapeHtml(d)}"${d === selected ? " selected" : ""}>${escapeHtml(d)}</option>`).join("")
-    : `<option value="">Aucun dossier trouvé : clique sur « Parcourir… »</option>`;
+    : `<option value="">${t("Aucun dossier trouvé : clique sur « Parcourir… »")}</option>`;
 }
 
 async function showGameState(dir: string): Promise<void> {
-  $("g-error").textContent = ""; $("g-ok").textContent = "";
+  say("g-error", ""); say("g-ok", "");
   if (!dir) { gameState = null; $("g-state").innerHTML = ""; return; }
   const st = await invoke<CfgState>("game_cfg_read", { dir });
   gameState = st;
   const v = st.values;
   const yes = (k: string) => v[k] === "1";
   $("g-state").innerHTML = [
-    st.looks_like_game ? `<span class="good">✓ Dossier du jeu reconnu (Data.p4k présent)</span>`
-      : `<span class="warn">⚠ Pas de Data.p4k ici : choisis le dossier LIVE (ou PTU), pas le dossier parent.</span>`,
-    `Fichier : <b>${escapeHtml(st.cfg_path)}</b> ${st.cfg_exists ? "" : "(sera créé)"}`,
-    `Télémétrie : <b>${yes(K_ENABLED) ? "activée" : "non activée"}</b> · Phrase de passe : <b>${v[K_PASS] ? "définie dans user.cfg" : "non définie (le jeu en génère une)"}</b> · FPS/ping : <b>${yes(K_DEBUG) ? "oui" : "non"}</b>`,
+    st.looks_like_game ? `<span class="good">${t("✓ Dossier du jeu reconnu (Data.p4k présent)")}</span>`
+      : `<span class="warn">${t("⚠ Pas de Data.p4k ici : choisis le dossier LIVE (ou PTU), pas le dossier parent.")}</span>`,
+    `${t("Fichier :")} <b>${escapeHtml(st.cfg_path)}</b> ${st.cfg_exists ? "" : t("(sera créé)")}`,
+    `${t("Télémétrie :")} <b>${t(yes(K_ENABLED) ? "activée" : "non activée")}</b> · ${t("Phrase de passe :")} <b>${t(v[K_PASS] ? "définie dans user.cfg" : "non définie (le jeu en génère une)")}</b> · ${t("FPS/ping :")} <b>${t(yes(K_DEBUG) ? "oui" : "non")}</b>`,
   ].join("<br>");
   $<HTMLInputElement>("g-debug").checked = yes(K_DEBUG);
 }
@@ -809,9 +822,9 @@ async function openGameDialog(): Promise<void> {
 }
 
 async function applyGameCfg(): Promise<void> {
-  $("g-error").textContent = ""; $("g-ok").textContent = "";
+  say("g-error", ""); say("g-ok", "");
   const dir = $<HTMLSelectElement>("g-dir").value;
-  if (!dir) { $("g-error").textContent = "Choisis d'abord le dossier du jeu."; return; }
+  if (!dir) { say("g-error", "Choisis d'abord le dossier du jeu."); return; }
   const changes: CfgChange[] = [
     { key: K_ENABLED, value: $<HTMLInputElement>("g-enabled").checked ? "1" : "0" },
     { key: K_DEBUG, value: $<HTMLInputElement>("g-debug").checked ? "1" : null },
@@ -831,11 +844,11 @@ async function applyGameCfg(): Promise<void> {
       settings = { ...settings, passphrase: pass, remember: true };
       saveSettings(settings);
     }
-    $("g-ok").textContent = "Appliqué. Le jeu lit user.cfg au démarrage : lance-le (ou relance-le s'il tourne déjà)."
-      + (pass ? " L'app connaît la phrase de passe et se connectera toute seule." : "");
+    say("g-ok", pass ? "Appliqué. Le jeu lit user.cfg au démarrage : lance-le (ou relance-le s'il tourne déjà). L'app connaît la phrase de passe et se connectera toute seule."
+      : "Appliqué. Le jeu lit user.cfg au démarrage : lance-le (ou relance-le s'il tourne déjà).");
     if (pass && (mode === "idle" || !$("login").hidden)) { showLogin(false); connect(); }
   } catch (e) {
-    $("g-error").textContent = String(e);
+    sayRaw("g-error", String(e));
   }
 }
 
@@ -850,7 +863,7 @@ function setupGame(): void {
   $("g-apply").addEventListener("click", applyGameCfg);
   $("g-browse").addEventListener("click", async () => {
     const { open } = await import("@tauri-apps/plugin-dialog");
-    const picked = await open({ directory: true, multiple: false, title: "Dossier du jeu (LIVE, PTU…)" }).catch(() => null);
+    const picked = await open({ directory: true, multiple: false, title: t("Dossier du jeu (LIVE, PTU…)") }).catch(() => null);
     if (typeof picked === "string" && picked) {
       fillDirSelect(Array.from($<HTMLSelectElement>("g-dir").options).map((o) => o.value), picked);
       await showGameState(picked);
@@ -869,9 +882,9 @@ const MAJ_AUTO_RESTART_MS = 20_000;
 let touched = false;
 for (const ev of ["pointerdown", "keydown", "wheel"]) window.addEventListener(ev, () => { touched = true; }, { once: true, capture: true });
 
-function showUpdate(msg: string, canRestart = false): void {
+function showUpdate(canRestart: boolean, msg: Key, ...args: string[]): void {
   $("maj").hidden = false;
-  $("maj-text").textContent = msg;
+  say("maj-text", msg, ...args);
   $("maj-restart").hidden = !canRestart;
 }
 
@@ -879,7 +892,7 @@ async function autoUpdate(): Promise<void> {
   if (!IS_TAURI) return;
   const { getVersion } = await import("@tauri-apps/api/app");
   const current = await getVersion();
-  $("app-version").textContent = ` · version ${current}`;
+  say("app-version", "· version {0}", current);
   $("maj-close").addEventListener("click", () => { $("maj").hidden = true; });
   $("maj-restart").addEventListener("click", () => { invoke("maj_restart").catch(() => {}); });
   const opt = $<HTMLInputElement>("in-maj");
@@ -892,7 +905,7 @@ async function autoUpdate(): Promise<void> {
   const done = localStorage.getItem(MAJ_DONE_KEY);
   if (done === current) {
     localStorage.removeItem(MAJ_DONE_KEY);
-    showUpdate(`App mise à jour : version ${current}.`);
+    showUpdate(false, "App mise à jour : version {0}.", current);
     window.setTimeout(() => { $("maj").hidden = true; }, 8000);
   }
   if (!opt.checked) return;
@@ -901,18 +914,18 @@ async function autoUpdate(): Promise<void> {
   const version = await invoke<string | null>("maj_check").catch(() => null);
   if (!version) return;
   if (version === done) { // déjà installée, mais l'app tourne encore dans l'ancienne version : ne pas boucler
-    showUpdate(`La version ${version} ne s'est pas installée correctement. Télécharge-la ici : ${MAJ_PAGE}`);
+    showUpdate(false, "La version {0} ne s'est pas installée correctement. Télécharge-la ici : {1}", version, MAJ_PAGE);
     return;
   }
-  showUpdate(`Mise à jour ${version} : téléchargement…`);
+  showUpdate(false, "Mise à jour {0} : téléchargement…", version);
   try { await invoke("maj_install"); }
   catch (e) {
-    showUpdate(`Mise à jour ${version} impossible : ${String(e)}. Tu peux la télécharger ici : ${MAJ_PAGE}`);
+    showUpdate(false, "Mise à jour {0} impossible : {1}. Tu peux la télécharger ici : {2}", version, String(e), MAJ_PAGE);
     return;
   }
   localStorage.setItem(MAJ_DONE_KEY, version);
   if (!touched && performance.now() < MAJ_AUTO_RESTART_MS) await invoke("maj_restart");
-  else showUpdate(`Version ${version} installée. Elle sera active au prochain lancement.`, true);
+  else showUpdate(true, "Version {0} installée. Elle sera active au prochain lancement.", version);
 }
 
 // ───────────────────────── Connexion et boucle ─────────────────────────
@@ -924,16 +937,16 @@ let lastSeq = -1;
 let retryTimer: number | undefined;
 let settings = loadSettings();
 
-function setStatus(kind: "off" | "wait" | "ok" | "stale" | "demo", label: string): void {
-  if ($("st-text").textContent === label && document.body.dataset.conn === kind) return;
+function setStatus(kind: "off" | "wait" | "ok" | "stale" | "demo", label: Key, ...args: string[]): void {
+  if ($("st-text").textContent === t(label, ...args) && document.body.dataset.conn === kind) return;
   $("st-dot").className = `dot ${kind}`;
-  $("st-text").textContent = label;
+  say("st-text", label, ...args);
   document.body.dataset.conn = kind;
 }
 
-function showLogin(on: boolean, error = ""): void {
+function showLogin(on: boolean, error: Key | "" = ""): void {
   $("login").hidden = !on;
-  $("login-error").textContent = error;
+  say("login-error", error);
   if (on) {
     $<HTMLInputElement>("in-addr").value = settings.address;
     $<HTMLInputElement>("in-pass").value = settings.passphrase;
@@ -946,18 +959,19 @@ async function connect(): Promise<void> {
   if (!IS_TAURI) { startDemo(); return; }
   window.clearTimeout(retryTimer);
   mode = "connecting";
-  setStatus("wait", `Connexion à ${settings.address}…`);
+  setStatus("wait", "Connexion à {0}…", settings.address);
   try {
     await invoke("connect", { address: settings.address, passphrase: settings.passphrase });
     // L'événement telemetry-connected confirme la connexion.
   } catch (e) {
     const msg = String(e);
-    if (msg.includes("phrase de passe")) { mode = "idle"; setStatus("off", "Déconnecté"); showLogin(true, msg); return; }
+    // Phrase vide ou mal formée (parse_passphrase, grpc.rs) : inutile de réessayer.
+    if (/phrase de passe|^(Enter|Check) the passphrase/.test(msg)) { mode = "idle"; setStatus("off", "Déconnecté"); showLogin(true); sayRaw("login-error", msg); return; }
     scheduleRetry("Jeu introuvable, nouvel essai…");
   }
 }
 
-function scheduleRetry(label: string): void {
+function scheduleRetry(label: Key): void {
   mode = "waiting";
   setStatus("wait", label);
   window.clearTimeout(retryTimer);
@@ -998,21 +1012,45 @@ function loop(now: number): void {
   if (mode !== "connected") return;
   invoke<TelemetryFrame | null>("get_latest_frame").then((f) => {
     const fresh = acceptFrame(f);
-    if (fresh) setStatus("ok", `Connecté · ${settings.address}`);
+    if (fresh) setStatus("ok", "Connecté · {0}", settings.address);
     else if (performance.now() - lastFrameAt > STALE_MS) {
       setStatus("stale", lastFrameAt ? "Aucune donnée récente (menu ou chargement ?)" : "Connecté · en attente des données du jeu");
     }
   }).catch(() => {});
 }
 
+/** Boutons de langue : ils proposent l'autre langue, écrite dans cette langue. */
+function labelLangButtons(): void {
+  const other = lang() === "fr" ? ["English", "Switch to English", "en"] : ["Français", "Passer en français", "fr"];
+  for (const b of document.querySelectorAll<HTMLElement>("[data-lang-switch]")) {
+    b.textContent = b.dataset.langSwitch === "short" ? other[2].toUpperCase() : other[0];
+    b.title = other[1]; b.lang = other[2];
+  }
+}
+/** Messages d'erreur et titre de la fenêtre, écrits par le programme natif. */
+function nativeLang(): void { if (IS_TAURI) invoke("set_lang", { lang: lang() }).catch(() => {}); }
+
+/** Change la langue sans recharger la page : la connexion au jeu et le partage continuent. */
+function switchLang(): void {
+  setLang(lang() === "fr" ? "en" : "fr");
+  setFormats(); translatePage(); labelLangButtons(); nativeLang();
+  shieldLayout = 0;
+  buildPanels(); buildToggles(); starmap?.relabel();
+  if (shown) render(shown);
+  applyPanels();
+}
+
 async function main(): Promise<void> {
+  collectPage(); translatePage(); labelLangButtons();
+  for (const b of document.querySelectorAll("[data-lang-switch]")) b.addEventListener("click", switchLang);
   buildPanels();
   setupView();
   await loadTauri();
+  nativeLang();
 
   await listen<string>("telemetry-connected", () => {
     mode = "connected"; lastFrameAt = 0; lastSeq = -1;
-    setStatus("ok", `Connecté · ${settings.address}`);
+    setStatus("ok", "Connecté · {0}", settings.address);
   });
   await listen<{ reason: string; message: string | null }>("telemetry-disconnected", (e) => {
     if (mode === "demo" || mode === "idle") return;
@@ -1031,7 +1069,7 @@ async function main(): Promise<void> {
       passphrase: $<HTMLInputElement>("in-pass").value.trim(),
       remember: $<HTMLInputElement>("in-remember").checked,
     };
-    if (!settings.passphrase) { $("login-error").textContent = "Entre la phrase de passe."; return; }
+    if (!settings.passphrase) { say("login-error", "Entre la phrase de passe."); return; }
     saveSettings(settings);
     showLogin(false);
     connect();
@@ -1040,7 +1078,7 @@ async function main(): Promise<void> {
   $("btn-show").addEventListener("click", () => {
     const i = $<HTMLInputElement>("in-pass");
     i.type = i.type === "password" ? "text" : "password";
-    $("btn-show").textContent = i.type === "password" ? "Voir" : "Cacher";
+    say("btn-show", i.type === "password" ? "Voir" : "Cacher");
   });
   $("btn-settings").addEventListener("click", async () => {
     if (mode === "relay" || !$("codegate").hidden) { mode = "idle"; showCodeGate(true); return; }
@@ -1049,11 +1087,11 @@ async function main(): Promise<void> {
   $("code-form").addEventListener("submit", async (ev) => {
     ev.preventDefault();
     const code = $<HTMLInputElement>("in-code").value.replace(/\D/g, "");
-    if (code.length !== 6) { $("code-error").textContent = "Le code fait 6 chiffres."; return; }
+    if (code.length !== 6) { say("code-error", "Le code fait 6 chiffres."); return; }
     const r = await relayFetch("/api/v1/info", {}, code).catch(() => null);
-    if (!r) { $("code-error").textContent = "PC injoignable. L'app est-elle ouverte, avec le partage actif ?"; return; }
-    if (r.status === 429) { $("code-error").textContent = "Trop d'essais. Attends une minute."; return; }
-    if (r.status !== 200) { $("code-error").textContent = "Code incorrect."; return; }
+    if (!r) { say("code-error", "PC injoignable. L'app est-elle ouverte, avec le partage actif ?"); return; }
+    if (r.status === 429) { say("code-error", "Trop d'essais. Attends une minute."); return; }
+    if (r.status !== 200) { say("code-error", "Code incorrect."); return; }
     relayCode = code;
     try { localStorage.setItem(RELAY_CODE_KEY, code); } catch { /* rien */ }
     startRelayClient();
@@ -1063,7 +1101,7 @@ async function main(): Promise<void> {
   autoUpdate().catch(() => {});
   $("btn-lic").addEventListener("click", async () => {
     $("lic").hidden = false;
-    $("lic-text").textContent = await fetch("./licences.txt").then((r) => r.text()).catch(() => "Texte introuvable.");
+    $("lic-text").textContent = await fetch("./licences.txt").then((r) => r.text()).catch(() => t("Texte introuvable."));
   });
   $("lic-close").addEventListener("click", () => { $("lic").hidden = true; });
 
@@ -1083,7 +1121,7 @@ async function main(): Promise<void> {
     }
     const st = await probeRelay();
     if (st !== null) {
-      $("btn-settings").textContent = "Code";
+      say("btn-settings", "Code");
       if (st === 200) startRelayClient();
       else { showLogin(false); setStatus("off", "Code requis"); showCodeGate(true); }
       requestAnimationFrame(loop);

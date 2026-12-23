@@ -1,6 +1,7 @@
 // Données fictives pour le mode démo : un vol en saut quantique avec une mission suivie.
 // Sert à voir l'interface sans le jeu. Rien ici ne vient du jeu.
 
+import { t as tr } from "./i18n";
 import type { TelemetryFrame, FieldReading, Availability } from "./types";
 
 const on: Availability = { enabled: true, active: true };
@@ -8,7 +9,7 @@ const off: Availability = { enabled: true, active: false };
 const na: Availability = { enabled: false, active: false };
 
 function rd(value: number, unit: string | null, digits = 0, level: FieldReading["level"] = null): FieldReading {
-  const bare = value.toLocaleString("fr-FR", { maximumFractionDigits: digits, minimumFractionDigits: digits });
+  const bare = value.toFixed(digits);
   return { text: unit ? `${bare} ${unit}` : bare, bare, unit, value, max: null, on: null, level };
 }
 const lvl = (pct: number): FieldReading["level"] => (pct <= 10 ? "critical" : pct <= 25 ? "danger" : pct <= 40 ? "warning" : null);
@@ -66,7 +67,7 @@ export function demoFrame(t: number): TelemetryFrame {
         pressure: 1, intoxication_level: 0,
       },
       state: {
-        locomotion: "seated", crew_role: "pilot", seat_name: "Siège pilote", uec_balance: 1284530,
+        locomotion: "seated", crew_role: "pilot", seat_name: tr("Siège pilote"), uec_balance: 1284530,
         operator_mode: travelling || aligning ? "quantum_navigation" : "flight",
         location: {
           hierarchy: [{ id: "stanton", display_name: "Stanton" }, { id: "crusader", display_name: "Crusader" },
@@ -76,8 +77,8 @@ export function demoFrame(t: number): TelemetryFrame {
         tracked_contract: {
           revision: 1, pending: false,
           details: {
-            contract_id: "demo", title: "Livraison : composants médicaux", giver_name: "Covalex Shipping",
-            current_objective: "Livrer 3/5 caisses à Port Tressler", objectives_completed: 2, objectives_total: 5,
+            contract_id: "demo", title: tr("Livraison : composants médicaux"), giver_name: "Covalex Shipping",
+            current_objective: tr("Livrer 3/5 caisses à Port Tressler"), objectives_completed: 2, objectives_total: 5,
             ends_at_unix_ms: Date.now() + 1000 * (2400 - (t % 2400)),
           },
         },
