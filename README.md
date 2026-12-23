@@ -171,6 +171,20 @@ Bouton **Partage** dans la barre du haut, puis coche « Partager sur le réseau 
 - Lecture seule : la page ne peut rien envoyer au jeu. Le PC doit garder l'app ouverte.
 - La page n'est pas chiffrée : le code empêche seulement les autres appareils du réseau de la lire.
 
+### Sur un second PC
+
+À partir de la 1.4.0, l'app d'un autre PC trouve toute seule celle du PC de jeu. Il faut cette version sur les deux PC.
+
+1. Sur le PC du jeu, active **Partage** (ci-dessus).
+2. Sur l'autre PC, ouvre l'app : l'écran de connexion affiche « PC de jeu trouvé ». Clique dessus et tape le code à 6 chiffres.
+3. Aux lancements suivants, elle se reconnecte seule (si « Se souvenir » est coché), même si l'adresse du PC de jeu a changé.
+
+- Rien à régler dans le jeu, et pas de phrase de passe à recopier sur le second PC.
+- Il n'apparaît pas ? Un pare-feu, un VPN ou un Wi-Fi « invité » peut bloquer la recherche : clique sur « Entrer son adresse » et tape
+  celle affichée dans **Partage**. La recherche utilise le port UDP 8420.
+- Quand le partage est actif, le PC de jeu donne son nom Windows aux appareils du réseau qui le cherchent, jamais le code ni la télémétrie.
+  Partage désactivé, il ne répond pas.
+
 **À savoir :** la licence du SDK demande de garder la télémétrie sur l'appareil du joueur et ses
 périphériques locaux, sauf transfert expressément prévu par la documentation. Ce relais n'est pas un mode
 prévu par la documentation : il est désactivé par défaut, et c'est à toi de décider de l'activer.

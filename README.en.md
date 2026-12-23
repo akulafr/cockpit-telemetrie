@@ -170,6 +170,20 @@ Click **Share** in the top bar, then tick "Share on the local network".
 - Read-only: the page cannot send anything to the game. The PC must keep the app open.
 - The page is not encrypted: the code only stops other devices on the network from reading it.
 
+### On a second PC
+
+From 1.4.0 on, the app on another PC finds the gaming PC by itself. Both PCs need that version.
+
+1. On the gaming PC, turn on **Share** (above).
+2. On the other PC, open the app: the connection screen shows "Gaming PC found". Click it and type the 6-digit code.
+3. On later launches it reconnects by itself (if "Remember" is ticked), even if the gaming PC's address has changed.
+
+- Nothing to set in the game, and no passphrase to copy to the second PC.
+- Not showing up? A firewall, a VPN or a guest Wi-Fi can block the search: click "Enter its address" and type
+  the one shown under **Share**. The search uses UDP port 8420.
+- While sharing is on, the gaming PC gives its Windows name to devices on the network that look for it, never the code or the telemetry.
+  With sharing off, it does not answer.
+
 **Please note:** the SDK license asks you to keep telemetry on the player's device and its local
 peripherals, unless the documentation expressly provides for a transfer. This relay is not a mode
 described in the documentation: it is off by default, and turning it on is your decision.
