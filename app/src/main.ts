@@ -134,7 +134,7 @@ const ANN: [string, Icon, Key][] = [["pwr", "power", "Alimentation"], ["wpn", "w
 const POWER: [string, Icon, Key][] = [["weapons", "weapon", "Armes"], ["engines", "thruster", "Moteurs"], ["shield_generators", "shield", "Générateurs de bouclier"],
   ["quantum", "quantum", "Moteur quantique"], ["sensors", "radar", "Radar et capteurs"], ["life_support", "life", "Support de vie"], ["coolers", "cooler", "Refroidisseurs"],
   ["powerplants", "power", "Centrale"], ["shield_emitters", "emitter", "Émetteurs de bouclier"], ["gravity_generators", "gravity", "Générateurs de gravité"]];
-const IFCS: [string, Icon, Key][] = [["ifcs_coupled", "coupled", "Mode couplé"], ["ifcs_cruise_mode", "cruise", "Croisière"], ["ifcs_g_safe", "gsafe", "G-Safe"],
+const IFCS: [string, Icon, Key][] = [["ifcs_coupled", "coupled", "Mode couplé (stabilisation auto par les propulseurs)"], ["ifcs_cruise_mode", "cruise", "Croisière"], ["ifcs_g_safe", "gsafe", "G-Safe"],
   ["ifcs_esp", "esp", "ESP (aide à la visée)"], ["ifcs_speed_limiter", "limiter", "Limiteur de vitesse"], ["ifcs_proximity_assist", "proximity", "Assistance de proximité"],
   ["ifcs_gravity_compensation", "antigravity", "Compensation de gravité"], ["ifcs_stability", "stability", "Stabilité"]];
 const SYS_STATE: Record<string, Key> = { on: "Actif", off: "Inactif", na: "Indisponible" };
@@ -169,6 +169,7 @@ function setupIconTips(): void {
     name.textContent = n.dataset.name!; st.textContent = n.dataset.state ?? "";
     tip.replaceChildren(name, st);
     tip.hidden = false;
+    tip.style.left = "0";
     const r = n.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
     tip.style.left = `${Math.max(4, Math.min(window.innerWidth - w - 4, r.left + r.width / 2 - w / 2))}px`;
     tip.style.top = `${r.top - h - 6 >= 4 ? r.top - h - 6 : r.bottom + 6}px`;
@@ -191,7 +192,7 @@ function buildPanels(): void {
     <h2>${t("Vaisseau")} <small data-k="shp.type" class="tag"></small><small data-k="flt.mode" class="tag"></small></h2>
     <div class="empty" data-k="shp.empty">${t("Aucun vaisseau")}</div>
     <div class="body ship" data-k="shp.body" hidden>
-      <div class="flight" data-k="flt.body" hidden>
+      <div class="flight half" data-k="flt.body" hidden><div>
         <div class="speed"><b data-k="flt.speed">0</b><span data-k="flt.unit">m/s</span><em data-k="flt.kmh">${DASH}</em></div>
         <canvas class="compass" data-k="flt.compass" width="600" height="70"></canvas>
         <div class="cells">
@@ -200,19 +201,19 @@ function buildPanels(): void {
         </div>
         ${meter("flt.h2", "Hydrogène")}${meter("flt.qf", "Carburant quantique")}${meter("flt.boost", "Boost (réserve)")}
         <div class="chips"><span class="chip" data-k="flt.landed">${DASH}</span><span class="chip" data-k="flt.boosting">${t("BOOST")}</span><span class="chip" data-k="flt.spool">${DASH}</span></div>
-        <h3>${t("IFCS")}</h3>
-        <div class="icos">${icons(IFCS, "ifcs", "sys")}</div>
+        </div><div><h3>${t("IFCS")}</h3>
+        <div class="icos">${icons(IFCS, "ifcs", "sys")}</div></div>
       </div>
-      <div class="hullside">
+      <div class="hullside half"><div>
         <div class="shipname"><b data-k="shp.name">${DASH}</b><span data-k="shp.manu"></span></div>
         ${meter("shp.hull", "Coque")}${meter("shp.shld", "Boucliers")}
         <div class="shipstate">
           <div class="shieldwrap" data-k="shp.faces"><svg class="shield" id="shield-svg" viewBox="0 0 300 300" aria-label="${t("Boucliers par face")}"></svg></div>
           <div class="lamps" role="group" aria-label="${t("Voyants")}">${icons(ANN, "ann", "lamp")}</div>
         </div>
-        <h3>${t("Énergie")}</h3>
-        <div class="icos">${icons(POWER, "pwr", "sys")}</div>
         <div class="cells two doors">${cell("shp.lights", "Lumières")}${cell("shp.doors", "Portes")}</div>
+        </div><div><h3>${t("Énergie")}</h3>
+        <div class="icos">${icons(POWER, "pwr", "sys")}</div></div>
       </div>
     </div>
   </section>
