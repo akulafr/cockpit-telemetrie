@@ -11,6 +11,7 @@ use tonic::{Code, Status};
 
 use sc_telemetry_client::{ContractLatch, Link, Passphrase};
 
+use crate::lang::tr;
 use crate::proto::game_telemetry_service_client::GameTelemetryServiceClient;
 use crate::proto::TelemetryStreamRequest;
 use crate::types::JsTelemetryFrame;
@@ -24,8 +25,12 @@ fn telemetry_client(link: &Link) -> TelemetryClient {
 fn parse_passphrase(pasted: &str) -> Result<Passphrase, String> {
     match Passphrase::parse(pasted) {
         Ok(Some(passphrase)) => Ok(passphrase),
-        Ok(None) => Err("Entre la phrase de passe. Copie-la dans le jeu : Options > Comms, FOIP, VR & Head Tracking.".to_string()),
-        Err(e) => Err(format!("Vérifie la phrase de passe : {e}.")),
+        Ok(None) => Err(tr(
+            "Entre la phrase de passe. Copie-la dans le jeu : Options > Comms, FOIP, VR & Head Tracking.",
+            "Enter the passphrase. Copy it from the game: Options > Comms, FOIP, VR & Head Tracking.",
+        )
+        .to_string()),
+        Err(e) => Err(tr(format!("Vérifie la phrase de passe : {e}."), format!("Check the passphrase: {e}."))),
     }
 }
 
@@ -97,7 +102,7 @@ pub async fn connect(
     eprintln!("[grpc] Connecting to {}", address);
     let link = sc_telemetry_client::connect(&address, Some(&passphrase))
         .await
-        .map_err(|e| format!("Connexion impossible : {}", e))?;
+        .map_err(|e| tr(format!("Connexion impossible : {e}"), format!("Connection failed: {e}")))?;
 
     let stream_client = telemetry_client(&link);
     guard.link = Some(link);

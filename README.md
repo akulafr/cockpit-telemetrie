@@ -1,25 +1,30 @@
 # Cockpit télémétrie
 
+**Français** · [English](README.en.md)
+
 Tableau de bord Windows qui affiche en direct les infos de ton vaisseau et de ton personnage dans Star Citizen.
 Il lit le service de télémétrie local du jeu, sur ton PC, et peut aussi s'afficher sur un téléphone ou une
-tablette du même réseau.
+tablette du même réseau. Gratuit et non commercial.
 
 ![Vue complète](docs/captures/bureau.png)
 
-<sub>Captures en mode démo : données fictives.</sub>
+<sub>Captures faites avec des données fictives, sans le jeu.</sub>
 
 **Outil non officiel, non affilié à Cloud Imperium Games.** Il est basé sur le Telemetry Viewer du
 Star Citizen SDK 5.0.4. **Lecture seule** : les commandes qui envoient des actions au jeu ont été retirées
 du programme, il ne peut rien déclencher.
 
+> This project is unofficial and independent. It is neither endorsed nor supported by Roberts Space Industries
+> or Cloud Imperium Games.
+
 ## Ce qui s'affiche
 
 | Panneau | Contenu |
 |---|---|
-| Vol | Vitesse, cap (boussole), altitude, altitude radar, vitesse verticale, G, densité atmo, train, hydrogène, carburant quantique, boost, mode maître |
-| Vaisseau | Nom, constructeur, coque, boucliers (avec les faces), 10 voyants d'alerte, énergie des systèmes, IFCS, lumières, portes |
+| Vaisseau | Vol (affiché aux commandes) : vitesse, cap (boussole), altitude, altitude radar, vitesse verticale, G, densité atmo, train, hydrogène, carburant quantique, boost, mode maître, IFCS. État : nom, constructeur, coque, boucliers (avec les faces), 10 voyants d'alerte, énergie des systèmes, lumières, portes. Voyants, énergie et IFCS sont des icônes : leur nom et leur état s'affichent au survol, ou au toucher sur téléphone |
 | Navigation | Position (système › planète › lieu), zone d'armistice, juridiction, saut quantique (destination, temps, distance, progression, spool, calibration), mission suivie |
-| Personnage | Nom, CrimeStat, solde aUEC, santé, oxygène, faim, soif, température, rythme cardiaque, gravité, pression, environnement |
+| Personnage | Nom, CrimeStat, solde aUEC, santé, oxygène, faim, soif, température, rythme cardiaque, gravité, pression, radiations, atmosphère, siège et rôle |
+| Carte | Stanton, Pyro et Nyx, avec ta position approximative et ta trajectoire quantique |
 
 <table><tr>
 <td><img src="docs/captures/demi-ecran.png" alt="Demi-écran" width="420"></td>
@@ -34,7 +39,7 @@ du programme, il ne peut rien déclencher.
 ![Carte de Stanton avec un saut quantique en cours](docs/captures/carte.png)
 
 Vue de dessus de Stanton, Pyro et Nyx : étoile, planètes, lunes, villes, stations, points de saut,
-et avant-postes au zoom. La carte suit ta position et bascule toute seule sur le système où tu es.
+et lieux au sol au zoom. La carte suit ta position et bascule toute seule sur le système où tu es.
 
 - **Ta position est approximative** : la télémétrie ne donne que des noms de lieux. L'app te place sur le lieu
   reconnu (station ou ville : précis ; planète ou lune : sur l'astre, marqué « ≈ »).
@@ -42,15 +47,34 @@ et avant-postes au zoom. La carte suit ta position et bascule toute seule sur le
   grâce à la distance restante. Si le départ est inconnu, un cercle montre les positions possibles.
 - **À pied**, la vue se rapproche de l'astre et une mini-carte « Alentours » montre les 5 lieux au sol les plus proches
   (direction et distance). Ce n'est pas un plan de l'intérieur : le jeu n'envoie pas sa minimap.
-- **Zoom** : molette, boutons **+ / −**, touches + et −, ou pincement. Planètes et lunes sont à l'échelle dès qu'on s'approche.
+- **Zoom** : molette, boutons **+ / −**, touches + et −, double-clic, ou pincement. Planètes et lunes sont à l'échelle
+  dès qu'on s'approche.
+- **Lieux au sol** : zoome sur une planète ou une lune. Le menu **Lieux ▾** choisit ce qui s'affiche :
+  - **Avant-postes** : avant-postes, refuges, mines, fermes (affichés par défaut).
+  - **Installations et sites cachés** : installations Onyx, bunkers, avant-postes abandonnés de Pyro (affichés par défaut).
+  - **Grottes, épaves, circuits** : Stanton seulement, d'après un relevé de joueurs de **mai 2022 (3.17)**, non vérifié
+    depuis. Masqués par défaut : certains ont pu bouger ou disparaître.
+  - **Nyx I** (5.0) : 99 zones, affichées avec les avant-postes, et 910 sites (mines, campements, labos, grottes…) qui
+    apparaissent en zoomant fort sur une zone. Un deuxième clic sur la planète descend à sa surface.
+- **Aspect des planètes et des lunes** : les textures sont calculées par l'app, avec des couleurs inspirées du jeu et un
+  relief inventé. Une côte ou un cratère dessiné sur la carte ne correspond à rien en jeu.
 - **Dans l'espace profond**, seul le système est connu : la carte l'indique et ne te place pas au hasard.
-- Molette ou pincement pour zoomer, glisser pour se déplacer, clic sur une planète pour voir ses lunes
-  et la distance qui t'en sépare. **Suivre** recentre sur toi, **Système** montre tout le système,
-  **⛶** affiche la carte sur toute la fenêtre.
+- **Se déplacer** : fais glisser la carte. Un clic sur un lieu affiche sa fiche (distance à l'étoile et distance de toi) ;
+  sur une planète ou une lune, la vue s'en rapproche aussi.
+- **Boutons** : **Suivre** recentre sur toi, **Système** montre tout le système, **Lieux ▾** filtre les lieux au sol,
+  **⛶** met la carte sur toute la fenêtre.
 - **Données** : positions extraites des fichiers du jeu par la communauté
   ([scunpacked-data](https://github.com/StarCitizenWiki/scunpacked-data), Star Citizen Wiki). Elles ne sont
   **pas incluses** dans ce dépôt : l'app les télécharge au premier affichage de la carte, puis les garde en cache
   (fonctionne hors ligne ensuite, mise à jour automatique chaque semaine ou avec ↻).
+  Les lieux de Nyx I viennent de [Quantum](https://github.com/Sammmy1036/Quantum) (Sammmy1036), qui les a relevés dans les
+  fichiers du jeu ; ils sont téléchargés de la même façon et restent la propriété de Cloud Imperium Games.
+  Les grottes, épaves et circuits viennent de
+  [Star-Citizen-Navigation](https://github.com/Valalol/Star-Citizen-Navigation) (Valalol, licence MIT) et sont inclus dans l'app.
+
+![À pied sur Daymar, avec les lieux au sol, le menu Lieux et les alentours](docs/captures/lieux.png)
+
+<sub>À pied sur Daymar, avec les trois familles de lieux affichées. Position du joueur fictive.</sub>
 
 **Pas de radar ni de route planifiée :** le jeu n'envoie pas ces données dans cette version de l'API. La carte ci-dessus est construite à part,
 à partir des positions des lieux.
@@ -85,21 +109,28 @@ Lance le jeu, puis copie la phrase de passe dans **Options > Comms, FOIP, VR & H
 
 ## 2. Obtenir l'exe
 
-**Le plus simple :** page **Releases** du dépôt (colonne de droite sur GitHub), dernière version,
-fichier `Cockpit-telemetrie.exe`. Ce seul fichier suffit.
+**Le plus simple :** page [Releases](https://github.com/akulafr/cockpit-telemetrie/releases), dernière version.
+Télécharge `Cockpit-telemetrie.zip` et
+extrais-le : il contient l'exe et les textes de licence. L'exe fonctionne seul, sans installation. Il utilise WebView2, déjà présent dans Windows 11.
 
-Pour compiler toi-même, au choix :
+**Mises à jour automatiques** (à partir de la 1.3.0) : à chaque lancement, l'app regarde s'il existe une Release plus
+récente. Si oui, elle télécharge le zip, vérifie son empreinte, remplace l'exe et les textes de licence dans son dossier,
+puis redémarre toute seule. Si tu as déjà commencé à t'en servir, elle te propose de redémarrer au lieu de le faire d'office.
+Le titre de la fenêtre indique la version en cours (ex. « Cockpit télémétrie v1.3.0 »).
+Hors ligne, ou si GitHub ne répond pas, elle se lance normalement et réessaie la fois suivante.
+Pour désactiver : écran de connexion, décoche « Mettre l'app à jour automatiquement au lancement ». L'app doit être dans un
+dossier où tu peux écrire (Bureau, Documents, etc.), pas dans `Program Files`. Les versions 1.1.0 et 1.2.0 n'ont pas cette fonction :
+il faut télécharger la suivante à la main.
 
-**A. Sur ton PC :** double-clique sur `CONSTRUIRE.bat`. Le script installe ce qui manque
+**La version en cours de test, sans rien installer :** onglet
+[Actions](https://github.com/akulafr/cockpit-telemetrie/actions/workflows/construire-windows.yml), dernière exécution
+réussie de « Construire l'app Windows », artefact `Cockpit-telemetrie` (un zip qui contient l'exe et les licences, gardé 90 jours).
+Il faut être connecté à GitHub pour le télécharger.
+
+**Compiler sur ton PC :** double-clique sur `CONSTRUIRE.bat`. Le script installe ce qui manque
 (outils C++ de Visual Studio, Rust, Node.js, protoc), puis compile. La première fois, compte 20 à 40 min
 et plusieurs Go à cause des outils Visual Studio. À la fin, `Cockpit-telemetrie.exe` apparaît à la racine
-du dossier. Ce seul fichier suffit, tu peux le copier où tu veux. Il utilise WebView2, déjà présent dans Windows 11.
-
-**B. Sur GitHub, sans rien installer :** chaque envoi sur la branche `main` compile l'exe automatiquement
-(environ 11 min). Pour une nouvelle version : **Releases** > **Draft a new release**, crée un tag (ex. `v1.2.0`)
-et publie ; l'exe y est joint automatiquement une dizaine de minutes plus tard. Onglet **Actions** > dernière exécution de « Construire l'app Windows » > artefact
-`Cockpit-telemetrie` (un zip qui contient l'exe, gardé 90 jours). Pour relancer sans modification :
-**Run workflow**.
+du dossier.
 
 Windows SmartScreen peut avertir que l'exe n'est pas signé : « Informations complémentaires » >
 « Exécuter quand même ».
@@ -111,10 +142,12 @@ Windows SmartScreen peut avertir que l'exe n'est pas signé : « Informations co
 - **Demi-écran :** place la fenêtre avec `Win + ←` ou `Win + →`. L'app retient sa taille et sa position.
 - **Zoom auto** (bouton AUTO) : l'interface choisit le nombre de colonnes et la taille pour remplir la fenêtre
   sans défilement. `Ctrl + molette` ou `Ctrl +` / `Ctrl −` pour régler à la main, `Ctrl 0` pour revenir en auto.
-- **Auto** (activé par défaut) : à pied, Vol et Vaisseau se masquent ; ils reviennent quand tu montes à bord
-  (le jeu n'envoie que le véhicule que tu contrôles : comme passager, ils peuvent rester masqués). En pointillés = masqué automatiquement.
-- **Vol / Vaisseau / Nav / Perso / Carte** : masquer ou afficher un panneau à la main (prioritaire sur Auto). Pratique en demi-écran 1080p,
-  où les quatre panneaux ne tiennent pas sans défiler.
+- **Auto** (activé par défaut) : à pied, Vaisseau se masque ; il revient quand tu montes à bord
+  (le jeu n'envoie que le véhicule que tu contrôles : comme passager, il peut rester masqué). En pointillés = masqué automatiquement.
+- **Vaisseau / Nav / Perso / Carte** : masquer ou afficher un panneau à la main (prioritaire sur Auto). La carte prend la place libérée.
+- **Langue** : français ou anglais. L'app suit la langue de Windows (celle du téléphone sur la page partagée) : français si elle est en
+  français, anglais sinon. Le bouton **EN** / **FR** en haut change de langue et le choix est mémorisé, séparément sur chaque appareil.
+  Les noms de lieux et les textes envoyés par le jeu (missions, sièges) restent dans la langue du jeu.
 - **Mode démo** (écran de connexion) : données fictives, pour voir l'interface sans le jeu.
 - Autre port ou autre PC : `Cockpit-telemetrie.exe --endpoint 192.168.1.20:2942`. Pour un autre PC, active d'abord
   **Local Services Access > External** dans le jeu. La connexion n'est pas chiffrée : à réserver à ton réseau local.
@@ -146,8 +179,8 @@ aucune action n'est disponible à ce jour.
 ## Tes données
 
 Tout reste sur ton PC. Réglages, phrase de passe (si « Se souvenir » est coché) et code de partage sont gardés
-en clair dans le profil Windows de l'app. Seule connexion Internet : le téléchargement des données de la carte
-depuis GitHub, sans rien envoyer sur toi.
+en clair dans le profil Windows de l'app. Seules connexions Internet, toutes vers GitHub : les données de la carte et la
+recherche de mise à jour au lancement (désactivable). L'app n'y envoie rien sur toi ; comme tout site, GitHub voit ton adresse IP.
 
 ## Licence
 
@@ -155,7 +188,7 @@ Ce projet reprend le Star Citizen SDK, sous la licence *Star Citizen Developer T
 les textes de licence sont aussi dans l'app (écran de connexion > « Licences et mentions ») ;
 usage gratuit et non commercial uniquement, à présenter comme non officiel. Les crates du SDK (`crates/`)
 sont inchangées, sauf l'ajout de `crates/sc-telemetry-mock/examples/serve_demo.rs` (faux serveur de test).
-L'app (`app/`) vient du Telemetry Viewer : le côté Rust est modifié (actions retirées, messages en français,
+L'app (`app/`) vient du Telemetry Viewer : le côté Rust est modifié (actions retirées, messages en français et en anglais,
 mémoire de la fenêtre, relais réseau local), et l'interface est entièrement nouvelle.
 
 ## Mettre à jour après un patch du jeu
@@ -163,6 +196,23 @@ mémoire de la fenêtre, relais réseau local), et l'interface est entièrement 
 L'API peut changer d'une version du jeu à l'autre. Si l'app ne reçoit plus de données après un patch,
 télécharge le SDK correspondant (https://github.com/cig-oss/starcitizen-sdk/releases), remplace
 le dossier `crates/` par le sien, puis reconstruis.
+
+## Compiler et publier sur GitHub (développeurs)
+
+- Chaque envoi de code sur `main` compile l'exe (environ 3 min avec le cache, 11 min sans) et le garde 90 jours en artefact, avec les licences. Une modification
+  limitée à la documentation ne lance rien. Pour relancer à la main : onglet **Actions** > **Run workflow**.
+- Pour une nouvelle version : change le numéro dans `app/src-tauri/tauri.conf.json` (et `Cargo.toml`, `package.json`), puis
+  **Releases** > **Draft a new release**, crée le tag du même numéro (ex. `v1.3.0`) et publie. Si les deux diffèrent, la compilation s'arrête.
+  Le zip (exe et licences) y est joint automatiquement à la fin de la compilation.
+- **Publier une Release l'envoie à tous les utilisateurs** à leur prochain lancement, dès que le zip est joint. Pour un essai,
+  coche « Set as a pre-release » : la mise à jour automatique ignore les préversions.
+- Pour essayer la mise à jour automatique sous Windows : **Actions** > **Run workflow**, case « Essayer la mise à jour automatique »
+  (`app/essai-maj.mjs`, avec une fausse page de Release).
+
+## Traductions (développeurs)
+
+Les textes sont écrits en français dans le code ; leur traduction anglaise est dans `app/src/lang-en.json`, avec le texte français comme clé.
+Tout texte affiché passe par `t("…")`. `npm run build` échoue si une traduction manque. Côté Rust, un message s'écrit dans les deux langues : `tr("français", "anglais")`.
 
 ## Tester sans le jeu (développeurs)
 

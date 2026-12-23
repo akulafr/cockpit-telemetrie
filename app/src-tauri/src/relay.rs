@@ -26,6 +26,7 @@ use tokio::sync::Mutex;
 use tokio_util::sync::CancellationToken;
 
 use crate::grpc::{lock_frame, LatestFrame};
+use crate::lang::tr;
 
 /// L'interface construite (dossier dist), embarquée dans l'exe.
 #[derive(RustEmbed)]
@@ -171,12 +172,17 @@ async fn static_file(uri: Uri) -> Response {
 pub async fn start(relay: &SharedRelay, latest: &LatestFrame, port: u16, code: String) -> Result<RelayInfo, String> {
     stop(relay).await;
     if code.len() != 6 || !code.chars().all(|c| c.is_ascii_digit()) {
-        return Err("Le code d'accès doit faire 6 chiffres.".into());
+        return Err(tr("Le code d'accès doit faire 6 chiffres.", "The access code must have 6 digits.").into());
     }
     let addr = SocketAddr::from(([0, 0, 0, 0], port));
     let listener = tokio::net::TcpListener::bind(addr)
         .await
-        .map_err(|e| format!("Impossible d'ouvrir le port {port} : {e}. Essaie un autre port."))?;
+        .map_err(|e| {
+            tr(
+                format!("Impossible d'ouvrir le port {port} : {e}. Essaie un autre port."),
+                format!("Cannot open port {port}: {e}. Try another port."),
+            )
+        })?;
 
     let ctx = Ctx { code: Arc::new(code.clone()), latest: Arc::clone(latest), fails: Fails::default() };
     let api = Router::new()

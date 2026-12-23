@@ -22,6 +22,7 @@
     <div class="toggles" id="toggles" title="Afficher / masquer les panneaux"></div>
     <button id="btn-zoom" class="ghost small" title="Zoom : clic = automatique · Ctrl + molette ou Ctrl +/− pour régler · Ctrl 0 = automatique">AUTO</button>
     <div class="unofficial">Outil non officiel · non affilié à Cloud Imperium Games</div>
+    <button class="ghost small" data-lang-switch="short"></button>
     <button id="btn-game" class="ghost small" hidden>Jeu</button>
     <button id="btn-share" class="ghost small" hidden>Partage</button>
     <button id="btn-settings" class="ghost small">Connexion</button>
@@ -43,7 +44,9 @@
         <button type="button" id="btn-show" class="ghost small">Voir</button></span>
       </label>
       <label class="check"><input id="in-remember" type="checkbox" checked /> Se souvenir et se connecter au démarrage</label>
-      <button type="button" id="btn-lic" class="linkbtn">Licences et mentions</button>
+      <label class="check" id="maj-opt" hidden><input id="in-maj" type="checkbox" /> Mettre l'app à jour automatiquement au lancement</label>
+      <button type="button" id="btn-lic" class="linkbtn">Licences et mentions <span id="app-version"></span></button>
+      <button type="button" class="linkbtn" data-lang-switch></button>
       <div id="login-error" class="error"></div>
       <button type="button" id="btn-autocfg" class="ghost" hidden>Configurer le jeu automatiquement…</button>
       <div class="row">
@@ -86,7 +89,7 @@
       <h1>Configuration du jeu</h1>
       <p class="hint">L'app modifie le fichier <code>user.cfg</code> du dossier du jeu (celui qui contient
         <code>Data.p4k</code>, par exemple <code>…\StarCitizen\LIVE</code>). Seules les lignes de télémétrie sont
-        touchées ; une copie <code>user.cfg.bak</code> est faite avant chaque modification.</p>
+        touchées ; une copie <code>user.cfg.bak</code> est faite avant la première modification.</p>
       <label>Dossier du jeu
         <span class="pw"><select id="g-dir"></select>
         <button type="button" id="g-browse" class="ghost small">Parcourir…</button></span></label>
@@ -121,7 +124,14 @@
       <input id="in-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" spellcheck="false" />
       <div id="code-error" class="error"></div>
       <div class="row"><button type="submit">Valider</button></div>
+      <button type="button" class="linkbtn" data-lang-switch></button>
     </form>
+  </div>
+
+  <div id="maj" class="majbar" role="status" hidden>
+    <span id="maj-text"></span>
+    <button type="button" id="maj-restart" class="small" hidden>Redémarrer</button>
+    <button type="button" id="maj-close" class="ghost small">Fermer</button>
   </div>
 
   <script type="module" src="./main.ts"></script>

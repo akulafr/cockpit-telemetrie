@@ -11,6 +11,8 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use crate::lang::tr;
+
 /// Clés que l'app sait lire et écrire.
 pub const KEYS: &[&str] = &[
     "server.game.telemetry.enabled",
@@ -121,12 +123,15 @@ pub fn apply_to_text(text: &str, changes: &[CfgChange]) -> String {
 fn validate(changes: &[CfgChange]) -> Result<(), String> {
     for ch in changes {
         if !KEYS.contains(&ch.key.to_ascii_lowercase().as_str()) {
-            return Err(format!("Clé non prise en charge : {}", ch.key));
+            return Err(tr(format!("Clé non prise en charge : {}", ch.key), format!("Unsupported key: {}", ch.key)));
         }
         if let Some(v) = &ch.value {
             let ok = !v.is_empty() && v.len() <= 128 && v.trim() == v && v.chars().all(|c| c == ' ' || c.is_ascii_graphic());
             if !ok {
-                return Err(format!("Valeur invalide pour {} (1 à 128 caractères ASCII, sans espace au début ni à la fin).", ch.key));
+                return Err(tr(
+                    format!("Valeur invalide pour {} (1 à 128 caractères ASCII, sans espace au début ni à la fin).", ch.key),
+                    format!("Invalid value for {} (1 to 128 ASCII characters, no space at the start or end).", ch.key),
+                ));
             }
         }
     }
@@ -137,18 +142,22 @@ pub fn write(dir: &str, changes: &[CfgChange]) -> Result<CfgState, String> {
     validate(changes)?;
     let d = PathBuf::from(dir);
     if !d.is_dir() {
-        return Err("Ce dossier n'existe pas.".into());
+        return Err(tr("Ce dossier n'existe pas.", "This folder does not exist.").into());
     }
     let p = cfg_path(&d);
-    let old = if p.is_file() { read_text(&p).map_err(|e| format!("Lecture de user.cfg impossible : {e}"))? } else { String::new() };
+    let old = if p.is_file() { read_text(&p).map_err(|e| tr(format!("Lecture de user.cfg impossible : {e}"), format!("Cannot read user.cfg: {e}")))? } else { String::new() };
     let new = apply_to_text(&old, changes);
     let denied = |e: std::io::Error| {
         if e.kind() == std::io::ErrorKind::PermissionDenied {
-            "Windows refuse l'écriture dans ce dossier (droits insuffisants). Ferme l'app, fais un clic droit \
-             sur l'exe > « Exécuter en tant qu'administrateur », applique, puis relance-la normalement."
-                .to_string()
+            tr(
+                "Windows refuse l'écriture dans ce dossier (droits insuffisants). Ferme l'app, fais un clic droit \
+                 sur l'exe > « Exécuter en tant qu'administrateur », applique, puis relance-la normalement.",
+                "Windows refuses to write to this folder (insufficient rights). Close the app, right-click \
+                 the exe > \"Run as administrator\", apply, then start it again normally.",
+            )
+            .to_string()
         } else {
-            format!("Écriture impossible : {e}")
+            tr(format!("Écriture impossible : {e}"), format!("Cannot write: {e}"))
         }
     };
     // La première sauvegarde est l'original : on ne l'écrase jamais.

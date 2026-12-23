@@ -1,0 +1,196 @@
+# Cockpit Telemetry
+
+[Français](README.md) · **English**
+
+A Windows dashboard that shows live information about your ship and character in Star Citizen.
+It reads the game's local telemetry service on your PC, and can also be displayed on a phone or tablet
+on the same network. Free and non-commercial. The app is available in English and French.
+
+![Full view](docs/captures/en/bureau.png)
+
+<sub>Screenshots taken with fictional data, without the game.</sub>
+
+**Unofficial tool, not affiliated with Cloud Imperium Games.** It is based on the Telemetry Viewer from the
+Star Citizen SDK 5.0.4. **Read-only**: the commands that send actions to the game have been removed
+from the program, so it cannot trigger anything.
+
+> This project is unofficial and independent. It is neither endorsed nor supported by Roberts Space Industries
+> or Cloud Imperium Games.
+
+## What it shows
+
+| Panel | Content |
+|---|---|
+| Ship | Flight (shown at the controls): speed, heading (compass), altitude, radar altitude, vertical speed, G, atmo density, landing gear, hydrogen, quantum fuel, boost, master mode, IFCS. Status: name, manufacturer, hull, shields (with faces), 10 warning lights, system power, lights, doors. Warning lights, power and IFCS are icons: their name and state show on hover, or on tap on a phone |
+| Navigation | Position (system › planet › location), armistice zone, jurisdiction, quantum travel (destination, time, distance, progress, spool, calibration), tracked mission |
+| Character | Name, CrimeStat, aUEC balance, health, oxygen, hunger, thirst, temperature, heart rate, gravity, pressure, radiation, atmosphere, seat and role |
+| Map | Stanton, Pyro and Nyx, with your approximate position and quantum route |
+
+<table><tr>
+<td><img src="docs/captures/en/demi-ecran.png" alt="Half screen" width="420"></td>
+<td><img src="docs/captures/en/telephone.png" alt="Phone" width="230"></td>
+<td><img src="docs/captures/boucliers.png" alt="Shields by face" width="260"></td>
+</tr><tr>
+<td align="center">Half screen (auto zoom)</td><td align="center">Phone (sharing)</td><td align="center">Shields by face</td>
+</tr></table>
+
+### System map
+
+![Map of Stanton during quantum travel](docs/captures/en/carte.png)
+
+Top view of Stanton, Pyro and Nyx: star, planets, moons, cities, stations, jump points,
+and ground locations when you zoom in. The map follows your position and switches by itself to the system you are in.
+
+- **Your position is approximate**: telemetry only gives location names. The app places you on the location it
+  recognizes (station or city: accurate; planet or moon: on the body itself, marked "≈").
+- **During quantum travel**, the route is drawn from the departure point to the destination, and your position is estimated
+  from the remaining distance. If the departure point is unknown, a circle shows the possible positions.
+- **On foot**, the view moves closer to the planet or moon, and a "Nearby" mini-map shows the 5 closest ground locations
+  (direction and distance). It is not an interior map: the game does not send its minimap.
+- **Zoom**: mouse wheel, **+ / −** buttons, + and − keys, double-click, or pinch. Planets and moons are to scale
+  once you get close.
+- **Ground locations**: zoom in on a planet or moon. The **Places ▾** menu chooses what is shown:
+  - **Outposts**: outposts, shelters, mines, farms (shown by default).
+  - **Facilities and hidden sites**: Onyx facilities, bunkers, derelict outposts on Pyro (shown by default).
+  - **Caves, wrecks, race tracks**: Stanton only, from a player survey made in **May 2022 (3.17)** and not checked
+    since. Hidden by default: some may have moved or disappeared.
+  - **Nyx I** (5.0): 99 areas, shown with the outposts, and 910 sites (mines, campsites, labs, caves…) that
+    appear when you zoom in close on an area. A second click on the planet takes you down to its surface.
+- **Look of planets and moons**: the textures are computed by the app, with colors inspired by the game and invented
+  terrain. A coastline or crater drawn on the map does not match anything in the game.
+- **In deep space**, only the system is known: the map says so and does not place you at random.
+- **Moving around**: drag the map. Clicking a location shows its card (distance to the star and distance from you);
+  on a planet or moon, the view also moves closer.
+- **Buttons**: **Follow** centers on you again, **System** shows the whole system, **Places ▾** filters ground locations,
+  **⛶** makes the map fill the window.
+- **Data**: positions extracted from the game files by the community
+  ([scunpacked-data](https://github.com/StarCitizenWiki/scunpacked-data), Star Citizen Wiki). They are
+  **not included** in this repository: the app downloads them the first time the map is shown, then keeps them in a cache
+  (works offline afterwards, updated automatically every week or with ↻).
+  The Nyx I locations come from [Quantum](https://github.com/Sammmy1036/Quantum) (Sammmy1036), who extracted them from the
+  game files; they are downloaded the same way and remain the property of Cloud Imperium Games.
+  The caves, wrecks and race tracks come from
+  [Star-Citizen-Navigation](https://github.com/Valalol/Star-Citizen-Navigation) (Valalol, MIT license) and are included in the app.
+
+![On foot on Daymar, with ground locations, the Places menu and the Nearby list](docs/captures/en/lieux.png)
+
+<sub>On foot on Daymar, with ground locations shown. Fictional player position.</sub>
+
+**No radar and no planned route:** the game does not send this data in this version of the API. The map above is built separately,
+from the positions of the locations.
+
+## 1. Enable telemetry in the game
+
+**Optional.** The app only edits `user.cfg` if you ask it to: detection only reads, and nothing is written until you click **Apply**. You can also do everything by hand (see below).
+
+**Easiest way:** in the app, click **Game** (or "Set up the game automatically…" on the connection screen).
+The app looks for the game folder (the one that contains `Data.p4k`, for example `…\StarCitizen\LIVE`), or you
+choose it with **Browse…**, then **Apply** writes the settings to `user.cfg`:
+
+- `server.game.telemetry.enabled = 1` (telemetry enabled);
+- optionally, a **passphrase set by the app** (`server.game.telemetry.passphrase`): the app knows it
+  and connects by itself, with no copy and paste. If `user.cfg` already has a passphrase, it is kept;
+- optionally, FPS and ping statistics (`server.game.telemetry.debug.displayinfo = 1`).
+
+Only these lines are changed, and the original is copied to `user.cfg.bak` before the first change. The game reads
+`user.cfg` when it starts: restart it if it is already running. If Windows refuses to write (game installed in
+`Program Files`), start the app once with "Run as administrator" to apply.
+
+**By hand:** add this line to the `user.cfg` file in the game's installation folder (create it if it does not exist):
+
+```
+server.game.telemetry.enabled = 1
+```
+
+To see FPS and ping in the top bar, also add `server.game.telemetry.debug.displayinfo = 1`.
+
+Start the game, then copy the passphrase from **Options > Comms, FOIP, VR & Head Tracking**
+("Game Telemetry Passphrase" button). Keep it to yourself: it gives access to your data.
+
+## 2. Get the exe
+
+**Easiest way:** the [Releases](https://github.com/akulafr/cockpit-telemetrie/releases) page, latest version.
+Download `Cockpit-telemetrie.zip` and
+extract it: it contains the exe and the license texts. The exe runs on its own, with no installation. It uses WebView2, already included in Windows 11.
+
+**Automatic updates** (from 1.3.0): at each launch, the app checks for a newer Release. If there is one, it downloads
+the zip, verifies its checksum, replaces the exe and the license texts in its folder, then restarts by itself. If you have already
+started using it, it offers to restart instead of doing it on its own.
+The window title shows the current version (e.g. "Cockpit Telemetry v1.3.0").
+Offline, or if GitHub does not respond, it starts normally and tries again next time.
+To turn this off: on the connection screen, untick "Update the app automatically at launch". The app must be in a
+folder you can write to (Desktop, Documents, etc.), not in `Program Files`. Versions 1.1.0 and 1.2.0 do not have this feature:
+you have to download the next one by hand.
+
+**The version being tested, with nothing to install:** the
+[Actions](https://github.com/akulafr/cockpit-telemetrie/actions/workflows/construire-windows.yml) tab, latest successful run
+of "Construire l'app Windows", artifact `Cockpit-telemetrie` (a zip with the exe and the licenses, kept for 90 days).
+You need to be signed in to GitHub to download it.
+
+**Build it on your PC:** double-click `CONSTRUIRE.bat`. The script (in French) installs what is missing
+(Visual Studio C++ tools, Rust, Node.js, protoc), then builds. The first time, allow 20 to 40 minutes
+and several GB because of the Visual Studio tools. At the end, `Cockpit-telemetrie.exe` appears at the root
+of the folder.
+
+Windows SmartScreen may warn that the exe is not signed: "More info" > "Run anyway".
+
+## 3. Using the app
+
+- At first launch, paste the passphrase. With "Remember", the app then reconnects by itself,
+  and retries every 3 s until the game is running.
+- **Half screen:** place the window with `Win + ←` or `Win + →`. The app remembers its size and position.
+- **Auto zoom** (AUTO button): the interface chooses the number of columns and the size to fill the window
+  without scrolling. `Ctrl + wheel` or `Ctrl +` / `Ctrl −` to adjust by hand, `Ctrl 0` to go back to auto.
+- **Auto** (on by default): on foot, Ship is hidden; it comes back when you board a ship
+  (the game only sends the vehicle you control: as a passenger, it may stay hidden). Dotted = hidden automatically.
+- **Ship / Nav / Char / Map**: hide or show a panel by hand (takes priority over Auto). The map takes the freed space.
+- **Language**: English or French. The app follows the Windows language (the phone's language on the shared page): French if it is
+  French, English otherwise. The **EN** / **FR** button at the top switches language, and the choice is remembered separately on each device.
+  Location names and texts sent by the game (missions, seats) stay in the game's language.
+- **Demo mode** (connection screen): fictional data, to see the interface without the game.
+- Another port or another PC: `Cockpit-telemetrie.exe --endpoint 192.168.1.20:2942`. For another PC, first enable
+  **Local Services Access > External** in the game. The connection is not encrypted: keep it to your local network.
+
+## Sharing to a phone or tablet (local network)
+
+Click **Share** in the top bar, then tick "Share on the local network".
+
+<img src="docs/captures/en/partage.png" alt="Sharing window" width="420">
+
+- The app shows a **QR code**: scan it with your phone and the page opens directly, already authorized.
+  Otherwise, open the address shown (e.g. `http://192.168.1.20:8420`) and type the **6-digit access code**.
+- On iPhone: Share > "Add to Home Screen" to use it full screen like an app.
+- The first time you share, Windows asks you to allow the app through the firewall: tick **Private networks**.
+- If the QR code does not respond, click another address in the list (VPN or virtual network adapter).
+- After 8 wrong codes, a device is blocked for one minute.
+- **New** changes the code: devices already connected will have to enter the new one.
+- Read-only: the page cannot send anything to the game. The PC must keep the app open.
+- The page is not encrypted: the code only stops other devices on the network from reading it.
+
+**Please note:** the SDK license asks you to keep telemetry on the player's device and its local
+peripherals, unless the documentation expressly provides for a transfer. This relay is not a mode
+described in the documentation: it is off by default, and turning it on is your decision.
+
+Relay API (for future use): `GET /api/v1/info` and `GET /api/v1/frame`, with the
+`x-code` header. Every route under `/api/v1` goes through the same code check. `info` reports `"actions": false`:
+no action is available at this time.
+
+## Your data
+
+Everything stays on your PC. Settings, passphrase (if "Remember" is ticked) and sharing code are stored
+in plain text in the app's Windows profile. The only Internet connections, all to GitHub, are the map data and the
+update check at launch (which can be turned off). The app sends nothing about you; like any website, GitHub sees your IP address.
+
+## License
+
+This project uses the Star Citizen SDK, under the *Star Citizen Developer Terms* license (see `LICENSE`):
+the license texts are also in the app (connection screen > "Licenses and notices");
+free and non-commercial use only, to be presented as unofficial. The SDK crates (`crates/`)
+are unchanged, except for the added `crates/sc-telemetry-mock/examples/serve_demo.rs` (fake test server).
+The app (`app/`) comes from the Telemetry Viewer: the Rust side is modified (actions removed, messages in French and English,
+window memory, local network relay), and the interface is entirely new.
+
+## For developers
+
+Updating after a game patch, building, publishing, translations and testing without the game are described in the
+[French README](README.md#mettre-à-jour-après-un-patch-du-jeu).

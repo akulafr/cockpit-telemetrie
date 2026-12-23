@@ -1,0 +1,83 @@
+// Essai de bout en bout de la mise à jour automatique, sous Windows, avec le vrai exe et une fausse page de Release.
+// Lancé par GitHub Actions (« Run workflow », case « Essayer la mise à jour automatique »).
+// Usage : node essai-maj.mjs <ancien exe> <exe 99.0.0> <zip contenant l'exe 99.0.0>
+// Les deux exe doivent être compilés avec COCKPIT_MAJ_API=http://127.0.0.1:8499/latest.
+import { createServer } from "node:http";
+import { createHash } from "node:crypto";
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, readdirSync } from "node:fs";
+import { execFileSync, spawn } from "node:child_process";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const [oldExe, newExe, zipPath] = process.argv.slice(2);
+const PORT = 8499;
+const sha = (f) => createHash("sha256").update(readFileSync(f)).digest("hex");
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const oldSha = sha(oldExe), newSha = sha(newExe), zipSha = sha(zipPath);
+
+let answer = null; // réponse de la fausse page ; null = ne répond jamais
+let checks = 0, downloads = 0;
+const server = createServer((req, res) => {
+  if (req.url === "/zip") { downloads++; res.end(readFileSync(zipPath)); return; }
+  checks++;
+  if (answer) res.end(JSON.stringify(answer));
+});
+const release = (tag, digest = zipSha, name = "Cockpit-telemetrie.zip") =>
+  ({ tag_name: tag, assets: [{ name, browser_download_url: `http://127.0.0.1:${PORT}/zip`, digest: `sha256:${digest}` }] });
+
+const IMAGE = "cockpit-essai.exe";
+const running = () => execFileSync("tasklist", ["/FI", `IMAGENAME eq ${IMAGE}`, "/FO", "CSV", "/NH"], { encoding: "utf8" })
+  .split("\n").filter((l) => l.includes(IMAGE)).length;
+/** Titre de la fenêtre, lu par Windows (dernière colonne de tasklist /V). */
+const title = () => execFileSync("tasklist", ["/V", "/FI", `IMAGENAME eq ${IMAGE}`, "/FO", "CSV", "/NH"], { encoding: "latin1" })
+  .trim().split('","').pop().replace(/"$/, "");
+async function until(test, ms) {
+  for (const end = Date.now() + ms; Date.now() < end; await wait(500)) if (test()) return true;
+  return test();
+}
+
+let failed = 0;
+function expect(what, ok) { console.log(`  ${ok ? "OK   " : "ÉCHEC"} ${what}`); if (!ok) failed++; }
+
+async function scenario(title, response, check) {
+  console.log(title);
+  answer = response; checks = 0; downloads = 0;
+  const dir = mkdtempSync(join(tmpdir(), "cockpit-essai-"));
+  const exe = join(dir, IMAGE);
+  copyFileSync(oldExe, exe);
+  spawn(exe, [], { detached: true, stdio: "ignore" }).unref();
+  await check(exe, dir);
+  try { execFileSync("taskkill", ["/F", "/T", "/IM", IMAGE], { stdio: "ignore" }); } catch { /* déjà fermée */ }
+  await until(() => running() === 0, 10000);
+}
+const unchanged = (asked) => async (exe, dir) => {
+  if (asked) expect("l'app a interrogé la page des Releases", await until(() => checks > 0, 30000));
+  await wait(asked ? 6000 : 12000);
+  if (!asked) console.log(`  titre : ${title()}`);
+  expect("le titre de la fenêtre donne la version", / v\d+\.\d+\.\d+$/.test(title()) && !title().endsWith("v99.0.0"));
+  expect("l'app reste ouverte", running() === 1);
+  expect("l'exe n'a pas changé, aucun fichier en trop", sha(exe) === oldSha && readdirSync(dir).length === 1);
+};
+const updated = async (exe, dir) => {
+  expect("l'exe est remplacé", await until(() => { try { return sha(exe) === newSha; } catch { return false; } }, 45000));
+  expect("les licences sont à côté", existsSync(join(dir, "licences", "LICENSE.txt")));
+  // Seule la nouvelle app, une fois relancée, peut supprimer l'ancien exe et interroger la page une 2e fois.
+  expect("l'app a redémarré seule sur la nouvelle version", await until(() => checks >= 2, 30000));
+  expect("l'ancien exe est supprimé", await until(() => !existsSync(`${exe}.ancien`), 15000));
+  await wait(6000);
+  expect("le titre donne la nouvelle version", title().endsWith(" v99.0.0"));
+  expect("une seule app ouverte, un seul téléchargement (pas de boucle)", running() === 1 && downloads === 1);
+};
+
+await scenario("Hors ligne (connexion refusée)", null, unchanged(false));
+await new Promise((r) => server.listen(PORT, "127.0.0.1", r));
+await scenario("GitHub ne répond pas", null, unchanged(true));
+await scenario("Release plus ancienne", release("v1.0.0"), unchanged(true));
+await scenario("Release sans zip (compilation en cours)", release("v99.0.0", zipSha, "autre.txt"), unchanged(true));
+await scenario("Téléchargement abîmé", release("v99.0.0", "0".repeat(64)), unchanged(true));
+await scenario("Nouvelle version", release("v99.0.0"), updated);
+await scenario("Release mal numérotée (99.0.1 contenant la 99.0.0)", release("v99.0.1"), updated);
+
+server.closeAllConnections(); server.close();
+console.log(failed ? `${failed} vérification(s) en échec` : "Tout est bon");
+process.exit(failed ? 1 : 0);

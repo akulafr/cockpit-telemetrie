@@ -1,11 +1,17 @@
 # Compile Cockpit-telemetrie.exe sur un serveur Windows de GitHub.
-# - Chaque envoi sur main : exe en artefact (onglet Actions, gardé 90 jours).
+# L'exe est toujours livré avec les textes de licence (dossier licences), comme le demande la licence du SDK.
+# - Chaque envoi sur main : exe et licences en artefact (onglet Actions, gardé 90 jours).
 # - Chaque Release publiée sur GitHub (Releases > Draft a new release, tag ex. v1.2.0) :
-#   l'exe compilé est joint automatiquement à la Release.
+#   Cockpit-telemetrie.zip (exe et licences) est joint automatiquement à la Release.
 name: Construire l'app Windows
 
 on:
   workflow_dispatch:
+    inputs:
+      essai_maj:
+        description: Essayer la mise à jour automatique (quelques minutes de plus)
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths-ignore: ["**.md", "docs/**"]   # un changement de doc ne recompile pas l'exe
@@ -21,9 +27,18 @@ jobs:
   windows:
     runs-on: windows-latest
     permissions:
-      contents: write   # nécessaire pour joindre l'exe à la Release
+      contents: write   # nécessaire pour joindre le zip à la Release
     steps:
       - uses: actions/checkout@v7
+      # Un numéro oublié ferait réinstaller la même version aux utilisateurs : la mise à jour automatique compare les deux.
+      - name: Vérifier que le tag correspond à la version de l'app
+        if: github.event_name == 'release'
+        shell: pwsh
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          $version = (Get-Content app/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          if ($env:TAG -ne "v$version") { throw "Tag $env:TAG, mais l'app est en version $version (app/src-tauri/tauri.conf.json)" }
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -57,16 +72,48 @@ jobs:
         run: |
           cargo test --release
           cargo build --release
-      - name: Préparer l'exe
+      - name: Préparer le zip (exe et licences)
         shell: pwsh
-        run: Copy-Item app/src-tauri/target/x86_64-pc-windows-msvc/release/cockpit-telemetrie.exe Cockpit-telemetrie.exe
+        run: |
+          New-Item -ItemType Directory -Force paquet/licences | Out-Null
+          Copy-Item app/src-tauri/target/x86_64-pc-windows-msvc/release/cockpit-telemetrie.exe paquet/Cockpit-telemetrie.exe
+          # .txt ajouté pour que ces deux fichiers s'ouvrent d'un double-clic sous Windows
+          Copy-Item LICENSE paquet/licences/LICENSE.txt
+          Copy-Item NOTICE paquet/licences/NOTICE.txt
+          Copy-Item LICENCES-AJOUTS.txt, THIRD_PARTY_LICENSES.md, THIRD_PARTY_NOTICES.txt paquet/licences/
+          Compress-Archive -Path paquet/* -DestinationPath Cockpit-telemetrie.zip -Force
+          tar -tf Cockpit-telemetrie.zip
       - uses: actions/upload-artifact@v7
         with:
           name: Cockpit-telemetrie
-          path: Cockpit-telemetrie.exe
-      - name: Joindre l'exe à la Release
+          path: paquet/
+          if-no-files-found: error
+      - name: Joindre le zip à la Release
         if: github.event_name == 'release'
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload "${{ github.event.release.tag_name }}" Cockpit-telemetrie.exe --clobber --repo "${{ github.repository }}"
+        run: gh release upload "${{ github.event.release.tag_name }}" Cockpit-telemetrie.zip --clobber --repo "${{ github.repository }}"
+
+      # Après l'envoi de l'artefact : ces deux exe d'essai lisent une fausse page de Release locale et ne sont jamais livrés.
+      - name: Essai de la mise à jour automatique
+        if: github.event_name == 'workflow_dispatch' && inputs.essai_maj
+        shell: pwsh
+        env:
+          COCKPIT_MAJ_API: http://127.0.0.1:8499/latest
+        run: |
+          $ErrorActionPreference = "Stop"
+          $PSNativeCommandUseErrorActionPreference = $true
+          $exe = "target/x86_64-pc-windows-msvc/release/cockpit-telemetrie.exe"
+          Push-Location app/src-tauri
+          cargo build --release
+          Copy-Item $exe "$env:RUNNER_TEMP/ancien.exe"
+          $conf = Get-Content tauri.conf.json -Raw | ConvertFrom-Json
+          $conf.version = "99.0.0"
+          $conf | ConvertTo-Json -Depth 20 | Set-Content tauri.conf.json
+          cargo build --release
+          Copy-Item $exe "$env:RUNNER_TEMP/nouveau.exe"
+          Pop-Location
+          Copy-Item "$env:RUNNER_TEMP/nouveau.exe" paquet/Cockpit-telemetrie.exe -Force
+          Compress-Archive -Path paquet/* -DestinationPath "$env:RUNNER_TEMP/essai.zip" -Force
+          node app/essai-maj.mjs "$env:RUNNER_TEMP/ancien.exe" "$env:RUNNER_TEMP/nouveau.exe" "$env:RUNNER_TEMP/essai.zip"
