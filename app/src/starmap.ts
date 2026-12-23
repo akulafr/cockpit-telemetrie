@@ -654,6 +654,40 @@ export class StarMap {
     return c;
   }
 
+  /**
+   * Cercle dont seule la partie visible est tracée. Au fort zoom, un anneau ou une orbite fait des millions de
+   * pixels de rayon : le navigateur calculerait tous ses pointillés, même hors de l'écran (plus d'une demi-seconde par image).
+   * dash = longueur du motif de pointillés, pour qu'il reste en place quand la carte glisse.
+   */
+  private circle(cx: number, cy: number, r: number, dash = 0): void {
+    const { ctx, W, H } = this;
+    if (r < 2 * Math.max(W, H)) { ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke(); return; }
+    const vx = W / 2 - cx, vy = H / 2 - cy, d = Math.hypot(vx, vy), half = Math.hypot(W, H) / 2 + 4 * this.px;
+    const k = half * half - (d - r) * (d - r);
+    if (k <= 0) return; // le trait ne passe pas par l'écran
+    const da = 2 * Math.asin(Math.min(1, Math.sqrt(k / (4 * r * d))));
+    const a0 = (Math.atan2(vy, vx) - da + 2 * Math.PI) % (2 * Math.PI), n = 48;
+    ctx.beginPath();
+    for (let i = 0; i <= n; i++) { const a = a0 + (2 * da * i) / n; ctx.lineTo(cx + r * Math.cos(a), cy + r * Math.sin(a)); }
+    if (dash) ctx.lineDashOffset = (a0 * r) % dash;
+    ctx.stroke();
+    if (dash) ctx.lineDashOffset = 0;
+  }
+
+  /** Trait pointillé limité à la partie visible, pour la même raison que circle(). */
+  private dashedLine(x0: number, y0: number, x1: number, y1: number, dash: number, offset: number): void {
+    const { ctx, W, H } = this, m = 10 * this.px, dx = x1 - x0, dy = y1 - y0;
+    let a = 0, b = 1; // portion visible, entre 0 (départ) et 1 (arrivée)
+    for (const [p, d, max] of [[x0, dx, W], [y0, dy, H]]) {
+      if (d === 0) { if (p < -m || p > max + m) return; continue; }
+      const u = (-m - p) / d, v = (max + m - p) / d;
+      a = Math.max(a, Math.min(u, v)); b = Math.min(b, Math.max(u, v));
+    }
+    if (a >= b) return;
+    ctx.lineDashOffset = (offset + a * Math.hypot(dx, dy)) % dash;
+    ctx.beginPath(); ctx.moveTo(x0 + dx * a, y0 + dy * a); ctx.lineTo(x0 + dx * b, y0 + dy * b); ctx.stroke();
+  }
+
   private draw(t: number): void {
     const { ctx, W, H, px } = this;
     const sysDef = SYSTEMS.find((s) => s.id === this.sys)!;
@@ -667,11 +701,12 @@ export class StarMap {
     ctx.save();
     ctx.setLineDash([2 * px, 6 * px]); ctx.lineWidth = px; ctx.strokeStyle = "rgba(120, 200, 240, 0.13)";
     ctx.font = `${10 * px}px "Saira Condensed", sans-serif`; ctx.fillStyle = "rgba(140, 190, 215, 0.45)";
-    const maxR = Math.hypot(W, H) * 1.2;
-    for (let i = 1; i < 60; i++) {
-      const r = i * step * AU / 1000 * sc;
-      if (r > maxR + Math.hypot(ox - W / 2, oy - H / 2)) break;
-      ctx.beginPath(); ctx.arc(ox, oy, r, 0, Math.PI * 2); ctx.stroke();
+    // Seulement les anneaux qui passent par l'écran.
+    const ringPx = step * AU / 1000 * sc, dStar = Math.hypot(ox - W / 2, oy - H / 2), reach = Math.hypot(W, H) / 2;
+    const last = Math.min(Math.floor((dStar + reach) / ringPx), 20000);
+    for (let i = Math.max(1, Math.ceil((dStar - reach) / ringPx)); i <= last; i++) {
+      const r = i * ringPx;
+      this.circle(ox, oy, r, 8 * px);
       ctx.fillText(`${(i * step).toLocaleString("fr-FR")} UA`, ox + r * 0.707 + 4 * px, oy - r * 0.707 - 4 * px);
     }
     ctx.restore();
@@ -703,13 +738,13 @@ export class StarMap {
         ctx.globalAlpha = fade;
         ctx.strokeStyle = highlight ? "rgba(255, 179, 71, 0.45)" : "rgba(90, 190, 240, 0.28)";
         ctx.lineWidth = (highlight ? 1.6 : 1) * px;
-        ctx.beginPath(); ctx.arc(ox, oy, rPx, 0, Math.PI * 2); ctx.stroke();
+        this.circle(ox, oy, rPx);
         ctx.globalAlpha = 1;
       }
       if (e.k === "moon" && offsetPx(e) > 14 * px) {
         const p = byName.get(e.p)!; const [cx, cy] = this.toScreen(p.x, p.y);
         ctx.strokeStyle = "rgba(90, 190, 240, 0.2)"; ctx.lineWidth = px;
-        ctx.beginPath(); ctx.arc(cx, cy, offsetPx(e), 0, Math.PI * 2); ctx.stroke();
+        this.circle(cx, cy, offsetPx(e));
       }
     }
 
@@ -720,12 +755,12 @@ export class StarMap {
       ctx.save(); ctx.lineWidth = 2 * px; ctx.lineCap = "round";
       if (this.qt.hasOrigin) {
         ctx.strokeStyle = "rgba(255, 179, 71, 0.9)"; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(mx, my); ctx.stroke();
-        ctx.setLineDash([6 * px, 6 * px]); ctx.lineDashOffset = -t / 40;
-        ctx.strokeStyle = "rgba(255, 179, 71, 0.55)"; ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(bx, by); ctx.stroke();
+        ctx.setLineDash([6 * px, 6 * px]); ctx.strokeStyle = "rgba(255, 179, 71, 0.55)";
+        this.dashedLine(mx, my, bx, by, 12 * px, -t / 40);
       } else {
         // Point de départ inconnu : cercle des positions possibles à la distance restante.
         ctx.setLineDash([4 * px, 6 * px]); ctx.strokeStyle = "rgba(255, 179, 71, 0.45)";
-        ctx.beginPath(); ctx.arc(bx, by, this.qt.remKm * sc, 0, Math.PI * 2); ctx.stroke();
+        this.circle(bx, by, this.qt.remKm * sc, 10 * px);
       }
       ctx.restore();
       ctx.strokeStyle = "rgba(255, 179, 71, 0.9)"; ctx.lineWidth = 1.5 * px;
