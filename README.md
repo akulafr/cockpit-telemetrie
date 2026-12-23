@@ -1,5 +1,7 @@
 # Cockpit télémétrie
 
+**Français** · [English](README.en.md)
+
 Tableau de bord Windows qui affiche en direct les infos de ton vaisseau et de ton personnage dans Star Citizen.
 Il lit le service de télémétrie local du jeu, sur ton PC, et peut aussi s'afficher sur un téléphone ou une
 tablette du même réseau. Gratuit et non commercial.
