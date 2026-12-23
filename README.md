@@ -119,6 +119,7 @@ extrais-le : il contient l'exe et les textes de licence. L'exe fonctionne seul, 
 **Mises à jour automatiques** (à partir de la 1.3.0) : à chaque lancement, l'app regarde s'il existe une Release plus
 récente. Si oui, elle télécharge le zip, vérifie son empreinte, remplace l'exe et les textes de licence dans son dossier,
 puis redémarre toute seule. Si tu as déjà commencé à t'en servir, elle te propose de redémarrer au lieu de le faire d'office.
+Le titre de la fenêtre indique la version en cours (ex. « Cockpit télémétrie v1.3.0 »).
 Hors ligne, ou si GitHub ne répond pas, elle se lance normalement et réessaie la fois suivante.
 Pour désactiver : écran de connexion, décoche « Mettre l'app à jour automatiquement au lancement ». L'app doit être dans un
 dossier où tu peux écrire (Bureau, Documents, etc.), pas dans `Program Files`. Les versions 1.1.0 et 1.2.0 n'ont pas cette fonction :
