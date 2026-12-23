@@ -24,6 +24,11 @@ axum = "0.8"
 rust-embed = { version = "8", features = ["mime-guess"] }
 if-addrs = "0.13"
 rand = "0.9"
+# Mise à jour automatique (TLS de Windows, zip de la Release, empreinte, comparaison de versions).
+reqwest = { version = "0.13", default-features = false, features = ["native-tls", "system-proxy"] }
+zip = { version = "2", default-features = false, features = ["deflate"] }
+sha2 = "0.11"
+semver = "1"
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.61", features = ["Win32_System_Console"] }
