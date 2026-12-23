@@ -858,6 +858,63 @@ function setupGame(): void {
   });
 }
 
+// ───────────────────────── Mise à jour automatique ─────────────────────────
+
+const MAJ_OFF_KEY = "cockpit.maj.off";
+/** Version installée par la dernière mise à jour, jusqu'à ce que l'app ait bien redémarré dessus. */
+const MAJ_DONE_KEY = "cockpit.maj.installee";
+const MAJ_PAGE = "https://github.com/akulafr/cockpit-telemetrie/releases";
+/** Au-delà, l'app est peut-être déjà en cours d'usage : on propose le redémarrage au lieu de l'imposer. */
+const MAJ_AUTO_RESTART_MS = 20_000;
+let touched = false;
+for (const ev of ["pointerdown", "keydown", "wheel"]) window.addEventListener(ev, () => { touched = true; }, { once: true, capture: true });
+
+function showUpdate(msg: string, canRestart = false): void {
+  $("maj").hidden = false;
+  $("maj-text").textContent = msg;
+  $("maj-restart").hidden = !canRestart;
+}
+
+async function autoUpdate(): Promise<void> {
+  if (!IS_TAURI) return;
+  const { getVersion } = await import("@tauri-apps/api/app");
+  const current = await getVersion();
+  $("app-version").textContent = ` · version ${current}`;
+  $("maj-close").addEventListener("click", () => { $("maj").hidden = true; });
+  $("maj-restart").addEventListener("click", () => { invoke("maj_restart").catch(() => {}); });
+  const opt = $<HTMLInputElement>("in-maj");
+  $("maj-opt").hidden = false;
+  opt.checked = localStorage.getItem(MAJ_OFF_KEY) !== "1";
+  opt.addEventListener("change", () => {
+    if (opt.checked) localStorage.removeItem(MAJ_OFF_KEY); else localStorage.setItem(MAJ_OFF_KEY, "1");
+  });
+
+  const done = localStorage.getItem(MAJ_DONE_KEY);
+  if (done === current) {
+    localStorage.removeItem(MAJ_DONE_KEY);
+    showUpdate(`App mise à jour : version ${current}.`);
+    window.setTimeout(() => { $("maj").hidden = true; }, 8000);
+  }
+  if (!opt.checked) return;
+
+  // Hors ligne ou GitHub muet : l'app continue sans rien dire, elle réessaiera au prochain lancement.
+  const version = await invoke<string | null>("maj_check").catch(() => null);
+  if (!version) return;
+  if (version === done) { // déjà installée, mais l'app tourne encore dans l'ancienne version : ne pas boucler
+    showUpdate(`La version ${version} ne s'est pas installée correctement. Télécharge-la ici : ${MAJ_PAGE}`);
+    return;
+  }
+  showUpdate(`Mise à jour ${version} : téléchargement…`);
+  try { await invoke("maj_install"); }
+  catch (e) {
+    showUpdate(`Mise à jour ${version} impossible : ${String(e)}. Tu peux la télécharger ici : ${MAJ_PAGE}`);
+    return;
+  }
+  localStorage.setItem(MAJ_DONE_KEY, version);
+  if (!touched && performance.now() < MAJ_AUTO_RESTART_MS) await invoke("maj_restart");
+  else showUpdate(`Version ${version} installée. Elle sera active au prochain lancement.`, true);
+}
+
 // ───────────────────────── Connexion et boucle ─────────────────────────
 
 type Mode = "idle" | "connecting" | "connected" | "waiting" | "demo" | "relay";
@@ -1003,6 +1060,7 @@ async function main(): Promise<void> {
   });
   setupShare();
   setupGame();
+  autoUpdate().catch(() => {});
   $("btn-lic").addEventListener("click", async () => {
     $("lic").hidden = false;
     $("lic-text").textContent = await fetch("./licences.txt").then((r) => r.text()).catch(() => "Texte introuvable.");

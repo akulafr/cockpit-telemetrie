@@ -116,6 +116,14 @@ Lance le jeu, puis copie la phrase de passe dans **Options > Comms, FOIP, VR & H
 Jusqu'à la 1.2.0, télécharge `Cockpit-telemetrie.exe`. À partir de la 1.3.0, télécharge `Cockpit-telemetrie.zip` et
 extrais-le : il contient l'exe et les textes de licence. L'exe fonctionne seul, sans installation. Il utilise WebView2, déjà présent dans Windows 11.
 
+**Mises à jour automatiques** (à partir de la 1.3.0) : à chaque lancement, l'app regarde s'il existe une Release plus
+récente. Si oui, elle télécharge le zip, vérifie son empreinte, remplace l'exe et les textes de licence dans son dossier,
+puis redémarre toute seule. Si tu as déjà commencé à t'en servir, elle te propose de redémarrer au lieu de le faire d'office.
+Hors ligne, ou si GitHub ne répond pas, elle se lance normalement et réessaie la fois suivante.
+Pour désactiver : écran de connexion, décoche « Mettre l'app à jour automatiquement au lancement ». L'app doit être dans un
+dossier où tu peux écrire (Bureau, Documents, etc.), pas dans `Program Files`. Les versions 1.1.0 et 1.2.0 n'ont pas cette fonction :
+il faut télécharger la suivante à la main.
+
 **La version en cours de test, sans rien installer :** onglet
 [Actions](https://github.com/akulafr/cockpit-telemetrie/actions/workflows/construire-windows.yml), dernière exécution
 réussie de « Construire l'app Windows », artefact `Cockpit-telemetrie` (un zip qui contient l'exe et les licences, gardé 90 jours).
@@ -171,8 +179,8 @@ aucune action n'est disponible à ce jour.
 ## Tes données
 
 Tout reste sur ton PC. Réglages, phrase de passe (si « Se souvenir » est coché) et code de partage sont gardés
-en clair dans le profil Windows de l'app. Seule connexion Internet : le téléchargement des données de la carte
-depuis GitHub, sans rien envoyer sur toi.
+en clair dans le profil Windows de l'app. Seules connexions Internet, toutes vers GitHub : les données de la carte et la
+recherche de mise à jour au lancement (désactivable). L'app n'y envoie rien sur toi ; comme tout site, GitHub voit ton adresse IP.
 
 ## Licence
 
@@ -193,8 +201,13 @@ le dossier `crates/` par le sien, puis reconstruis.
 
 - Chaque envoi de code sur `main` compile l'exe (environ 3 min avec le cache, 11 min sans) et le garde 90 jours en artefact, avec les licences. Une modification
   limitée à la documentation ne lance rien. Pour relancer à la main : onglet **Actions** > **Run workflow**.
-- Pour une nouvelle version : **Releases** > **Draft a new release**, crée un tag (ex. `v1.3.0`) et publie.
+- Pour une nouvelle version : change le numéro dans `app/src-tauri/tauri.conf.json` (et `Cargo.toml`, `package.json`), puis
+  **Releases** > **Draft a new release**, crée le tag du même numéro (ex. `v1.3.0`) et publie. Si les deux diffèrent, la compilation s'arrête.
   Le zip (exe et licences) y est joint automatiquement à la fin de la compilation.
+- **Publier une Release l'envoie à tous les utilisateurs** à leur prochain lancement, dès que le zip est joint. Pour un essai,
+  coche « Set as a pre-release » : la mise à jour automatique ignore les préversions.
+- Pour essayer la mise à jour automatique sous Windows : **Actions** > **Run workflow**, case « Essayer la mise à jour automatique »
+  (`app/essai-maj.mjs`, avec une fausse page de Release).
 
 ## Tester sans le jeu (développeurs)
 

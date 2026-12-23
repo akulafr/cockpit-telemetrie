@@ -43,7 +43,8 @@
         <button type="button" id="btn-show" class="ghost small">Voir</button></span>
       </label>
       <label class="check"><input id="in-remember" type="checkbox" checked /> Se souvenir et se connecter au démarrage</label>
-      <button type="button" id="btn-lic" class="linkbtn">Licences et mentions</button>
+      <label class="check" id="maj-opt" hidden><input id="in-maj" type="checkbox" /> Mettre l'app à jour automatiquement au lancement</label>
+      <button type="button" id="btn-lic" class="linkbtn">Licences et mentions<span id="app-version"></span></button>
       <div id="login-error" class="error"></div>
       <button type="button" id="btn-autocfg" class="ghost" hidden>Configurer le jeu automatiquement…</button>
       <div class="row">
@@ -122,6 +123,12 @@
       <div id="code-error" class="error"></div>
       <div class="row"><button type="submit">Valider</button></div>
     </form>
+  </div>
+
+  <div id="maj" class="majbar" role="status" hidden>
+    <span id="maj-text"></span>
+    <button type="button" id="maj-restart" class="small" hidden>Redémarrer</button>
+    <button type="button" id="maj-close" class="ghost small">Fermer</button>
   </div>
 
   <script type="module" src="./main.ts"></script>
