@@ -52,9 +52,9 @@ and ground locations when you zoom in. The map follows your position and switche
 - **Ground locations**: zoom in on a planet or moon. The **Places ▾** menu chooses what is shown:
   - **Outposts**: outposts, shelters, mines, farms (shown by default).
   - **Facilities and hidden sites**: Onyx facilities, bunkers, derelict outposts on Pyro (shown by default).
-  - **Caves, wrecks, race tracks**: Stanton only, from a player survey made in **May 2022 (3.17)** and not checked
+  - **Wrecks and race tracks**: Stanton only, from a player survey made in **May 2022 (3.17)** and not checked
     since. Hidden by default: some may have moved or disappeared.
-  - **Nyx I** (5.0): 99 areas, shown with the outposts, and 910 sites (mines, campsites, labs, caves…) that
+  - **Nyx I** (5.0): 99 areas, shown with the outposts, and 899 sites (mines, campsites, labs…) that
     appear when you zoom in close on an area. A second click on the planet takes you down to its surface.
 - **Look of planets and moons**: the textures are computed by the app, with colors inspired by the game and invented
   terrain. A coastline or crater drawn on the map does not match anything in the game.
@@ -70,7 +70,7 @@ and ground locations when you zoom in. The map follows your position and switche
   (works offline afterwards, updated automatically every week or with ↻).
   The Nyx I locations come from [Quantum](https://github.com/Sammmy1036/Quantum) (Sammmy1036), who extracted them from the
   game files; they are downloaded the same way and remain the property of Cloud Imperium Games.
-  The caves, wrecks and race tracks come from
+  The wrecks and race tracks come from
   [Star-Citizen-Navigation](https://github.com/Valalol/Star-Citizen-Navigation) (Valalol, MIT license) and are included in the app.
 
 ![On foot on Daymar, with ground locations, the Places menu and the Nearby list](docs/captures/en/lieux.png)
@@ -117,7 +117,7 @@ extract it: it contains the exe and the license texts. The exe runs on its own, 
 **Automatic updates** (from 1.3.0): at each launch, the app checks for a newer Release. If there is one, it downloads
 the zip, verifies its checksum, replaces the exe and the license texts in its folder, then restarts by itself. If you have already
 started using it, it offers to restart instead of doing it on its own.
-The window title shows the current version (e.g. "Cockpit Telemetry v1.3.0").
+The window title shows the current version (e.g. "Cockpit Telemetry v1.3.1").
 Offline, or if GitHub does not respond, it starts normally and tries again next time.
 To turn this off: on the connection screen, untick "Update the app automatically at launch". The app must be in a
 folder you can write to (Desktop, Documents, etc.), not in `Program Files`. Versions 1.1.0 and 1.2.0 do not have this feature:
@@ -140,6 +140,8 @@ Windows SmartScreen may warn that the exe is not signed: "More info" > "Run anyw
 - At first launch, paste the passphrase. With "Remember", the app then reconnects by itself,
   and retries every 3 s until the game is running.
 - **Half screen:** place the window with `Win + ←` or `Win + →`. The app remembers its size and position.
+- **Map size**: drag the handle between the panels and the map, with the mouse or a finger. The panels adapt to the space left
+  and the size is remembered. Double-click the handle (or the AUTO button) to go back to the automatic size.
 - **Auto zoom** (AUTO button): the interface chooses the number of columns and the size to fill the window
   without scrolling. `Ctrl + wheel` or `Ctrl +` / `Ctrl −` to adjust by hand, `Ctrl 0` to go back to auto.
 - **Auto** (on by default): on foot, Ship is hidden; it comes back when you board a ship

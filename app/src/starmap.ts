@@ -92,9 +92,9 @@ function readCache(): Cache | null {
   catch { return null; }
 }
 
-/** Grottes, épaves et circuits relevés en 2022, replacés autour de leur astre. */
+/** Épaves et circuits relevés en 2022, replacés autour de leur astre. */
 function oldPois(bodies: Ent[]): Ent[] {
-  const T: Record<string, Key> = { cave: "Grotte", wreck: "Épave", race: "Circuit de course" };
+  const T: Record<string, Key> = { wreck: "Épave", race: "Circuit de course" };
   const by = new Map(bodies.filter((b) => b.s === "stanton").map((b) => [b.n, b]));
   return OLD_POIS.flatMap(([body, cat, n, x, y, z]) => {
     const b = by.get(body);
@@ -137,7 +137,8 @@ async function downloadNyx(): Promise<void> {
 function nyxSites(ents: Ent[]): Ent[] {
   const b = ents.find((e) => e.k === "planet" && e.s === "nyx" && e.n === "Nyx I");
   if (!b || ents.some((e) => e.p === b.n && e.k === "outpost")) return []; // scunpacked-data les fournit : inutile de les doubler
-  return (readNyx()?.sites ?? []).map((l) => ({ n: l.n, k: l.z ? "outpost" as const : "site" as const, s: b.s, p: b.n,
+  // Pas de grottes sur la carte tant que leur présence en jeu n'est pas confirmée.
+  return (readNyx()?.sites ?? []).filter((l) => l.t !== "Grotte").map((l) => ({ n: l.n, k: l.z ? "outpost" as const : "site" as const, s: b.s, p: b.n,
     x: b.x + l.x, y: b.y + l.y, z: b.z + l.zz, t: l.t }));
 }
 
@@ -239,8 +240,8 @@ export interface MapInput {
 const LAYERS = [
   { id: "outpost", name: "Avant-postes", hint: "et refuges, mines, fermes", on: true },
   { id: "poi", name: "Installations et sites cachés", hint: "Onyx, bunkers, avant-postes abandonnés", on: true },
-  { id: "site", name: "Sites de Nyx I", hint: "mines, campements, labos, grottes ; zoome fort", on: true },
-  { id: "old", name: "Grottes, épaves, circuits", hint: "Stanton, relevés de 2022, non vérifiés", on: false },
+  { id: "site", name: "Sites de Nyx I", hint: "mines, campements, labos ; zoome fort", on: true },
+  { id: "old", name: "Épaves et circuits", hint: "Stanton, relevés de 2022, non vérifiés", on: false },
 ] as const;
 type Layer = (typeof LAYERS)[number]["id"];
 function readLayers(): Record<Layer, boolean> {
@@ -256,8 +257,8 @@ interface View { cx: number; cy: number; scale: number; } // km au centre, pixel
 
 /** Nom affiché. Les noms du jeu restent tels quels ; ceux des relevés de 2022 sont des noms communs français. */
 function placeName(e: Ent): string {
-  const m = e.k === "old" ? /^(Grotte|Épave|Circuit) (.+)$/.exec(e.n) : null;
-  return m ? t(`${m[1] as "Grotte" | "Épave" | "Circuit"} {0}`, m[2]) : e.n;
+  const m = e.k === "old" ? /^(Épave|Circuit) (.+)$/.exec(e.n) : null;
+  return m ? t(`${m[1] as "Épave" | "Circuit"} {0}`, m[2]) : e.n;
 }
 
 function fmtDist(km: number): string {
@@ -708,7 +709,11 @@ export class StarMap {
     let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     this.stars = Array.from({ length: Math.round((W * H) / (2600 * this.px * this.px)) }, () =>
       ({ x: rnd() * W, y: rnd() * H, r: (rnd() < 0.92 ? 0.6 : 1.3) * this.px, a: 0.15 + rnd() * 0.55 }));
-    if (first) this.fitSystem(true);
+    if (first) {
+      this.fitSystem(true);
+      // Une cible calculée pendant que la carte n'avait pas de taille (masquée, ou pas encore affichée) est fausse.
+      this.target = null; this.inputKey = ""; this.spotKey = "";
+    }
     this.dirty = true;
   }
 

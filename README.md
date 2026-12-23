@@ -52,9 +52,9 @@ et lieux au sol au zoom. La carte suit ta position et bascule toute seule sur le
 - **Lieux au sol** : zoome sur une planète ou une lune. Le menu **Lieux ▾** choisit ce qui s'affiche :
   - **Avant-postes** : avant-postes, refuges, mines, fermes (affichés par défaut).
   - **Installations et sites cachés** : installations Onyx, bunkers, avant-postes abandonnés de Pyro (affichés par défaut).
-  - **Grottes, épaves, circuits** : Stanton seulement, d'après un relevé de joueurs de **mai 2022 (3.17)**, non vérifié
+  - **Épaves et circuits** : Stanton seulement, d'après un relevé de joueurs de **mai 2022 (3.17)**, non vérifié
     depuis. Masqués par défaut : certains ont pu bouger ou disparaître.
-  - **Nyx I** (5.0) : 99 zones, affichées avec les avant-postes, et 910 sites (mines, campements, labos, grottes…) qui
+  - **Nyx I** (5.0) : 99 zones, affichées avec les avant-postes, et 899 sites (mines, campements, labos…) qui
     apparaissent en zoomant fort sur une zone. Un deuxième clic sur la planète descend à sa surface.
 - **Aspect des planètes et des lunes** : les textures sont calculées par l'app, avec des couleurs inspirées du jeu et un
   relief inventé. Une côte ou un cratère dessiné sur la carte ne correspond à rien en jeu.
@@ -70,7 +70,7 @@ et lieux au sol au zoom. La carte suit ta position et bascule toute seule sur le
   (fonctionne hors ligne ensuite, mise à jour automatique chaque semaine ou avec ↻).
   Les lieux de Nyx I viennent de [Quantum](https://github.com/Sammmy1036/Quantum) (Sammmy1036), qui les a relevés dans les
   fichiers du jeu ; ils sont téléchargés de la même façon et restent la propriété de Cloud Imperium Games.
-  Les grottes, épaves et circuits viennent de
+  Les épaves et circuits viennent de
   [Star-Citizen-Navigation](https://github.com/Valalol/Star-Citizen-Navigation) (Valalol, licence MIT) et sont inclus dans l'app.
 
 ![À pied sur Daymar, avec les lieux au sol, le menu Lieux et les alentours](docs/captures/lieux.png)
@@ -117,7 +117,7 @@ extrais-le : il contient l'exe et les textes de licence. L'exe fonctionne seul, 
 **Mises à jour automatiques** (à partir de la 1.3.0) : à chaque lancement, l'app regarde s'il existe une Release plus
 récente. Si oui, elle télécharge le zip, vérifie son empreinte, remplace l'exe et les textes de licence dans son dossier,
 puis redémarre toute seule. Si tu as déjà commencé à t'en servir, elle te propose de redémarrer au lieu de le faire d'office.
-Le titre de la fenêtre indique la version en cours (ex. « Cockpit télémétrie v1.3.0 »).
+Le titre de la fenêtre indique la version en cours (ex. « Cockpit télémétrie v1.3.1 »).
 Hors ligne, ou si GitHub ne répond pas, elle se lance normalement et réessaie la fois suivante.
 Pour désactiver : écran de connexion, décoche « Mettre l'app à jour automatiquement au lancement ». L'app doit être dans un
 dossier où tu peux écrire (Bureau, Documents, etc.), pas dans `Program Files`. Les versions 1.1.0 et 1.2.0 n'ont pas cette fonction :
@@ -141,6 +141,8 @@ Windows SmartScreen peut avertir que l'exe n'est pas signé : « Informations co
 - Au premier lancement, colle la phrase de passe. Avec « Se souvenir », l'app se reconnecte seule ensuite,
   et réessaie toutes les 3 s tant que le jeu n'est pas lancé.
 - **Demi-écran :** place la fenêtre avec `Win + ←` ou `Win + →`. L'app retient sa taille et sa position.
+- **Taille de la carte** : glisse la poignée entre les panneaux et la carte, à la souris ou au doigt. Les panneaux s'adaptent à la place
+  restante et la taille est mémorisée. Double-clic sur la poignée (ou bouton AUTO) pour revenir à la taille automatique.
 - **Zoom auto** (bouton AUTO) : l'interface choisit le nombre de colonnes et la taille pour remplir la fenêtre
   sans défilement. `Ctrl + molette` ou `Ctrl +` / `Ctrl −` pour régler à la main, `Ctrl 0` pour revenir en auto.
 - **Auto** (activé par défaut) : à pied, Vaisseau se masque ; il revient quand tu montes à bord
