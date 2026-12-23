@@ -61,6 +61,7 @@ et lieux au sol au zoom. La carte suit ta position et bascule toute seule sur le
 - **Dans l'espace profond**, seul le système est connu : la carte l'indique et ne te place pas au hasard.
 - **Se déplacer** : fais glisser la carte. Un clic sur un lieu affiche sa fiche (distance à l'étoile et distance de toi) ;
   sur une planète ou une lune, la vue s'en rapproche aussi.
+- **Hors du cadre** : une flèche « TOI » au bord de la carte indique ta direction et la distance ; un clic dessus te recentre.
 - **Boutons** : **Suivre** recentre sur toi, **Système** montre tout le système, **Lieux ▾** filtre les lieux au sol,
   **⛶** met la carte sur toute la fenêtre.
 - **Données** : positions extraites des fichiers du jeu par la communauté
@@ -74,7 +75,7 @@ et lieux au sol au zoom. La carte suit ta position et bascule toute seule sur le
 
 ![À pied sur Daymar, avec les lieux au sol, le menu Lieux et les alentours](docs/captures/lieux.png)
 
-<sub>À pied sur Daymar, avec les trois familles de lieux affichées. Position du joueur fictive.</sub>
+<sub>À pied sur Daymar, avec les lieux au sol affichés. Position du joueur fictive.</sub>
 
 **Pas de radar ni de route planifiée :** le jeu n'envoie pas ces données dans cette version de l'API. La carte ci-dessus est construite à part,
 à partir des positions des lieux.
