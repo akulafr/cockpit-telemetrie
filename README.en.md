@@ -61,6 +61,7 @@ and ground locations when you zoom in. The map follows your position and switche
 - **In deep space**, only the system is known: the map says so and does not place you at random.
 - **Moving around**: drag the map. Clicking a location shows its card (distance to the star and distance from you);
   on a planet or moon, the view also moves closer.
+- **Out of view**: a "YOU" arrow at the edge of the map shows your direction and distance; clicking it centers on you.
 - **Buttons**: **Follow** centers on you again, **System** shows the whole system, **Places ▾** filters ground locations,
   **⛶** makes the map fill the window.
 - **Data**: positions extracted from the game files by the community
