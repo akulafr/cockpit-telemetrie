@@ -25,8 +25,7 @@ see [Get the exe](#2-get-the-exe).
 
 | Panel | Content |
 |---|---|
-| Flight | Speed, heading (compass), altitude, radar altitude, vertical speed, G, atmo density, landing gear, hydrogen, quantum fuel, boost, master mode |
-| Ship | Name, manufacturer, hull, shields (with faces), 10 warning lights, system power, IFCS, lights, doors |
+| Ship | Flight (shown at the controls): speed, heading (compass), altitude, radar altitude, vertical speed, G, atmo density, landing gear, hydrogen, quantum fuel, boost, master mode, IFCS. Status: name, manufacturer, hull, shields (with faces), 10 warning lights, system power, lights, doors. Warning lights, power and IFCS are icons: their name and state show on hover, or on tap on a phone |
 | Navigation | Position (system › planet › location), armistice zone, jurisdiction, quantum travel (destination, time, distance, progress, spool, calibration), tracked mission |
 | Character | Name, CrimeStat, aUEC balance, health, oxygen, hunger, thirst, temperature, heart rate, gravity, pressure, radiation, atmosphere, seat and role |
 | Map | Stanton, Pyro and Nyx, with your approximate position and quantum route |
@@ -146,10 +145,9 @@ Windows SmartScreen may warn that the exe is not signed: "More info" > "Run anyw
 - **Half screen:** place the window with `Win + ←` or `Win + →`. The app remembers its size and position.
 - **Auto zoom** (AUTO button): the interface chooses the number of columns and the size to fill the window
   without scrolling. `Ctrl + wheel` or `Ctrl +` / `Ctrl −` to adjust by hand, `Ctrl 0` to go back to auto.
-- **Auto** (on by default): on foot, Flight and Ship are hidden; they come back when you board a ship
-  (the game only sends the vehicle you control: as a passenger, they may stay hidden). Dotted = hidden automatically.
-- **Flight / Ship / Nav / Char / Map**: hide or show a panel by hand (takes priority over Auto). Handy on half of a 1080p screen,
-  where not everything fits without scrolling.
+- **Auto** (on by default): on foot, Ship is hidden; it comes back when you board a ship
+  (the game only sends the vehicle you control: as a passenger, it may stay hidden). Dotted = hidden automatically.
+- **Ship / Nav / Char / Map**: hide or show a panel by hand (takes priority over Auto). The map takes the freed space.
 - **Language**: English or French. The app follows the Windows language (the phone's language on the shared page): French if it is
   French, English otherwise. The **EN** / **FR** button at the top switches language, and the choice is remembered separately on each device.
   Location names and texts sent by the game (missions, seats) stay in the game's language.

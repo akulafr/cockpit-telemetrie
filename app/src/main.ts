@@ -130,9 +130,10 @@ let starmap: StarMap | null = null;
 const ANN: [string, Icon, Key][] = [["pwr", "power", "Alimentation"], ["wpn", "weapon", "Armes"], ["thr", "thruster", "Propulseurs"],
   ["shld", "shield", "Boucliers"], ["cool", "cooler", "Système de refroidissement"], ["qdrv", "quantum", "Moteur quantique"],
   ["radr", "radar", "Radar"], ["prox", "proximity", "Alerte de proximité"], ["hit", "hit", "Impact reçu"], ["misl", "missile", "Missile en approche"]];
-const POWER: [string, Icon, Key][] = [["powerplants", "power", "Centrale"], ["engines", "thruster", "Moteurs"], ["weapons", "weapon", "Armes"],
-  ["coolers", "cooler", "Refroidisseurs"], ["shield_generators", "shield", "Générateurs de bouclier"], ["shield_emitters", "emitter", "Émetteurs de bouclier"],
-  ["sensors", "radar", "Capteurs"], ["life_support", "life", "Support de vie"], ["gravity_generators", "gravity", "Générateurs de gravité"]];
+// Ordre de l'écran d'énergie du jeu, puis ce que l'API ajoute. Le rayon tracteur n'est pas dans l'API.
+const POWER: [string, Icon, Key][] = [["weapons", "weapon", "Armes"], ["engines", "thruster", "Moteurs"], ["shield_generators", "shield", "Générateurs de bouclier"],
+  ["quantum", "quantum", "Moteur quantique"], ["sensors", "radar", "Radar et capteurs"], ["life_support", "life", "Support de vie"], ["coolers", "cooler", "Refroidisseurs"],
+  ["powerplants", "power", "Centrale"], ["shield_emitters", "emitter", "Émetteurs de bouclier"], ["gravity_generators", "gravity", "Générateurs de gravité"]];
 const IFCS: [string, Icon, Key][] = [["ifcs_coupled", "coupled", "Mode couplé"], ["ifcs_cruise_mode", "cruise", "Croisière"], ["ifcs_g_safe", "gsafe", "G-Safe"],
   ["ifcs_esp", "esp", "ESP (aide à la visée)"], ["ifcs_speed_limiter", "limiter", "Limiteur de vitesse"], ["ifcs_proximity_assist", "proximity", "Assistance de proximité"],
   ["ifcs_gravity_compensation", "antigravity", "Compensation de gravité"], ["ifcs_stability", "stability", "Stabilité"]];
@@ -421,7 +422,13 @@ function render(f: TelemetryFrame): void {
     const a = v.annunciators;
     for (const [k] of ANN) iconState(`ann.${k}`, a ? (a as unknown as Record<string, string>)[k] : "off", LAMP_STATE);
     const p = v.power;
-    for (const [k] of POWER) iconState(`pwr.${k}`, p ? ((p as unknown as Record<string, boolean>)[k] ? "on" : "off") : "na", SYS_STATE);
+    // Pas d'interrupteur quantique dans l'API : on le déduit de l'état du moteur (absent = pas de moteur quantique).
+    const qd = v.quantum_travel?.state;
+    const power = { ...p, quantum: !!qd && qd !== "off" } as unknown as Record<string, boolean>;
+    for (const [k] of POWER) {
+      const known = k === "quantum" ? !!qd && qd !== "unspecified" : !!p;
+      iconState(`pwr.${k}`, known ? (power[k] ? "on" : "off") : "na", SYS_STATE);
+    }
     const st = fl1?.settings as unknown as Record<string, Availability> | undefined;
     for (const [k] of IFCS) iconState(`ifcs.${k}`, st ? avail(st[k]) : "off", SYS_STATE);
     text("shp.lights", t(v.lights_enabled ? "Allumées" : "Éteintes"));

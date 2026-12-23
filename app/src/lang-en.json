@@ -72,7 +72,7 @@
   "Alimentation": "Power", "Armes": "Weapons", "Propulseurs": "Thrusters", "Boucliers": "Shields", "Système de refroidissement": "Cooling system",
   "Moteur quantique": "Quantum drive", "Radar": "Radar", "Alerte de proximité": "Proximity alert", "Impact reçu": "Hit taken", "Missile en approche": "Incoming missile",
   "Centrale": "Power plant", "Moteurs": "Engines", "Refroidisseurs": "Coolers", "Générateurs de bouclier": "Shield generators",
-  "Émetteurs de bouclier": "Shield emitters", "Capteurs": "Sensors", "Support de vie": "Life support", "Générateurs de gravité": "Gravity generators",
+  "Émetteurs de bouclier": "Shield emitters", "Radar et capteurs": "Radar and sensors", "Support de vie": "Life support", "Générateurs de gravité": "Gravity generators",
   "Mode couplé": "Coupled mode", "Croisière": "Cruise", "G-Safe": "G-Safe", "ESP (aide à la visée)": "ESP (aim assist)", "Limiteur de vitesse": "Speed limiter",
   "Assistance de proximité": "Proximity assist", "Compensation de gravité": "Gravity compensation", "Stabilité": "Stability",
   "Actif": "Active", "Indisponible": "Unavailable", "Normal": "Normal", "Problème mineur": "Minor issue", "Problème grave": "Major issue",

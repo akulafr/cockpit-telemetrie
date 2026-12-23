@@ -1,18 +1,19 @@
-// Icônes des voyants, de l'énergie et de l'IFCS, dessinées pour ce projet (aucune ne vient du jeu ni du SDK).
+// Icônes des voyants, de l'énergie et de l'IFCS, dessinées pour ce projet (aucune ne vient du jeu ni du SDK ; certaines
+// reprennent l'idée de l'écran d'énergie du jeu, jamais son tracé : la licence du SDK l'interdit).
 // Trait seul, sur une grille de 24 × 24. Un même système garde la même icône dans les voyants et dans l'énergie.
 
 const SHIELD = "M12 3l8 3v6c0 4.8-3.6 7.8-8 9-4.4-1.2-8-4.2-8-9V6z";
 const PATHS = {
   power: "M13.5 2.5L5 14h6l-.8 7.5L19 10h-6z",
-  weapon: "M12 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM12 2v6M12 16v6M2 12h6M16 12h6",
-  thruster: "M8.5 3h7l2.5 8H6zM8.5 14c0 3.5 3.5 4 3.5 7.5 0-3.5 3.5-4 3.5-7.5",
-  shield: SHIELD,
-  emitter: "M12 7l4.2 1.6v3.6c0 2.6-1.8 4.2-4.2 5-2.4-.8-4.2-2.4-4.2-5V8.6zM4.8 6a10.5 10.5 0 0 0 0 12M19.2 6a10.5 10.5 0 0 1 0 12",
-  cooler: "M12 2v20M3.34 7l17.32 10M20.66 7L3.34 17M9.5 3.5L12 6l2.5-2.5M9.5 20.5L12 18l2.5 2.5M3.4 10.4l3.4-.9-.9-3.4M20.6 13.6l-3.400.9.9 3.4M20.6 10.4l-3.4-.9.9-3.4M3.4 13.6l3.400.9-.9 3.4",
-  quantum: "M12 5l7 7-7 7M6 5l7 7-7 7M2 12h6",
-  radar: "M12 3a9 9 0 1 0 9 9M12 7.5a4.5 4.5 0 1 0 4.5 4.5M12 12l7-7",
+  weapon: "M9.8 17.5V7.5c0-2 .8-3.6 2.2-5 1.4 1.4 2.2 3 2.2 5v10zM3.3 19.5v-7c0-1.7.6-3 1.7-4.2 1.1 1.2 1.7 2.5 1.7 4.2v7zM17.3 19.5v-7c0-1.7.6-3 1.7-4.2 1.1 1.2 1.7 2.5 1.7 4.2v7zM9.8 21h4.4",
+  thruster: "M3.5 8.5L7 12l-3.5 3.5M8.5 6.5L14 12l-5.5 5.5M13.5 4.5L21 12l-7.5 7.5",
+  shield: "M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19zM12 6.5l4.5 1.7v3.5c0 2.8-2 4.6-4.5 5.5-2.5-.9-4.5-2.7-4.5-5.5V8.2z",
+  emitter: "M4 20h16M12 16.5v3.5M8 16a4 4 0 0 1 8 0M4.5 16a7.5 7.5 0 0 1 15 0M12 5V3M5.5 7.5L4 6M18.5 7.5L20 6",
+  cooler: "M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19zM12 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM12 10.5c-1-2-.5-4.2 1.5-5M13.5 12c2-1 4.2-.5 5 1.5M12 13.5c1 2 .5 4.2-1.5 5M10.5 12c-2 1-4.2.5-5-1.5",
+  quantum: "M12 2c.6 6 3 9.4 10 10-7 .6-9.4 4-10 10-.6-6-3-9.4-10-10 7-.6 9.4-4 10-10zM4 4l2.5 2.5M20 4l-2.5 2.5M4 20l2.5-2.5M20 20l-2.5-2.5",
+  radar: "M6 16.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM5 11a8 8 0 0 1 8 8M5 5a14 14 0 0 1 14 14",
   proximity: "M4 10.5v3M7.5 8a6 6 0 0 1 0 8M11 5a10 10 0 0 1 0 14M20 4v16M20 7l-3 0M20 17l-3 0",
-  hit: "M12 2l2.2 6.2L20 5l-3.2 5.8L22 13l-5.500.9L18.5 20l-5-3.3L11 22l-1.5-5.8L4 18.5l2.7-5L2 11.5l5.4-1.3L5 5l5 2.7z",
+  hit: "M12 2l2.2 6.2L20 5l-3.2 5.8L22 13l-5.5.9L18.5 20l-5-3.3L11 22l-1.5-5.8L4 18.5l2.7-5L2 11.5l5.4-1.3L5 5l5 2.7z",
   missile: "M12 2c2 2 3 4 3 7v9H9V9c0-3 1-5 3-7zM9 12.5l-4 4V20l4-2M15 12.5l4 4V20l-4-2M12 18v4",
   life: "M12 20.5C6 16.5 3 13 3 9a4.7 4.7 0 0 1 9-2 4.7 4.7 0 0 1 9 2c0 4-3 7.5-9 11.5zM6.5 12H9l1.5-3 2.5 5.5 1.5-2.5h3",
   gravity: "M12 3v11.5M7.5 10l4.5 4.5 4.5-4.5M4 20h16",
