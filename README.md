@@ -42,7 +42,7 @@ voir [Obtenir l'exe](#2-obtenir-lexe).
 ![Carte de Stanton avec un saut quantique en cours](docs/captures/carte.png)
 
 Vue de dessus de Stanton, Pyro et Nyx : étoile, planètes, lunes, villes, stations, points de saut,
-et avant-postes en option. La carte suit ta position et bascule toute seule sur le système où tu es.
+et lieux au sol au zoom. La carte suit ta position et bascule toute seule sur le système où tu es.
 
 - **Ta position est approximative** : la télémétrie ne donne que des noms de lieux. L'app te place sur le lieu
   reconnu (station ou ville : précis ; planète ou lune : sur l'astre, marqué « ≈ »).
@@ -52,15 +52,29 @@ et avant-postes en option. La carte suit ta position et bascule toute seule sur 
   (direction et distance). Ce n'est pas un plan de l'intérieur : le jeu n'envoie pas sa minimap.
 - **Zoom** : molette, boutons **+ / −**, touches + et −, double-clic, ou pincement. Planètes et lunes sont à l'échelle
   dès qu'on s'approche.
+- **Lieux au sol** : zoome sur une planète ou une lune. Le menu **Lieux ▾** choisit ce qui s'affiche :
+  - **Avant-postes** : avant-postes, refuges, mines, fermes (affichés par défaut).
+  - **Installations et sites cachés** : installations Onyx, bunkers, avant-postes abandonnés de Pyro (affichés par défaut).
+  - **Grottes, épaves, circuits** : Stanton seulement, d'après un relevé de joueurs de **mai 2022 (3.17)**, non vérifié
+    depuis. Masqués par défaut : certains ont pu bouger ou disparaître.
+  - Les planètes de Nyx n'ont pas encore de lieux au sol : aucune source libre trouvée ne donne leurs positions.
+- **Aspect des planètes et des lunes** : les textures sont calculées par l'app, avec des couleurs inspirées du jeu et un
+  relief inventé. Une côte ou un cratère dessiné sur la carte ne correspond à rien en jeu.
 - **Dans l'espace profond**, seul le système est connu : la carte l'indique et ne te place pas au hasard.
 - **Se déplacer** : fais glisser la carte. Un clic sur un lieu affiche sa fiche (distance à l'étoile et distance de toi) ;
   sur une planète ou une lune, la vue s'en rapproche aussi.
-- **Boutons** : **Suivre** recentre sur toi, **Système** montre tout le système, **Avant-postes** les affiche au zoom,
+- **Boutons** : **Suivre** recentre sur toi, **Système** montre tout le système, **Lieux ▾** filtre les lieux au sol,
   **⛶** met la carte sur toute la fenêtre.
 - **Données** : positions extraites des fichiers du jeu par la communauté
   ([scunpacked-data](https://github.com/StarCitizenWiki/scunpacked-data), Star Citizen Wiki). Elles ne sont
   **pas incluses** dans ce dépôt : l'app les télécharge au premier affichage de la carte, puis les garde en cache
   (fonctionne hors ligne ensuite, mise à jour automatique chaque semaine ou avec ↻).
+  Les grottes, épaves et circuits viennent de
+  [Star-Citizen-Navigation](https://github.com/Valalol/Star-Citizen-Navigation) (Valalol, licence MIT) et sont inclus dans l'app.
+
+![À pied sur Daymar, avec les lieux au sol, le menu Lieux et les alentours](docs/captures/lieux.png)
+
+<sub>À pied sur Daymar, avec les trois familles de lieux affichées. Position du joueur fictive.</sub>
 
 **Pas de radar ni de route planifiée :** le jeu n'envoie pas ces données dans cette version de l'API. La carte ci-dessus est construite à part,
 à partir des positions des lieux.
@@ -95,12 +109,13 @@ Lance le jeu, puis copie la phrase de passe dans **Options > Comms, FOIP, VR & H
 
 ## 2. Obtenir l'exe
 
-**Le plus simple :** page [Releases](https://github.com/akulafr/cockpit-telemetrie/releases), dernière version,
-fichier `Cockpit-telemetrie.exe`. Ce seul fichier suffit. Il utilise WebView2, déjà présent dans Windows 11.
+**Le plus simple :** page [Releases](https://github.com/akulafr/cockpit-telemetrie/releases), dernière version.
+Jusqu'à la 1.2.0, télécharge `Cockpit-telemetrie.exe`. À partir de la 1.3.0, télécharge `Cockpit-telemetrie.zip` et
+extrais-le : il contient l'exe et les textes de licence. L'exe fonctionne seul, sans installation. Il utilise WebView2, déjà présent dans Windows 11.
 
 **La version en cours de test, sans rien installer :** onglet
 [Actions](https://github.com/akulafr/cockpit-telemetrie/actions/workflows/construire-windows.yml), dernière exécution
-réussie de « Construire l'app Windows », artefact `Cockpit-telemetrie` (un zip qui contient l'exe, gardé 90 jours).
+réussie de « Construire l'app Windows », artefact `Cockpit-telemetrie` (un zip qui contient l'exe et les licences, gardé 90 jours).
 Il faut être connecté à GitHub pour le télécharger.
 
 **Compiler sur ton PC :** double-clique sur `CONSTRUIRE.bat`. Le script installe ce qui manque
@@ -173,10 +188,10 @@ le dossier `crates/` par le sien, puis reconstruis.
 
 ## Compiler et publier sur GitHub (développeurs)
 
-- Chaque envoi de code sur `main` compile l'exe (environ 3 min avec le cache, 11 min sans) et le garde en artefact 90 jours. Une modification
+- Chaque envoi de code sur `main` compile l'exe (environ 3 min avec le cache, 11 min sans) et le garde 90 jours en artefact, avec les licences. Une modification
   limitée à la documentation ne lance rien. Pour relancer à la main : onglet **Actions** > **Run workflow**.
 - Pour une nouvelle version : **Releases** > **Draft a new release**, crée un tag (ex. `v1.3.0`) et publie.
-  L'exe y est joint automatiquement à la fin de la compilation.
+  Le zip (exe et licences) y est joint automatiquement à la fin de la compilation.
 
 ## Tester sans le jeu (développeurs)
 
