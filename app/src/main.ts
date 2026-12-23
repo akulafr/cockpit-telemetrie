@@ -9,6 +9,7 @@ import type { TelemetryFrame, FieldReading, Availability } from "./types";
 import { demoFrame } from "./demo";
 import qrcode from "qrcode-generator";
 import { StarMap } from "./starmap";
+import { icon, type Icon } from "./icons";
 import { collectPage, lang, locale, percent, say, sayRaw, setLang, t, translatePage, type Key } from "./i18n";
 
 // ───────────────────────── Pont natif (Tauri) ─────────────────────────
@@ -126,14 +127,58 @@ let starmap: StarMap | null = null;
 
 // ───────────────────────── Construction des panneaux ─────────────────────────
 
-const ANN = [["pwr", "PWR"], ["wpn", "WPN"], ["thr", "THR"], ["shld", "SHLD"], ["cool", "COOL"],
-  ["qdrv", "QDRV"], ["radr", "RADR"], ["prox", "PROX"], ["hit", "HIT"], ["misl", "MISL"]] as const;
-const POWER = [["powerplants", "Centrale"], ["engines", "Moteurs"], ["weapons", "Armes"], ["coolers", "Refroid."],
-  ["shield_generators", "Boucliers"], ["shield_emitters", "Émetteurs"], ["sensors", "Capteurs"],
-  ["life_support", "Survie"], ["gravity_generators", "Gravité"]] as const;
-const IFCS = [["ifcs_coupled", "Couplé"], ["ifcs_cruise_mode", "Croisière"], ["ifcs_g_safe", "G-Safe"],
-  ["ifcs_esp", "ESP"], ["ifcs_speed_limiter", "Limiteur"], ["ifcs_proximity_assist", "Assist. prox."],
-  ["ifcs_gravity_compensation", "Comp. gravité"], ["ifcs_stability", "Stabilité"]] as const;
+const ANN: [string, Icon, Key][] = [["pwr", "power", "Alimentation"], ["wpn", "weapon", "Armes"], ["thr", "thruster", "Propulseurs"],
+  ["shld", "shield", "Boucliers"], ["cool", "cooler", "Système de refroidissement"], ["qdrv", "quantum", "Moteur quantique"],
+  ["radr", "radar", "Radar"], ["prox", "proximity", "Alerte de proximité"], ["hit", "hit", "Impact reçu"], ["misl", "missile", "Missile en approche"]];
+const POWER: [string, Icon, Key][] = [["powerplants", "power", "Centrale"], ["engines", "thruster", "Moteurs"], ["weapons", "weapon", "Armes"],
+  ["coolers", "cooler", "Refroidisseurs"], ["shield_generators", "shield", "Générateurs de bouclier"], ["shield_emitters", "emitter", "Émetteurs de bouclier"],
+  ["sensors", "radar", "Capteurs"], ["life_support", "life", "Support de vie"], ["gravity_generators", "gravity", "Générateurs de gravité"]];
+const IFCS: [string, Icon, Key][] = [["ifcs_coupled", "coupled", "Mode couplé"], ["ifcs_cruise_mode", "cruise", "Croisière"], ["ifcs_g_safe", "gsafe", "G-Safe"],
+  ["ifcs_esp", "esp", "ESP (aide à la visée)"], ["ifcs_speed_limiter", "limiter", "Limiteur de vitesse"], ["ifcs_proximity_assist", "proximity", "Assistance de proximité"],
+  ["ifcs_gravity_compensation", "antigravity", "Compensation de gravité"], ["ifcs_stability", "stability", "Stabilité"]];
+const SYS_STATE: Record<string, Key> = { on: "Actif", off: "Inactif", na: "Indisponible" };
+const LAMP_STATE: Record<string, Key> = {
+  nominal: "Normal", off: "Éteint", minor_on: "Problème mineur", minor_flashing: "Problème mineur",
+  major_on: "Problème grave", major_flashing: "Problème grave",
+};
+/** Rangée d'icônes d'état. `prefix` : clé des éléments, `cls` : "lamp" (voyant) ou "sys" (système). */
+const icons = (list: [string, Icon, Key][], prefix: string, cls: "lamp" | "sys") =>
+  list.map(([k, i, l]) => `<span class="${cls}" role="img" aria-label="${t(l)}" data-name="${t(l)}" data-k="${prefix}.${k}">${icon(i)}</span>`).join("");
+/** État d'une icône : couleur, et nom accessible « nom : état ». */
+function iconState(k: string, v: string, names: Record<string, Key>): void {
+  for (const n of el(k)) {
+    if (n.dataset.s === v) continue;
+    n.dataset.s = v;
+    n.dataset.state = names[v] ? t(names[v]) : DASH;
+    n.setAttribute("aria-label", `${n.dataset.name} : ${n.dataset.state}`);
+  }
+}
+
+/** Bulle « nom · état » d'une icône : au survol à la souris, 2,5 s au toucher. */
+function setupIconTips(): void {
+  const tip = document.createElement("div");
+  tip.className = "icotip"; tip.hidden = true;
+  document.body.append(tip);
+  let timer: number | undefined;
+  const hide = () => { window.clearTimeout(timer); tip.hidden = true; };
+  const open = (target: EventTarget | null): boolean => {
+    const n = (target as Element | null)?.closest?.<HTMLElement>("[data-name]");
+    if (!n) { hide(); return false; }
+    const name = document.createElement("b"), st = document.createElement("span");
+    name.textContent = n.dataset.name!; st.textContent = n.dataset.state ?? "";
+    tip.replaceChildren(name, st);
+    tip.hidden = false;
+    const r = n.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+    tip.style.left = `${Math.max(4, Math.min(window.innerWidth - w - 4, r.left + r.width / 2 - w / 2))}px`;
+    tip.style.top = `${r.top - h - 6 >= 4 ? r.top - h - 6 : r.bottom + 6}px`;
+    window.clearTimeout(timer);
+    return true;
+  };
+  $("grid").addEventListener("pointerover", (e) => { if (e.pointerType === "mouse") open(e.target); });
+  $("grid").addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") hide(); });
+  $("grid").addEventListener("click", (e) => { if (open(e.target)) timer = window.setTimeout(hide, 2500); });
+  $("scroll").addEventListener("scroll", hide, { passive: true });
+}
 
 const meter = (k: string, label: Key) =>
   `<div class="meter"><span>${t(label)}</span><div class="mbar" data-k="${k}.b"><i></i></div><b data-k="${k}.t">${DASH}</b></div>`;
@@ -141,36 +186,33 @@ const cell = (k: string, label: Key) => `<div class="cell"><span>${t(label)}</sp
 
 function buildPanels(): void {
   $("grid").innerHTML = `
-  <section class="panel" data-panel="vol">
-    <h2>${t("Vol")} <small data-k="flt.mode" class="tag">${DASH}</small></h2>
-    <div class="empty" data-k="flt.empty">${t("Pas aux commandes d'un vaisseau")}</div>
-    <div class="body" data-k="flt.body" hidden>
-      <div class="speed"><b data-k="flt.speed">0</b><span data-k="flt.unit">m/s</span><em data-k="flt.kmh">${DASH}</em></div>
-      <canvas class="compass" data-k="flt.compass" width="600" height="70"></canvas>
-      <div class="cells">
-        ${cell("flt.alt", "Altitude")}${cell("flt.ralt", "Alt. radar")}${cell("flt.vsi", "Vit. verticale")}
-        ${cell("flt.g", "Facteur G")}${cell("flt.atmo", "Densité atmo")}${cell("flt.gear", "Train")}
-      </div>
-      ${meter("flt.h2", "Hydrogène")}${meter("flt.qf", "Carburant quantique")}${meter("flt.boost", "Boost (réserve)")}
-      <div class="chips"><span class="chip" data-k="flt.landed">${DASH}</span><span class="chip" data-k="flt.boosting">${t("BOOST")}</span><span class="chip" data-k="flt.spool">${DASH}</span></div>
-      <h3>${t("IFCS")}</h3>
-      <div class="chips dense">${IFCS.map(([k, l]) => `<span class="chip" data-k="ifcs.${k}">${t(l)}</span>`).join("")}</div>
-    </div>
-  </section>
-
   <section class="panel" data-panel="vaisseau">
-    <h2>${t("Vaisseau")} <small data-k="shp.type" class="tag"></small></h2>
+    <h2>${t("Vaisseau")} <small data-k="shp.type" class="tag"></small><small data-k="flt.mode" class="tag"></small></h2>
     <div class="empty" data-k="shp.empty">${t("Aucun vaisseau")}</div>
-    <div class="body" data-k="shp.body" hidden>
-      <div class="shipname"><b data-k="shp.name">${DASH}</b><span data-k="shp.manu"></span></div>
-      ${meter("shp.hull", "Coque")}${meter("shp.shld", "Boucliers")}
-      <div class="shipstate">
-        <div class="shieldwrap" data-k="shp.faces"><svg class="shield" id="shield-svg" viewBox="0 0 300 300" aria-label="${t("Boucliers par face")}"></svg></div>
-        <div class="lamps" role="group" aria-label="${t("Voyants")}">${ANN.map(([k, l]) => `<span class="lamp" data-k="ann.${k}">${l}</span>`).join("")}</div>
+    <div class="body ship" data-k="shp.body" hidden>
+      <div class="flight" data-k="flt.body" hidden>
+        <div class="speed"><b data-k="flt.speed">0</b><span data-k="flt.unit">m/s</span><em data-k="flt.kmh">${DASH}</em></div>
+        <canvas class="compass" data-k="flt.compass" width="600" height="70"></canvas>
+        <div class="cells">
+          ${cell("flt.alt", "Altitude")}${cell("flt.ralt", "Alt. radar")}${cell("flt.vsi", "Vit. verticale")}
+          ${cell("flt.g", "Facteur G")}${cell("flt.atmo", "Densité atmo")}${cell("flt.gear", "Train")}
+        </div>
+        ${meter("flt.h2", "Hydrogène")}${meter("flt.qf", "Carburant quantique")}${meter("flt.boost", "Boost (réserve)")}
+        <div class="chips"><span class="chip" data-k="flt.landed">${DASH}</span><span class="chip" data-k="flt.boosting">${t("BOOST")}</span><span class="chip" data-k="flt.spool">${DASH}</span></div>
+        <h3>${t("IFCS")}</h3>
+        <div class="icos">${icons(IFCS, "ifcs", "sys")}</div>
       </div>
-      <h3>${t("Énergie")}</h3>
-      <div class="chips dense">${POWER.map(([k, l]) => `<span class="chip" data-k="pwr.${k}">${t(l)}</span>`).join("")}</div>
-      <div class="cells two doors">${cell("shp.lights", "Lumières")}${cell("shp.doors", "Portes")}</div>
+      <div class="hullside">
+        <div class="shipname"><b data-k="shp.name">${DASH}</b><span data-k="shp.manu"></span></div>
+        ${meter("shp.hull", "Coque")}${meter("shp.shld", "Boucliers")}
+        <div class="shipstate">
+          <div class="shieldwrap" data-k="shp.faces"><svg class="shield" id="shield-svg" viewBox="0 0 300 300" aria-label="${t("Boucliers par face")}"></svg></div>
+          <div class="lamps" role="group" aria-label="${t("Voyants")}">${icons(ANN, "ann", "lamp")}</div>
+        </div>
+        <h3>${t("Énergie")}</h3>
+        <div class="icos">${icons(POWER, "pwr", "sys")}</div>
+        <div class="cells two doors">${cell("shp.lights", "Lumières")}${cell("shp.doors", "Portes")}</div>
+      </div>
     </div>
   </section>
 
@@ -342,8 +384,8 @@ function render(f: TelemetryFrame): void {
   $("top-perf").textContent = d ? `${fmtInt.format(d.fps)} FPS${d.network ? ` · ${fmtInt.format(d.network.ping_ms)} ms` : ""}` : "";
 
   // ── Vol
-  show("flt.empty", !fl1); show("flt.body", !!fl1);
-  text("flt.mode", v.master_mode ? tr("master", v.master_mode.mode) : DASH);
+  show("flt.body", !!fl1);
+  text("flt.mode", v.master_mode ? tr("master", v.master_mode.mode) : "");
   if (fl1) {
     const ins = fl1.instruments;
     // En saut quantique la vitesse dépasse les millions de m/s : au-delà de 10 000 m/s, on passe en km/s.
@@ -367,7 +409,7 @@ function render(f: TelemetryFrame): void {
 
   // ── Vaisseau
   show("shp.empty", !hasVehicle); show("shp.body", hasVehicle);
-  text("shp.type", tr("vtype", v.vehicle_type));
+  text("shp.type", v.vehicle_type === "spaceship" ? "" : tr("vtype", v.vehicle_type)); // « Vaisseau » est déjà le titre
   if (hasVehicle) {
     text("shp.name", v.name || v.class_name || DASH);
     text("shp.manu", v.manufacturer || "");
@@ -377,11 +419,11 @@ function render(f: TelemetryFrame): void {
     show("shp.faces", faces.length > 0);
     if (faces.length > 0) renderShields(faces);
     const a = v.annunciators;
-    for (const [k] of ANN) state(`ann.${k}`, a ? (a as unknown as Record<string, string>)[k] : "off");
+    for (const [k] of ANN) iconState(`ann.${k}`, a ? (a as unknown as Record<string, string>)[k] : "off", LAMP_STATE);
     const p = v.power;
-    for (const [k] of POWER) state(`pwr.${k}`, p ? ((p as unknown as Record<string, boolean>)[k] ? "on" : "off") : "na");
+    for (const [k] of POWER) iconState(`pwr.${k}`, p ? ((p as unknown as Record<string, boolean>)[k] ? "on" : "off") : "na", SYS_STATE);
     const st = fl1?.settings as unknown as Record<string, Availability> | undefined;
-    for (const [k] of IFCS) state(`ifcs.${k}`, st ? avail(st[k]) : "off");
+    for (const [k] of IFCS) iconState(`ifcs.${k}`, st ? avail(st[k]) : "off", SYS_STATE);
     text("shp.lights", t(v.lights_enabled ? "Allumées" : "Éteintes"));
     text("shp.doors", v.doors ? [tr("door", v.doors.open_state), tr("lock", v.doors.lock_state).toLowerCase()].filter(Boolean).join(" · ") : DASH);
   }
@@ -390,7 +432,7 @@ function render(f: TelemetryFrame): void {
   const loc = f.has_actor ? f.actor.state.location : null;
   const crumbs = loc?.hierarchy?.map((x) => x.display_name).filter(Boolean) ?? [];
   for (const n of el("nav.crumbs")) {
-    const html = crumbs.length ? crumbs.map((c) => `<span>${escapeHtml(c)}</span>`).join("<i>›</i>") : t("Position inconnue");
+    const html = crumbs.length ? crumbs.map((c, i) => `<span>${i ? "<i>›</i>" : ""}${escapeHtml(c)}</span>`).join("") : t("Position inconnue");
     if (n.dataset.h !== html) { n.innerHTML = html; n.dataset.h = html; }
   }
   text("nav.armistice", loc ? t(loc.armistice_zone ? "ZONE D'ARMISTICE" : "ZONE OUVERTE") : DASH);
@@ -478,15 +520,19 @@ function escapeHtml(s: string): string {
 
 // ───────────────────────── Panneaux visibles et zoom ─────────────────────────
 
-const PANELS = [["vol", "Vol"], ["vaisseau", "Vaisseau"], ["nav", "Nav"], ["perso", "Perso"], ["carte", "Carte"]] as const;
+const PANELS = [["vaisseau", "Vaisseau"], ["nav", "Nav"], ["perso", "Perso"], ["carte", "Carte"]] as const;
 const VIEW_KEY = "cockpit.view";
-// hidden = panneaux masqués à la main ; autoVehicle = masquer Vol / Vaisseau quand on n'est pas à bord.
-interface View { hidden: string[]; zoom: number | null; autoVehicle: boolean; mapFull?: boolean; } // zoom null = automatique
+// hidden = panneaux masqués à la main ; autoVehicle = masquer Vaisseau quand on n'est pas à bord.
+// v 2 : Vol et Vaisseau ne font plus qu'un panneau.
+interface View { v: 2; hidden: string[]; zoom: number | null; autoVehicle: boolean; mapFull?: boolean; } // zoom null = automatique
 let view: View = (() => {
   try {
     const v = JSON.parse(localStorage.getItem(VIEW_KEY) ?? "{}");
-    return { hidden: Array.isArray(v.hidden) ? v.hidden : [], zoom: typeof v.zoom === "number" ? v.zoom : null, autoVehicle: v.autoVehicle !== false, mapFull: !!v.mapFull };
-  } catch { return { hidden: [], zoom: null, autoVehicle: true }; }
+    let hidden: string[] = Array.isArray(v.hidden) ? v.hidden : [];
+    // Ancien réglage : le panneau commun n'est masqué que si les deux l'étaient.
+    if (v.v !== 2) hidden = hidden.filter((id) => id !== "vol" && (id !== "vaisseau" || hidden.includes("vol")));
+    return { v: 2, hidden, zoom: typeof v.zoom === "number" ? v.zoom : null, autoVehicle: v.autoVehicle !== false, mapFull: !!v.mapFull };
+  } catch { return { v: 2, hidden: [], zoom: null, autoVehicle: true }; }
 })();
 
 // État « à bord » retenu pour le mode Auto (mis à jour avec un délai pour éviter les clignotements).
@@ -506,9 +552,7 @@ function noteAboard(vehicle: boolean, flight: boolean): void {
 /** Masqué automatiquement (mode Auto, pas à bord) ? */
 function autoHidden(id: string): boolean {
   if (!view.autoVehicle) return false;
-  if (id === "vol") return !aboard.flight;
-  if (id === "vaisseau") return !aboard.vehicle;
-  return false;
+  return id === "vaisseau" && !aboard.vehicle;
 }
 /** Panneaux effectivement masqués. On garde toujours au moins un panneau visible. */
 function effectiveHidden(): Set<string> {
@@ -539,7 +583,7 @@ function applyPanels(): void {
 
 function buildToggles(): void {
   $("toggles").innerHTML = PANELS.map(([id, l]) => `<button class="tog" data-toggle="${id}">${t(l)}</button>`).join("")
-    + `<button class="tog togauto" data-toggle="auto" title="${t("Auto : masque Vol et Vaisseau quand tu n'es pas à bord, et les réaffiche quand tu montes dans un vaisseau")}">${t("Auto")}</button>`;
+    + `<button class="tog togauto" data-toggle="auto" title="${t("Auto : masque Vaisseau quand tu n'es pas à bord, et le réaffiche quand tu montes dans un vaisseau")}">${t("Auto")}</button>`;
   $("toggles").onclick = (e) => {
     const id = (e.target as HTMLElement).dataset.toggle;
     if (!id) return;
@@ -566,8 +610,8 @@ function overflows(): boolean {
 }
 // La carte est prioritaire. Trois dispositions, selon la fenêtre :
 //  - "below" : panneaux en bandeau, carte sur toute la largeur en dessous (cas courant, et téléphone) ;
-//  - "nest"  : fenêtre étroite (demi-écran 16:9) : trois panneaux en haut, Personnage à gauche de la carte ;
-//  - "rails" : fenêtre très large : panneaux empilés de chaque côté, carte au centre sur toute la hauteur.
+//  - "nest"  : fenêtre étroite (demi-écran 16:9) : Vaisseau et Navigation en haut, Personnage à gauche de la carte ;
+//  - "rails" : fenêtre très large : Vaisseau à gauche, Navigation et Personnage à droite, carte au centre sur toute la hauteur.
 type Place = "below" | "nest" | "rails";
 const COL_MIN = 340, RAIL = 390, GAP = 14, MAP_MIN = 300;
 let place: Place = "below";
@@ -575,13 +619,17 @@ function setPlace(p: Place): void {
   place = p;
   const g = $("grid");
   g.classList.toggle("nest", p === "nest"); g.classList.toggle("rails", p === "rails");
+  g.classList.toggle("duo", p === "nest");
   g.style.minHeight = "";
   if (p !== "below") g.style.gridTemplateColumns = p === "nest" ? "repeat(3, minmax(0, 1fr))" : `${RAIL}px minmax(0, 1fr) ${RAIL}px`;
 }
 function setCols(c: number): void {
   setPlace("below");
   $("grid").style.gridTemplateColumns = `repeat(${c}, minmax(0, 1fr))`;
+  $("grid").classList.toggle("duo", c >= 2 && shipUnits() === 2);
 }
+/** Largeur du panneau Vaisseau, en colonnes : deux avec les données de vol à côté, sinon une. */
+const shipUnits = (): number => (aboard.vehicle && aboard.flight ? 2 : 1);
 /** Plus grand zoom entre 0,85 et zCap qui tient sans défilement ; null si 0,85 déborde déjà. */
 function largestZoom(zCap: number): number | null {
   if (zCap < 0.85) return null;
@@ -629,16 +677,17 @@ function fitMap(): void {
     const e = document.querySelector<HTMLElement>(`[data-panel="${id}"]`)!;
     return e.hidden ? null : e.getBoundingClientRect();
   };
-  const lefts = [box("vol"), box("perso")].filter((x) => x != null), rights = [box("vaisseau"), box("nav")].filter((x) => x != null);
-  const x0 = lefts.length ? lefts[0].right - g.left + pad : pad;
-  const x1 = place === "rails" && rights.length ? rights[0].left - g.left - pad : g.width - pad;
-  const y0 = place === "nest" ? box("perso")!.top - g.top : pad;
+  const left = box(place === "nest" ? "perso" : "vaisseau"), right = place === "nest" ? null : box("nav") ?? box("perso");
+  const x0 = left ? left.right - g.left + pad : pad;
+  const x1 = right ? right.left - g.left - pad : g.width - pad;
+  const y0 = place === "nest" ? left!.top - g.top : pad;
   Object.assign(m, { position: "absolute", margin: "0", left: `${x0}px`, top: `${y0}px`, width: `${x1 - x0}px`, height: `${page - y0 - pad}px` });
 }
 function fitZoom(): void {
   const sc = $("scroll"), hidden = effectiveHidden();
   const map = !hidden.has("carte");
-  const n = PANELS.filter(([id]) => id !== "carte" && !hidden.has(id)).length;
+  // Nombre de colonnes utiles : Vaisseau en vaut deux quand il montre aussi le vol.
+  const n = PANELS.reduce((s, [id]) => s + (id === "carte" || hidden.has(id) ? 0 : id === "vaisseau" ? shipUnits() : 1), 0);
   $("grid").hidden = n === 0;
   const W = sc.clientWidth - 2 * GAP, H = sc.clientHeight, fixed = view.zoom;
   if (n > 0) layoutPanels(n, W, H, map, fixed); else setPlace("below");
@@ -680,7 +729,7 @@ function setupView(): void {
     toggleFull: () => { view.mapFull = !view.mapFull; saveView(); applyPanels(); return !!view.mapFull; },
     isFull: () => !!view.mapFull,
   });
-  buildToggles(); applyPanels();
+  buildToggles(); applyPanels(); setupIconTips();
   window.addEventListener("resize", scheduleFit);
   // La hauteur du contenu change (mission qui apparaît, vaisseau quitté…) : on réajuste.
   let last = "";

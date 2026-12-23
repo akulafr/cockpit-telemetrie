@@ -23,8 +23,7 @@ voir [Obtenir l'exe](#2-obtenir-lexe).
 
 | Panneau | Contenu |
 |---|---|
-| Vol | Vitesse, cap (boussole), altitude, altitude radar, vitesse verticale, G, densité atmo, train, hydrogène, carburant quantique, boost, mode maître |
-| Vaisseau | Nom, constructeur, coque, boucliers (avec les faces), 10 voyants d'alerte, énergie des systèmes, IFCS, lumières, portes |
+| Vaisseau | Vol (affiché aux commandes) : vitesse, cap (boussole), altitude, altitude radar, vitesse verticale, G, densité atmo, train, hydrogène, carburant quantique, boost, mode maître, IFCS. État : nom, constructeur, coque, boucliers (avec les faces), 10 voyants d'alerte, énergie des systèmes, lumières, portes. Voyants, énergie et IFCS sont des icônes : leur nom et leur état s'affichent au survol, ou au toucher sur téléphone |
 | Navigation | Position (système › planète › lieu), zone d'armistice, juridiction, saut quantique (destination, temps, distance, progression, spool, calibration), mission suivie |
 | Personnage | Nom, CrimeStat, solde aUEC, santé, oxygène, faim, soif, température, rythme cardiaque, gravité, pression, radiations, atmosphère, siège et rôle |
 | Carte | Stanton, Pyro et Nyx, avec ta position approximative et ta trajectoire quantique |
@@ -145,9 +144,9 @@ Windows SmartScreen peut avertir que l'exe n'est pas signé : « Informations co
 - **Demi-écran :** place la fenêtre avec `Win + ←` ou `Win + →`. L'app retient sa taille et sa position.
 - **Zoom auto** (bouton AUTO) : l'interface choisit le nombre de colonnes et la taille pour remplir la fenêtre
   sans défilement. `Ctrl + molette` ou `Ctrl +` / `Ctrl −` pour régler à la main, `Ctrl 0` pour revenir en auto.
-- **Auto** (activé par défaut) : à pied, Vol et Vaisseau se masquent ; ils reviennent quand tu montes à bord
+- **Auto** (activé par défaut) : à pied, Vaisseau se masque ; il revient quand tu montes à bord
   (le jeu n'envoie que le véhicule que tu contrôles : comme passager, ils peuvent rester masqués). En pointillés = masqué automatiquement.
-- **Vol / Vaisseau / Nav / Perso / Carte** : masquer ou afficher un panneau à la main (prioritaire sur Auto). Pratique en demi-écran 1080p,
+- **Vaisseau / Nav / Perso / Carte** : masquer ou afficher un panneau à la main (prioritaire sur Auto). Pratique en demi-écran 1080p,
   où tout ne tient pas sans défiler.
 - **Langue** : français ou anglais. L'app suit la langue de Windows (celle du téléphone sur la page partagée) : français si elle est en
   français, anglais sinon. Le bouton **EN** / **FR** en haut change de langue et le choix est mémorisé, séparément sur chaque appareil.
