@@ -198,7 +198,7 @@ body.mapfull .grid { display: none !important; }
 
 /* ── Navigation */
 .crumbs { font-size: 22px; font-weight: 600; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
-.crumbs i { color: var(--cyan); font-style: normal; opacity: 0.7; }
+.crumbs i { color: var(--cyan); font-style: normal; opacity: 0.7; margin-right: 6px; } /* dans le nom qui suit : jamais seul en fin de ligne */
 .crumbs span:last-child { color: #fff; }
 .dest { font-size: 26px; font-weight: 700; color: #fff; }
 .contract { border-left: 2px solid var(--amber); padding-left: 10px; }

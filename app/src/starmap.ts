@@ -657,7 +657,30 @@ export class StarMap {
     c.addEventListener("dblclick", (e) => { const [x, y] = this.evPos(e); this.zoomAt(x, y, 3); });
   }
   private visibleEnts: { e: Ent; x: number; y: number }[] = [];
+  private edge: { x: number; y: number; w: number; h: number } | null = null; // flèche cliquable vers le joueur
+  /** Flèche au bord de la carte vers le joueur hors champ. Un clic dessus recentre et réactive le suivi. */
+  private drawEdge(x: number, y: number): void {
+    const { ctx, W, H, px } = this;
+    const txt = `${t("TOI")} · ${fmtDist(Math.hypot(x - W / 2, y - H / 2) / this.view.scale)}`;
+    ctx.font = `700 ${12 * px}px "Saira Condensed", sans-serif`;
+    const w = ctx.measureText(txt).width + 34 * px, h = 22 * px;
+    // Cadre utile : sous les boutons du haut, au-dessus de l'échelle et du bas, à gauche des boutons de zoom.
+    const l = 12 * px + w / 2, r = W - 62 * px - w / 2, u = 84 * px, d = Math.max(u, H - 74 * px);
+    const cx = (l + r) / 2, cy = (u + d) / 2, dx = x - W / 2, dy = y - H / 2;
+    const k = Math.min((r - l) / 2 / (Math.abs(dx) || 1), (d - u) / 2 / (Math.abs(dy) || 1));
+    const bx = cx + dx * k, by = cy + dy * k, a = Math.atan2(dy, dx), ax = bx - w / 2 + 13 * px;
+    ctx.fillStyle = "rgba(20, 12, 2, 0.85)"; ctx.fillRect(bx - w / 2, by - h / 2, w, h);
+    ctx.strokeStyle = "rgba(255, 179, 71, 0.7)"; ctx.lineWidth = px; ctx.strokeRect(bx - w / 2, by - h / 2, w, h);
+    ctx.save(); ctx.translate(ax, by); ctx.rotate(a); ctx.fillStyle = "#ffb347";
+    ctx.beginPath(); ctx.moveTo(7 * px, 0); ctx.lineTo(-5 * px, 5 * px); ctx.lineTo(-2 * px, 0); ctx.lineTo(-5 * px, -5 * px); ctx.closePath(); ctx.fill(); ctx.restore();
+    ctx.fillStyle = "#ffcf8a"; ctx.fillText(txt, ax + 13 * px, by + 4 * px);
+    this.edge = { x: bx - w / 2, y: by - h / 2, w, h };
+  }
   private pick(sx: number, sy: number): void {
+    const g = this.edge, m = 6 * this.px;
+    if (g && sx > g.x - m && sx < g.x + g.w + m && sy > g.y - m && sy < g.y + g.h + m) {
+      this.follow = true; this.selected = null; this.centerOnPlayer(); this.syncHud(); this.dirty = true; return;
+    }
     let best: Ent | null = null, bd = 16 * this.px;
     for (const v of this.visibleEnts) { const d = Math.hypot(v.x - sx, v.y - sy); if (d < bd) { bd = d; best = v.e; } }
     const again = !!best && best === this.selected; // second clic sur le même astre : on descend à sa surface
@@ -927,9 +950,12 @@ export class StarMap {
       this.visibleEnts.push({ e, x, y });
     }
 
-    // Marqueur du joueur : losange ambre avec onde pulsée.
-    if (this.player && this.player.sys === this.sys) {
-      const [x, y] = this.toScreen(this.player.x, this.player.y);
+    // Marqueur du joueur : losange ambre avec onde pulsée ; flèche au bord quand il est hors de la vue.
+    this.edge = null;
+    const at = this.player && this.player.sys === this.sys ? this.toScreen(this.player.x, this.player.y) : null;
+    if (at && !onScreen(at[0], at[1], 0)) this.drawEdge(at[0], at[1]);
+    else if (this.player && at) {
+      const [x, y] = at;
       const ph = (now % 1800) / 1800;
       ctx.strokeStyle = `rgba(255, 179, 71, ${0.7 * (1 - ph)})`; ctx.lineWidth = 2 * px;
       ctx.beginPath(); ctx.arc(x, y, (10 + ph * 26) * px, 0, Math.PI * 2); ctx.stroke();

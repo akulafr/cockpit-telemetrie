@@ -389,7 +389,7 @@ function render(f: TelemetryFrame): void {
   const loc = f.has_actor ? f.actor.state.location : null;
   const crumbs = loc?.hierarchy?.map((x) => x.display_name).filter(Boolean) ?? [];
   for (const n of el("nav.crumbs")) {
-    const html = crumbs.length ? crumbs.map((c) => `<span>${escapeHtml(c)}</span>`).join("<i>›</i>") : t("Position inconnue");
+    const html = crumbs.length ? crumbs.map((c, i) => `<span>${i ? "<i>›</i>" : ""}${escapeHtml(c)}</span>`).join("") : t("Position inconnue");
     if (n.dataset.h !== html) { n.innerHTML = html; n.dataset.h = html; }
   }
   text("nav.armistice", loc ? t(loc.armistice_zone ? "ZONE D'ARMISTICE" : "ZONE OUVERTE") : DASH);
