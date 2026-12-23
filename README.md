@@ -57,7 +57,8 @@ et lieux au sol au zoom. La carte suit ta position et bascule toute seule sur le
   - **Installations et sites cachés** : installations Onyx, bunkers, avant-postes abandonnés de Pyro (affichés par défaut).
   - **Grottes, épaves, circuits** : Stanton seulement, d'après un relevé de joueurs de **mai 2022 (3.17)**, non vérifié
     depuis. Masqués par défaut : certains ont pu bouger ou disparaître.
-  - Les planètes de Nyx n'ont pas encore de lieux au sol : aucune source libre trouvée ne donne leurs positions.
+  - **Nyx I** (5.0) : 99 zones, affichées avec les avant-postes, et 910 sites (mines, campements, labos, grottes…) qui
+    apparaissent en zoomant fort sur une zone. Un deuxième clic sur la planète descend à sa surface.
 - **Aspect des planètes et des lunes** : les textures sont calculées par l'app, avec des couleurs inspirées du jeu et un
   relief inventé. Une côte ou un cratère dessiné sur la carte ne correspond à rien en jeu.
 - **Dans l'espace profond**, seul le système est connu : la carte l'indique et ne te place pas au hasard.
@@ -69,6 +70,8 @@ et lieux au sol au zoom. La carte suit ta position et bascule toute seule sur le
   ([scunpacked-data](https://github.com/StarCitizenWiki/scunpacked-data), Star Citizen Wiki). Elles ne sont
   **pas incluses** dans ce dépôt : l'app les télécharge au premier affichage de la carte, puis les garde en cache
   (fonctionne hors ligne ensuite, mise à jour automatique chaque semaine ou avec ↻).
+  Les lieux de Nyx I viennent de [Quantum](https://github.com/Sammmy1036/Quantum) (Sammmy1036), qui les a relevés dans les
+  fichiers du jeu ; ils sont téléchargés de la même façon et restent la propriété de Cloud Imperium Games.
   Les grottes, épaves et circuits viennent de
   [Star-Citizen-Navigation](https://github.com/Valalol/Star-Citizen-Navigation) (Valalol, licence MIT) et sont inclus dans l'app.
 
