@@ -708,7 +708,11 @@ export class StarMap {
     let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     this.stars = Array.from({ length: Math.round((W * H) / (2600 * this.px * this.px)) }, () =>
       ({ x: rnd() * W, y: rnd() * H, r: (rnd() < 0.92 ? 0.6 : 1.3) * this.px, a: 0.15 + rnd() * 0.55 }));
-    if (first) this.fitSystem(true);
+    if (first) {
+      this.fitSystem(true);
+      // Une cible calculée pendant que la carte n'avait pas de taille (masquée, ou pas encore affichée) est fausse.
+      this.target = null; this.inputKey = ""; this.spotKey = "";
+    }
     this.dirty = true;
   }
 
