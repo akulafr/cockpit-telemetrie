@@ -9,6 +9,7 @@
 mod catalog;
 mod gamecfg;
 mod grpc;
+mod maj;
 mod relay;
 mod proto;
 mod types;
@@ -153,6 +154,35 @@ fn game_new_passphrase() -> String {
     gamecfg::new_passphrase()
 }
 
+// ── Mise à jour automatique ──
+
+/// Version plus récente disponible, sinon rien. Seul l'exe Windows publié se met à jour.
+#[tauri::command]
+async fn maj_check(app: tauri::AppHandle, pending: tauri::State<'_, maj::Pending>) -> Result<Option<String>, String> {
+    if cfg!(any(not(windows), debug_assertions)) {
+        return Ok(None);
+    }
+    let found = maj::check(&app.package_info().version).await?;
+    let version = found.as_ref().map(|u| u.version.clone());
+    *pending.0.lock().unwrap_or_else(|e| e.into_inner()) = found;
+    Ok(version)
+}
+
+/// Télécharge et met en place la version trouvée par maj_check. Elle sert au prochain lancement.
+#[tauri::command]
+async fn maj_install(pending: tauri::State<'_, maj::Pending>) -> Result<(), String> {
+    let update = pending.0.lock().unwrap_or_else(|e| e.into_inner()).take().ok_or("aucune mise à jour en attente")?;
+    let data = maj::download(&update).await?;
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    tokio::task::spawn_blocking(move || maj::install(&data, &exe)).await.map_err(|e| e.to_string())?
+}
+
+/// Relance l'app avec les mêmes arguments.
+#[tauri::command]
+fn maj_restart(app: tauri::AppHandle) {
+    app.restart();
+}
+
 #[tauri::command]
 fn toggle_console() -> bool {
     #[cfg(windows)]
@@ -180,6 +210,9 @@ fn toggle_console() -> bool {
 }
 
 fn main() {
+    if let Ok(exe) = std::env::current_exe() {
+        std::thread::spawn(move || maj::cleanup(&exe));
+    }
     tauri::Builder::default()
         .plugin(tauri_plugin_window_state::Builder::default().build())
         .plugin(tauri_plugin_dialog::init())
@@ -187,7 +220,8 @@ fn main() {
         .manage(Arc::new(std::sync::Mutex::new(None::<JsTelemetryFrame>)) as LatestFrame)
         .manage(AutoConnect(parse_autoconnect()))
         .manage(relay::SharedRelay::default())
-        .invoke_handler(tauri::generate_handler![connect, disconnect, get_latest_frame, toggle_console, get_autoconnect, get_field_catalog, share_start, share_stop, share_status, share_new_code, game_detect, game_cfg_read, game_cfg_write, game_new_passphrase])
+        .manage(maj::Pending::default())
+        .invoke_handler(tauri::generate_handler![connect, disconnect, get_latest_frame, toggle_console, get_autoconnect, get_field_catalog, share_start, share_stop, share_status, share_new_code, game_detect, game_cfg_read, game_cfg_write, game_new_passphrase, maj_check, maj_install, maj_restart])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

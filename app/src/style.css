@@ -247,6 +247,10 @@ input[type="checkbox"] { width: auto; accent-color: var(--cyan); }
 .url { font-size: 15px; padding: 4px 8px; text-align: left; background: transparent; color: var(--dim); border: 1px solid var(--line); clip-path: none; user-select: text; }
 .url[data-s="on"] { color: var(--cyan); border-color: var(--cyan); }
 .linkbtn { background: none; color: var(--dim); padding: 0; font-size: 13px; text-decoration: underline; text-align: left; clip-path: none; }
+.majbar { position: fixed; z-index: 50; left: 50%; bottom: 16px; transform: translateX(-50%); width: max-content; max-width: 92vw;
+  display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: #08131c; border: 1px solid var(--line2); font-size: 15px; }
+.majbar[hidden] { display: none; }
+.majbar span { user-select: text; overflow-wrap: anywhere; }
 #lic-text { max-height: 55vh; overflow: auto; font-size: 12px; white-space: pre-wrap; color: var(--dim); user-select: text; margin: 0; }
 #in-code { font-size: 32px; letter-spacing: 0.4em; text-align: center; }
 .card .row label { flex: 1; }
