@@ -10,6 +10,7 @@ import { demoFrame } from "./demo";
 import qrcode from "qrcode-generator";
 import { StarMap } from "./starmap";
 import { icon, type Icon } from "./icons";
+import { groundSeat, isGroundType } from "./vehicles";
 import { collectPage, lang, locale, percent, say, sayRaw, setLang, t, translatePage, type Key } from "./i18n";
 
 // ───────────────────────── Pont natif (Tauri) ─────────────────────────
@@ -183,13 +184,13 @@ function setupIconTips(): void {
 }
 
 const meter = (k: string, label: Key) =>
-  `<div class="meter"><span>${t(label)}</span><div class="mbar" data-k="${k}.b"><i></i></div><b data-k="${k}.t">${DASH}</b></div>`;
-const cell = (k: string, label: Key) => `<div class="cell"><span>${t(label)}</span><b data-k="${k}">${DASH}</b></div>`;
+  `<div class="meter" data-k="${k}"><span>${t(label)}</span><div class="mbar" data-k="${k}.b"><i></i></div><b data-k="${k}.t">${DASH}</b></div>`;
+const cell = (k: string, label: Key) => `<div class="cell" data-k="${k}.c"><span>${t(label)}</span><b data-k="${k}">${DASH}</b></div>`;
 
 function buildPanels(): void {
   $("grid").innerHTML = `
   <section class="panel" data-panel="vaisseau">
-    <h2>${t("Vaisseau")} <small data-k="shp.type" class="tag"></small><small data-k="flt.mode" class="tag"></small></h2>
+    <h2><span data-k="shp.title">${t("Vaisseau")}</span> <small data-k="shp.type" class="tag"></small><small data-k="flt.mode" class="tag"></small></h2>
     <div class="inner">
     <div class="empty" data-k="shp.empty">${t("Aucun vaisseau")}</div>
     <div class="body ship" data-k="shp.body" hidden>
@@ -202,7 +203,7 @@ function buildPanels(): void {
         </div>
         ${meter("flt.h2", "Hydrogène")}${meter("flt.qf", "Carburant quantique")}${meter("flt.boost", "Boost (réserve)")}
         <div class="chips"><span class="chip" data-k="flt.landed">${DASH}</span><span class="chip" data-k="flt.boosting">${t("BOOST")}</span><span class="chip" data-k="flt.spool">${DASH}</span></div>
-        </div><div><h3>${t("IFCS")}</h3>
+        </div><div data-k="shp.ifcs"><h3>${t("IFCS")}</h3>
         <div class="icos">${icons(IFCS, "ifcs", "sys")}</div></div>
       </div>
       <div class="hullside half"><div>
@@ -210,10 +211,10 @@ function buildPanels(): void {
         ${meter("shp.hull", "Coque")}${meter("shp.shld", "Boucliers")}
         <div class="shipstate">
           <div class="shieldwrap" data-k="shp.faces"><svg class="shield" id="shield-svg" viewBox="0 0 300 300" aria-label="${t("Boucliers par face")}"></svg></div>
-          <div class="lamps" role="group" aria-label="${t("Voyants")}">${icons(ANN, "ann", "lamp")}</div>
+          <div class="lamps" data-k="shp.lamps" role="group" aria-label="${t("Voyants")}">${icons(ANN, "ann", "lamp")}</div>
         </div>
         <div class="cells two doors">${cell("shp.lights", "Lumières")}${cell("shp.doors", "Portes")}</div>
-        </div><div><h3>${t("Énergie")}</h3>
+        </div><div data-k="shp.power"><h3>${t("Énergie")}</h3>
         <div class="icos">${icons(POWER, "pwr", "sys")}</div></div>
       </div>
     </div>
@@ -251,6 +252,7 @@ function buildPanels(): void {
     <div class="empty" data-k="act.empty">${t("Personnage absent")}</div>
     <div class="body" data-k="act.body" hidden>
       <div class="pilot"><b data-k="act.name">${DASH}</b><span class="stars" data-k="act.crime"></span></div>
+      <div class="shipname ride" data-k="act.ride" hidden><b data-k="act.ride.n">${DASH}</b><span data-k="act.ride.t"></span></div>
       <div class="uec"><span>${t("Solde")}</span><b data-k="act.uec">${DASH}</b></div>
       ${meter("act.health", "Santé")}${meter("act.oxy", "Oxygène")}${meter("act.hunger", "Faim")}${meter("act.thirst", "Soif")}
       <div class="cells">
@@ -320,8 +322,13 @@ function arcPath(r: number, a0: number, a1: number): string {
 }
 const level = (v: number): string => (v <= 0.01 ? "critical" : v < 0.25 ? "danger" : v < 0.5 ? "warning" : "on");
 
-let shieldLayout = 0;
-function buildShields(n: number): void {
+// Silhouettes au centre des boucliers, vues de dessus : vaisseau, ou véhicule au sol (caisse et quatre roues).
+const JET = `<path class="sh-ship" d="M ${C} ${C - 40} L ${C + 7} ${C - 14} L ${C + 9} ${C + 2} L ${C + 34} ${C + 20} L ${C + 34} ${C + 27} L ${C + 9} ${C + 21} L ${C + 6} ${C + 34} L ${C + 15} ${C + 40} L ${C + 15} ${C + 44} L ${C} ${C + 41} L ${C - 15} ${C + 44} L ${C - 15} ${C + 40} L ${C - 6} ${C + 34} L ${C - 9} ${C + 21} L ${C - 34} ${C + 27} L ${C - 34} ${C + 20} L ${C - 9} ${C + 2} L ${C - 7} ${C - 14} Z"/>`;
+const ROVER = `${[[-27, -33], [17, -33], [-27, 13], [17, 13]].map(([x, y]) => `<rect class="sh-ship" x="${C + x}" y="${C + y}" width="10" height="20" rx="3"/>`).join("")}
+    <path class="sh-ship" d="M ${C - 12} ${C - 40} H ${C + 12} L ${C + 17} ${C - 30} V ${C + 38} H ${C - 17} V ${C - 30} Z M ${C - 11} ${C - 14} H ${C + 11} L ${C + 8} ${C - 2} H ${C - 8} Z"/>`;
+
+let shieldLayout = 0, shieldGround = false;
+function buildShields(n: number, ground: boolean): void {
   const svg = document.getElementById("shield-svg");
   if (!svg) return;
   const segs = LAYOUTS[n] ?? LAYOUTS[4];
@@ -343,13 +350,13 @@ function buildShields(n: number): void {
     <circle class="sh-hub" cx="${C}" cy="${C}" r="${R_HUB}"/>
     ${letters.map(([l, a]) => { const [x, y] = pt(R_HUB, a).split(" "); return `<circle class="sh-lbg" cx="${x}" cy="${y}" r="10"/><text class="sh-letter" x="${x}" y="${y}">${l}</text>`; }).join("")}
     <path class="sh-cross" d="M ${C} ${C - 46} V ${C + 46} M ${C - 46} ${C} H ${C + 46}"/>
-    <path class="sh-ship" d="M ${C} ${C - 40} L ${C + 7} ${C - 14} L ${C + 9} ${C + 2} L ${C + 34} ${C + 20} L ${C + 34} ${C + 27} L ${C + 9} ${C + 21} L ${C + 6} ${C + 34} L ${C + 15} ${C + 40} L ${C + 15} ${C + 44} L ${C} ${C + 41} L ${C - 15} ${C + 44} L ${C - 15} ${C + 40} L ${C - 6} ${C + 34} L ${C - 9} ${C + 21} L ${C - 34} ${C + 27} L ${C - 34} ${C + 20} L ${C - 9} ${C + 2} L ${C - 7} ${C - 14} Z"/>`;
+    ${ground ? ROVER : JET}`;
   svg.innerHTML = segHtml + hub;
-  shieldLayout = n;
+  shieldLayout = n; shieldGround = ground;
 }
-function renderShields(faces: number[]): void {
+function renderShields(faces: number[], ground: boolean): void {
   const n = faces.length >= 4 ? 4 : faces.length >= 2 ? 2 : 1;
-  if (n !== shieldLayout) buildShields(n);
+  if (n !== shieldLayout || ground !== shieldGround) buildShields(n, ground);
   const svg = document.getElementById("shield-svg");
   if (!svg) return;
   const segs = LAYOUTS[n];
@@ -383,8 +390,12 @@ function render(f: TelemetryFrame): void {
   F = f.fields ?? {};
   const v = f.vehicle.state;
   const fl1 = v.flight;
-  const hasVehicle = !!(v.name || fl1);
-  noteAboard(hasVehicle, !!fl1);
+  // Au sol : le jeu l'annonce par le type du véhicule ; s'il n'envoie pas l'état du véhicule, on le lit dans le nom du siège.
+  const seat = f.has_actor ? groundSeat(f.actor.state.seat_name) : null;
+  const groundType = isGroundType(v.vehicle_type);
+  const hasVehicle = !!(v.name || fl1 || groundType);
+  const ground = groundType || (!!seat && !(hasVehicle && v.vehicle_type === "spaceship"));
+  noteAboard(hasVehicle, !!fl1, ground);
 
   // Barre du haut
   $("top-game").textContent = f.game.menu_open ? t("{0} · menu ouvert", tr("game", f.game.state)) : tr("game", f.game.state);
@@ -411,21 +422,32 @@ function render(f: TelemetryFrame): void {
     bar("flt.boost.b", ins.boost.reserves, ins.boost.critical ? "critical" : "");
     text("flt.landed", t(fl1.state.is_landed ? "POSÉ" : "EN VOL")); state("flt.landed", fl1.state.is_landed ? "on" : "info");
     state("flt.boosting", ins.boost.engaged ? "warn" : "off");
+    // Au sol, rien de ce qui ne sert qu'en vol. Réservoirs et boost : seulement s'ils contiennent quelque chose.
+    for (const k of ["flt.alt.c", "flt.ralt.c", "flt.vsi.c", "flt.atmo.c", "flt.gear.c", "flt.landed", "flt.spool", "shp.ifcs"]) show(k, !ground);
+    show("flt.g.c", !ground || !!ins.g_meter);
+    show("flt.h2", !ground || ins.hydrogen_fuel > 0); show("flt.qf", !ground || !!ins.quantum_fuel);
+    const boost = !ground || ins.boost.engaged || ins.boost.reserves > 0;
+    show("flt.boost", boost); show("flt.boosting", boost);
     const sp = v.master_mode?.spooled;
     text("flt.spool", sp == null ? DASH : t(sp ? "MODE PRÊT" : "SPOOL…")); state("flt.spool", sp ? "on" : "warn");
   }
 
   // ── Vaisseau
   show("shp.empty", !hasVehicle); show("shp.body", hasVehicle);
-  text("shp.type", v.vehicle_type === "spaceship" ? "" : tr("vtype", v.vehicle_type)); // « Vaisseau » est déjà le titre
+  text("shp.title", t(ground ? "Véhicule" : "Vaisseau"));
+  text("shp.type", groundType ? tr("vtype", v.vehicle_type) : ground && seat ? tr("vtype", seat.kind) : ""); // « Vaisseau » est déjà le titre
+  text("shp.empty", ground && seat ? t("{0} : le jeu n'envoie pas l'état de ce véhicule", seat.name) : t("Aucun vaisseau"));
   if (hasVehicle) {
-    text("shp.name", v.name || v.class_name || DASH);
+    text("shp.name", v.name || v.class_name || seat?.name || DASH);
     text("shp.manu", v.manufacturer || "");
     text("shp.hull.t", ft("hull")); bar("shp.hull.b", v.health, fl("hull"));
     text("shp.shld.t", ft("shields")); bar("shp.shld.b", v.shields?.level ?? null, fl("shields"));
     const faces = v.shields?.faces ?? [];
     show("shp.faces", faces.length > 0);
-    if (faces.length > 0) renderShields(faces);
+    if (faces.length > 0) renderShields(faces, ground);
+    // Au sol, un bloc que le jeu n'envoie pas est masqué au lieu de rester vide.
+    show("shp.hull", !ground || v.health != null); show("shp.shld", !ground || !!v.shields);
+    show("shp.lamps", !ground || !!v.annunciators); show("shp.power", !ground || !!v.power); show("shp.doors.c", !ground || !!v.doors);
     const a = v.annunciators;
     for (const [k] of ANN) iconState(`ann.${k}`, a ? (a as unknown as Record<string, string>)[k] : "off", LAMP_STATE);
     const p = v.power;
@@ -477,7 +499,7 @@ function render(f: TelemetryFrame): void {
     qtDest: q?.destination ?? null,
     qtRemainingM: q?.remaining_distance_m ?? null,
     playerName: f.actor.state.player_name,
-    onFoot: !aboard.vehicle,
+    atGround: !aboard.vehicle || aboard.ground,
   } : null);
 
   const tc = f.has_actor ? f.actor.state.tracked_contract : null;
@@ -521,10 +543,13 @@ function render(f: TelemetryFrame): void {
     text("act.atmo", act.environment.breathable_atmosphere ? t("Respirable") : t("Dangereuse"));
     const drunk = (["Sobre", "Léger", "Ivre", "Overdose"] as const)[Math.max(0, Math.min(3, Math.round(vt.intoxication_level)))];
     text("act.drunk", drunk ? t(drunk) : DASH);
-    text("act.role", tr("role", act.state.crew_role));
-    const seat = act.state.seat_name;
+    text("act.role", seat?.kind === "ground" && act.state.crew_role === "pilot" ? t("Conducteur") : tr("role", act.state.crew_role));
+    const ride = ground && !hasVehicle ? seat : null; // sinon le panneau Véhicule le montre déjà
+    show("act.ride", !!ride);
+    if (ride) { text("act.ride.n", ride.name); text("act.ride.t", tr("vtype", ride.kind)); }
+    const seatName = seat ? "" : act.state.seat_name; // siège reconnu : son nom remplace l'identifiant brut
     const op = act.state.operator_mode;
-    text("act.seat", [seat ? t("Siège : {0}", seat) : "", op && op !== "unspecified" ? t("Mode : {0}", tr("op", op)) : ""].filter(Boolean).join(" · "));
+    text("act.seat", [seatName ? t("Siège : {0}", seatName) : "", op && op !== "unspecified" ? t("Mode : {0}", tr("op", op)) : ""].filter(Boolean).join(" · "));
   }
 }
 
@@ -562,17 +587,17 @@ let view: View = (() => {
 })();
 
 // État « à bord » retenu pour le mode Auto (mis à jour avec un délai pour éviter les clignotements).
-let aboard = { vehicle: true, flight: true };
-let aboardPending: { vehicle: boolean; flight: boolean; since: number } | null = null;
+interface Aboard { vehicle: boolean; flight: boolean; ground: boolean; } // ground : véhicule au sol, même sans son état
+let aboard: Aboard = { vehicle: true, flight: true, ground: false };
+let aboardPending: (Aboard & { since: number }) | null = null;
 const ABOARD_DELAY_MS = 1500;
 
-function noteAboard(vehicle: boolean, flight: boolean): void {
-  if (vehicle === aboard.vehicle && flight === aboard.flight) { aboardPending = null; return; }
+function noteAboard(vehicle: boolean, flight: boolean, ground: boolean): void {
+  const same = (a: Aboard) => a.vehicle === vehicle && a.flight === flight && a.ground === ground;
+  if (same(aboard)) { aboardPending = null; return; }
   const now = performance.now();
-  if (!aboardPending || aboardPending.vehicle !== vehicle || aboardPending.flight !== flight) {
-    aboardPending = { vehicle, flight, since: now }; return;
-  }
-  if (now - aboardPending.since >= ABOARD_DELAY_MS) { aboard = { vehicle, flight }; aboardPending = null; applyPanels(); }
+  if (!aboardPending || !same(aboardPending)) { aboardPending = { vehicle, flight, ground, since: now }; return; }
+  if (now - aboardPending.since >= ABOARD_DELAY_MS) { aboard = { vehicle, flight, ground }; aboardPending = null; applyPanels(); }
 }
 
 /** Masqué automatiquement (mode Auto, pas à bord) ? */
@@ -657,8 +682,8 @@ function setCols(c: number): void {
   $("grid").style.gridTemplateColumns = `repeat(${c}, minmax(0, 1fr))`;
   $("grid").classList.toggle("duo", c >= 2 && shipUnits() === 2);
 }
-/** Largeur du panneau Vaisseau, en colonnes : deux avec les données de vol à côté, sinon une. */
-const shipUnits = (): number => (aboard.vehicle && aboard.flight ? 2 : 1);
+/** Largeur du panneau Vaisseau, en colonnes : deux avec les données de vol à côté, sinon une (allégé au sol). */
+const shipUnits = (): number => (aboard.vehicle && aboard.flight && !aboard.ground ? 2 : 1);
 /** Plus grand zoom entre `low` et zCap qui tient sans défilement ; null si `low` déborde déjà. */
 function largestZoom(zCap: number, low: number): number | null {
   if (zCap < low) return null;

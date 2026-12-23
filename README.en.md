@@ -45,7 +45,7 @@ and ground locations when you zoom in. The map follows your position and switche
   recognizes (station or city: accurate; planet or moon: on the body itself, marked "≈").
 - **During quantum travel**, the route is drawn from the departure point to the destination, and your position is estimated
   from the remaining distance. If the departure point is unknown, a circle shows the possible positions.
-- **On foot**, the view moves closer to the planet or moon, and a "Nearby" mini-map shows the 5 closest ground locations
+- **On foot or in a ground vehicle**, the view moves closer to the planet or moon, and a "Nearby" mini-map shows the 5 closest ground locations
   (direction and distance). It is not an interior map: the game does not send its minimap.
 - **Zoom**: mouse wheel, **+ / −** buttons, + and − keys, double-click, or pinch. Planets and moons are to scale
   once you get close.
@@ -145,6 +145,8 @@ Windows SmartScreen may warn that the exe is not signed: "More info" > "Run anyw
   without scrolling. `Ctrl + wheel` or `Ctrl +` / `Ctrl −` to adjust by hand, `Ctrl 0` to go back to auto.
 - **Auto** (on by default): on foot, Ship is hidden; it comes back when you board a ship
   (the game only sends the vehicle you control: as a passenger, it may stay hidden). Dotted = hidden automatically.
+- **Ground vehicles** (rovers, tanks, gravlevs): the vehicle is recognized from its seat and its name is shown under Character,
+  without the exact variant. If the game also sends its status, a lighter Vehicle panel shows only the data received.
 - **Ship / Nav / Char / Map**: hide or show a panel by hand (takes priority over Auto). The map takes the freed space.
 - **Language**: English or French. The app follows the Windows language (the phone's language on the shared page): French if it is
   French, English otherwise. The **EN** / **FR** button at the top switches language, and the choice is remembered separately on each device.

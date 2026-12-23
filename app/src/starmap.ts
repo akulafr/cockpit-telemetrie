@@ -233,7 +233,7 @@ export interface MapInput {
   qtDest: { id: string; display_name: string } | null;
   qtRemainingM: number | null;
   playerName: string;
-  onFoot: boolean;
+  atGround: boolean; // à pied ou en véhicule au sol
 }
 
 /** Lieux au sol, affichables par famille. Les relevés anciens sont masqués par défaut car non vérifiés. */
@@ -494,7 +494,7 @@ export class StarMap {
   private unknown(l: { id: string }[]): string { const id = l[l.length - 1]?.id; return l.length > 1 && id ? ` [${id}]` : ""; }
   update(inp: MapInput | null): void {
     if (!this.loc || !inp) return;
-    const key = `${this.cacheAt}|${inp.location.map((l) => l.id + l.display_name).join(">")}|${inp.qtState}|${inp.qtDest?.id}|${inp.qtRemainingM}|${inp.onFoot}`;
+    const key = `${this.cacheAt}|${inp.location.map((l) => l.id + l.display_name).join(">")}|${inp.qtState}|${inp.qtDest?.id}|${inp.qtRemainingM}|${inp.atGround}`;
     if (key === this.inputKey) return; // rien de neuf pour la carte
     this.inputKey = key;
     const fix = this.loc.resolve(inp.location);
@@ -535,8 +535,8 @@ export class StarMap {
       this.playerSys = here;
       if (here !== this.sys) this.showSystem(here);
     }
-    // À pied, vue rapprochée à chaque nouvel endroit ; ensuite ton propre zoom est conservé.
-    const spot = inp.onFoot && this.player && fix?.ent ? fix.ent : null;
+    // À pied ou en véhicule au sol, vue rapprochée à chaque nouvel endroit ; ensuite ton propre zoom est conservé.
+    const spot = inp.atGround && this.player && fix?.ent ? fix.ent : null;
     const spotKey = spot ? `${spot.s}/${spot.p}/${spot.n}` : "";
     const enter = !!spot && spotKey !== this.spotKey, leave = !spot && !!this.spotKey;
     if (enter && !this.spotKey) this.cruiseScale = (this.target ?? this.view).scale;

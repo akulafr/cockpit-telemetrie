@@ -45,7 +45,7 @@ et lieux au sol au zoom. La carte suit ta position et bascule toute seule sur le
   reconnu (station ou ville : précis ; planète ou lune : sur l'astre, marqué « ≈ »).
 - **En saut quantique**, la trajectoire est tracée du lieu de départ à la destination, et ta position est estimée
   grâce à la distance restante. Si le départ est inconnu, un cercle montre les positions possibles.
-- **À pied**, la vue se rapproche de l'astre et une mini-carte « Alentours » montre les 5 lieux au sol les plus proches
+- **À pied ou en véhicule au sol**, la vue se rapproche de l'astre et une mini-carte « Alentours » montre les 5 lieux au sol les plus proches
   (direction et distance). Ce n'est pas un plan de l'intérieur : le jeu n'envoie pas sa minimap.
 - **Zoom** : molette, boutons **+ / −**, touches + et −, double-clic, ou pincement. Planètes et lunes sont à l'échelle
   dès qu'on s'approche.
@@ -146,6 +146,8 @@ Windows SmartScreen peut avertir que l'exe n'est pas signé : « Informations co
   sans défilement. `Ctrl + molette` ou `Ctrl +` / `Ctrl −` pour régler à la main, `Ctrl 0` pour revenir en auto.
 - **Auto** (activé par défaut) : à pied, Vaisseau se masque ; il revient quand tu montes à bord
   (le jeu n'envoie que le véhicule que tu contrôles : comme passager, il peut rester masqué). En pointillés = masqué automatiquement.
+- **Véhicules au sol** (rovers, chars, gravlev) : le véhicule est reconnu à son siège et son nom s'affiche dans Personnage, sans la
+  variante exacte. Si le jeu envoie aussi son état, un panneau Véhicule allégé montre seulement les données reçues.
 - **Vaisseau / Nav / Perso / Carte** : masquer ou afficher un panneau à la main (prioritaire sur Auto). La carte prend la place libérée.
 - **Langue** : français ou anglais. L'app suit la langue de Windows (celle du téléphone sur la page partagée) : français si elle est en
   français, anglais sinon. Le bouton **EN** / **FR** en haut change de langue et le choix est mémorisé, séparément sur chaque appareil.

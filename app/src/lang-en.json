@@ -67,6 +67,8 @@
   "Minage": "Mining", "Navigation quantique": "Quantum navigation", "Ravitaillement": "Refueling", "Récupération": "Salvage",
   "Ouvertes": "Open", "Fermées": "Closed", "Verrouillées": "Locked", "Déverrouillées": "Unlocked",
   "Menu principal": "Main menu", "Chargement": "Loading", "En jeu": "In game", "{0} · menu ouvert": "{0} · menu open",
+  "Véhicule": "Vehicle", "Conducteur": "Driver",
+  "{0} : le jeu n'envoie pas l'état de ce véhicule": "{0}: the game does not send this vehicle's status",
   "Vaisseau": "Ship", "Véhicule terrestre": "Ground vehicle", "Gravlev": "Gravlev", "Bateau": "Boat",
 
   "Alimentation": "Power", "Armes": "Weapons", "Propulseurs": "Thrusters", "Boucliers": "Shields", "Système de refroidissement": "Cooling system",
