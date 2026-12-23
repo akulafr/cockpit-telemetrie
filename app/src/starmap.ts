@@ -10,12 +10,15 @@ import { bodyTexture, paintTextures } from "./planets";
 import { OLD_POIS } from "./releves2022";
 
 const DATA_URL = "https://raw.githubusercontent.com/StarCitizenWiki/scunpacked-data/master/starmap_positions.json";
+// Lieux de Nyx I, absents de scunpacked-data même en 5.0 : relevés dans les fichiers du jeu par le projet Quantum (Sammmy1036).
+const NYX_URL = "https://raw.githubusercontent.com/Sammmy1036/Quantum/main/game_bodies.json";
+const NYX_KEY = "cockpit.nyx1.v1";
 const CACHE_KEY = "cockpit.starmap.v2"; // v2 : installations souterraines et avant-postes abandonnés
 const LAYERS_KEY = "cockpit.map.layers";
 const REFRESH_AFTER_MS = 7 * 24 * 3600 * 1000;
 const AU = 1.495978707e11;
 
-export type Kind = "star" | "planet" | "moon" | "city" | "station" | "jump" | "outpost" | "poi" | "old";
+export type Kind = "star" | "planet" | "moon" | "city" | "station" | "jump" | "outpost" | "poi" | "site" | "old";
 export interface Ent { n: string; k: Kind; s: string; p: string; x: number; y: number; z: number; t?: string; }
 interface Cache { at: number; ents: Ent[]; }
 
@@ -98,6 +101,45 @@ function oldPois(bodies: Ent[]): Ent[] {
   });
 }
 
+/** Lieu relevé autour de son astre : x, y, z en km depuis le centre, dans le même repère que scunpacked-data. */
+interface Site { n: string; z: boolean; t: string; x: number; y: number; zz: number; }
+
+/** Type de site, lu dans l'identifiant de son modèle ("location_ht_a_securitypost_m_001"). */
+const SITE_TYPES: Record<string, string> = {
+  campsite: "Campement", habitation: "Habitations", outlaw: "Repaire hors-la-loi", securitypost: "Poste de sécurité",
+  surveyance: "Site de relevé", science: "Site de recherche", extraction: "Site d'extraction", construction: "Chantier",
+  agriculture: "Exploitation agricole", logistics: "Site logistique", communications: "Site de communications", cave: "Grotte",
+  moisture: "Récupération d'eau",
+};
+function compactNyx(raw: { places?: unknown }): Site[] {
+  if (!Array.isArray(raw.places)) return [];
+  return raw.places.flatMap((p): Site[] => {
+    const l = p?.local;
+    if (p?.body !== "Nyx I" || typeof p.name !== "string" || !Array.isArray(l) || l.length !== 3 || !l.every(Number.isFinite)) return [];
+    const model = String(p.container ?? ""), zone = model.startsWith("cluster_"), km = (v: number) => Math.round(v / 100) / 10;
+    return [{ n: p.name, z: zone, t: zone ? "Zone" : SITE_TYPES[model.split("_")[3]] ?? "Site", x: km(l[0]), y: km(l[1]), zz: km(l[2]) }];
+  });
+}
+function readNyx(): { at: number; sites: Site[] } | null {
+  try { const c = JSON.parse(localStorage.getItem(NYX_KEY) ?? "null"); return c && Array.isArray(c.sites) ? c : null; }
+  catch { return null; }
+}
+/** Télécharge les lieux de Nyx I. Un échec n'empêche jamais la carte de s'afficher : on garde les derniers connus. */
+async function downloadNyx(): Promise<void> {
+  try {
+    const r = await fetch(NYX_URL, { cache: "no-store" });
+    const sites = r.ok ? compactNyx(await r.json()) : [];
+    if (sites.length) localStorage.setItem(NYX_KEY, JSON.stringify({ at: Date.now(), sites }));
+  } catch { /* hors ligne, fichier déplacé ou cache plein */ }
+}
+/** Lieux de Nyx I replacés autour de la planète, là où la carte la situe. */
+function nyxSites(ents: Ent[]): Ent[] {
+  const b = ents.find((e) => e.k === "planet" && e.s === "nyx" && e.n === "Nyx I");
+  if (!b || ents.some((e) => e.p === b.n && e.k === "outpost")) return []; // scunpacked-data les fournit : inutile de les doubler
+  return (readNyx()?.sites ?? []).map((l) => ({ n: l.n, k: l.z ? "outpost" as const : "site" as const, s: b.s, p: b.n,
+    x: b.x + l.x, y: b.y + l.y, z: b.z + l.zz, t: l.t }));
+}
+
 async function download(): Promise<Cache> {
   const r = await fetch(DATA_URL, { cache: "no-store" });
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
@@ -112,7 +154,7 @@ async function download(): Promise<Cache> {
 
 const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
   .replace(/\((stanton|pyro|nyx)\)/g, "").replace(/[^a-z0-9]+/g, " ").trim();
-const KIND_RANK: Record<Kind, number> = { city: 0, station: 1, outpost: 2, moon: 3, planet: 4, jump: 5, star: 6, poi: 7, old: 8 };
+const KIND_RANK: Record<Kind, number> = { city: 0, station: 1, outpost: 2, moon: 3, planet: 4, jump: 5, star: 6, poi: 7, site: 8, old: 9 };
 
 /** sys = système où se trouve le joueur ; ent = lieu reconnu (null si seul le système est connu). */
 export interface Fix { sys: SysId; ent: Ent | null; approx: boolean; }
@@ -161,7 +203,7 @@ class Locator {
     for (let i = 1; i < parts.length && !hit; i++) hit = pick(this.idx.get(parts.slice(i).join(" ")));
     if (hit) return hit;
     // Nom partiel ("Green Glade" pour "HUR-L1 Green Glade Station"), seulement pour un nom assez long.
-    if (q.length >= 6) for (const [k, l] of this.idx) if (k.includes(q)) { hit = pick(l.filter((e) => e.k !== "poi")); if (hit) return hit; }
+    if (q.length >= 6) for (const [k, l] of this.idx) if (k.includes(q)) { hit = pick(l.filter((e) => e.k !== "poi" && e.k !== "site")); if (hit) return hit; }
     return null;
   }
   /** Lieux reçus du plus large au plus précis (système > planète > lune > lieu). Renvoie le plus précis reconnu. */
@@ -196,6 +238,7 @@ export interface MapInput {
 const LAYERS = [
   { id: "outpost", name: "Avant-postes", hint: "et refuges, mines, fermes", on: true },
   { id: "poi", name: "Installations et sites cachés", hint: "Onyx, bunkers, avant-postes abandonnés", on: true },
+  { id: "site", name: "Sites de Nyx I", hint: "mines, campements, labos, grottes ; zoome fort", on: true },
   { id: "old", name: "Grottes, épaves, circuits", hint: "Stanton, relevés de 2022, non vérifiés", on: false },
 ] as const;
 type Layer = (typeof LAYERS)[number]["id"];
@@ -206,7 +249,8 @@ function readLayers(): Record<Layer, boolean> {
 }
 
 const HALO = "rgba(3, 8, 14, 0.75)";
-const MAX_SCALE = 2; // pixels par km
+const MAX_SCALE = 12; // pixels par km : les sites de Nyx I sont à 2 ou 3 km les uns des autres
+const SITE_SCALE = 0.8; // en dessous, seules les zones de Nyx I sont dessinées
 interface View { cx: number; cy: number; scale: number; } // km au centre, pixels écran par km
 
 function fmtDist(km: number): string {
@@ -253,6 +297,8 @@ export class StarMap {
   private async load(force = false): Promise<void> {
     const c = readCache();
     if (c && !force) this.setData(c);
+    const nyx = readNyx(), staleNyx = force || !nyx || Date.now() - nyx.at > REFRESH_AFTER_MS;
+    const nyxDone = staleNyx ? downloadNyx() : null;
     if (!c || force || Date.now() - c.at > REFRESH_AFTER_MS) {
       this.status(c ? "Mise à jour des données de la carte…" : "Téléchargement des données de la carte…");
       try { this.setData(await download()); }
@@ -262,8 +308,14 @@ export class StarMap {
         return;
       }
     }
+    if (nyxDone) { // la carte s'affiche sans attendre ce second fichier
+      await nyxDone;
+      const now = readCache();
+      if (now && readNyx()?.at !== nyx?.at) this.setData(now, true);
+    }
   }
-  private setData(c: Cache): void {
+  private setData(c: Cache, keepView = false): void {
+    c = { ...c, ents: c.ents.concat(nyxSites(c.ents)) };
     this.ents = c.ents; this.loc = new Locator(c.ents); this.cacheAt = c.at;
     this.bodyR.clear();
     for (const b of c.ents) if (b.k === "planet" || b.k === "moon") {
@@ -282,8 +334,10 @@ export class StarMap {
     this.ents = this.ents.concat(oldPois([...bodies.values()]));
     this.inputKey = "";
     const d = new Date(c.at).toLocaleDateString("fr-FR");
-    this.status(`Données communautaires (scunpacked-data) du ${d} · ${known} lieux`);
-    this.fitSystem(true);
+    this.status(`Données communautaires (scunpacked-data${this.ents.some((e) => e.k === "site") ? ", Quantum" : ""}) du ${d} · ${known} lieux`);
+    this.listKey = "";
+    if (!keepView) this.fitSystem(true);
+    this.dirty = true;
   }
   private status(t: string, err = false): void {
     const el = this.hud.querySelector<HTMLElement>(".map-status")!;
@@ -356,7 +410,7 @@ export class StarMap {
     this.hud.querySelector<HTMLElement>(".map-local")!.hidden = !!e || !this.localHtml || this.playerSys !== this.sys;
     if (e) {
       const KIND: Record<Kind, string> = { star: "Étoile", planet: "Planète", moon: "Lune", city: "Ville", station: "Station",
-        jump: "Point de saut", outpost: "Avant-poste", poi: "Lieu", old: "Lieu" };
+        jump: "Point de saut", outpost: "Avant-poste", poi: "Lieu", site: "Site", old: "Lieu" };
       const fromStar = Math.hypot(e.x, e.y, e.z);
       const me = this.player && this.player.sys === e.s ? Math.hypot(e.x - this.player.x, e.y - this.player.y) : null;
       const html = `<button class="map-x" data-act="close">×</button>
@@ -387,10 +441,10 @@ export class StarMap {
   private renderLocal(e: Ent | null): void {
     const el = this.hud.querySelector<HTMLElement>(".map-local")!;
     let html = "";
-    const b = e && (e.k === "city" || e.k === "outpost" || e.k === "poi") ? this.bodyOf(e) : null;
+    const b = e && (e.k === "city" || e.k === "outpost" || e.k === "poi" || e.k === "site") ? this.bodyOf(e) : null;
     const R = b ? this.bodyR.get(b.n) : undefined;
     if (e && b && R) {
-      const near = this.ents.filter((o) => o !== e && o.s === e.s && o.p === e.p && (o.k === "city" || o.k === "outpost" || o.k === "poi")
+      const near = this.ents.filter((o) => o !== e && o.s === e.s && o.p === e.p && (o.k === "city" || o.k === "outpost" || o.k === "poi" || o.k === "site")
         && Math.abs(Math.hypot(o.x - b.x, o.y - b.y, o.z - b.z) / R - 1) < 0.1).map((o) => {
         // Cap et distance le long de la surface ; nord = axe z des données.
         const u = [e.x - b.x, e.y - b.y, e.z - b.z], v = [o.x - b.x, o.y - b.y, o.z - b.z];
@@ -486,7 +540,7 @@ export class StarMap {
     return this.list;
   }
   private fitSystem(instant = false): void {
-    const es = this.sysEnts().filter((e) => e.k !== "outpost" && e.k !== "poi" && e.k !== "old");
+    const es = this.sysEnts().filter((e) => e.k !== "outpost" && e.k !== "poi" && e.k !== "site" && e.k !== "old");
     if (!es.length || !this.W) return;
     // Cadrage sur la boîte englobante (la carte est souvent plus large que haute).
     const xs = es.map((e) => e.x), ys = es.map((e) => e.y);
@@ -587,12 +641,14 @@ export class StarMap {
   private pick(sx: number, sy: number): void {
     let best: Ent | null = null, bd = 16 * this.px;
     for (const v of this.visibleEnts) { const d = Math.hypot(v.x - sx, v.y - sy); if (d < bd) { bd = d; best = v.e; } }
+    const again = !!best && best === this.selected; // second clic sur le même astre : on descend à sa surface
     this.selected = best;
     if (best && (best.k === "planet" || best.k === "moon")) {
       this.follow = false;
       const kids = this.sysEnts().filter((e) => e.p === best!.n);
       const r = Math.max(2e4, ...kids.map((k) => Math.hypot(k.x - best!.x, k.y - best!.y))) * 1.4;
-      this.target = { cx: best.x, cy: best.y, scale: (Math.min(this.W, this.H) / 2) / r };
+      const surface = again ? this.bodyR.get(best.n) : undefined;
+      this.target = { cx: best.x, cy: best.y, scale: (Math.min(this.W, this.H) / 2) / (surface ? surface * 1.1 : r) };
     }
     this.syncHud(); this.dirty = true;
   }
@@ -783,7 +839,7 @@ export class StarMap {
     }
 
     // Corps célestes et lieux, du plus large au plus précis.
-    const order: Kind[] = ["jump", "star", "planet", "moon", "station", "city", "outpost", "poi", "old"];
+    const order: Kind[] = ["jump", "star", "planet", "moon", "station", "city", "outpost", "poi", "site", "old"];
     for (const k of order) for (const e of es) {
       if (e.k !== k) continue;
       const [x, y] = this.toScreen(e.x, e.y);
@@ -835,6 +891,13 @@ export class StarMap {
         ctx.beginPath(); ctx.moveTo(x, y - s); ctx.lineTo(x + s, y + s * 0.8); ctx.lineTo(x - s, y + s * 0.8); ctx.closePath();
         ctx.strokeStyle = HALO; ctx.lineWidth = 2.4 * px; ctx.stroke(); ctx.fill();
         if (off > 120 * px) label(e.n, x + 6 * px, y + 3 * px, 10, "#f0b3be", 500, false);
+      } else if (k === "site") {
+        if (!this.layers.site || (sc / px < SITE_SCALE && !sel)) continue;
+        const s = 2.4 * px; // losange creux : site rattaché à une zone de Nyx I
+        ctx.beginPath(); ctx.moveTo(x, y - s); ctx.lineTo(x + s, y); ctx.lineTo(x, y + s); ctx.lineTo(x - s, y); ctx.closePath();
+        ctx.strokeStyle = HALO; ctx.lineWidth = 3.2 * px; ctx.stroke();
+        ctx.strokeStyle = sel ? "#ffb347" : "#8fe3d0"; ctx.lineWidth = 1.2 * px; ctx.stroke();
+        if (sc / px > 3) label(e.n, x + 6 * px, y + 3 * px, 10, "#a9d8cd", 500, false);
       } else if (k === "old") {
         if (!this.layers.old || off < 24 * px) continue;
         ctx.beginPath(); ctx.arc(x, y, 2.6 * px, 0, Math.PI * 2); // cercle creux : relevé ancien
