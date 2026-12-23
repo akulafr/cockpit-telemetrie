@@ -166,6 +166,19 @@ body.mapfull .grid { display: none !important; }
 .map-card dt { color: var(--dim); } .map-card dd { margin: 0; text-align: right; color: var(--txt); font-variant-numeric: tabular-nums; }
 .map-x { position: absolute; top: 4px; right: 4px; padding: 0 8px; font-size: 18px; background: transparent; color: var(--dim); clip-path: none; }
 .map-foot { position: absolute; left: 0; right: 0; bottom: 0; padding: 4px 10px; font-size: 12px; color: #5d7688; background: linear-gradient(transparent, rgba(3, 8, 14, 0.8)); pointer-events: none; }
+.map-local { position: absolute; left: 10px; bottom: 58px; display: flex; gap: 10px; align-items: center; padding: 6px 12px 6px 6px; background: rgba(4, 12, 20, 0.82); border: 1px solid rgba(255, 179, 71, 0.35); pointer-events: none; }
+.map-local[hidden] { display: none; }
+.map-local svg { width: 140px; height: 140px; flex: none; }
+.map-local .rim { fill: rgba(10, 30, 44, 0.8); stroke: rgba(90, 190, 240, 0.5); } .map-local .ring { fill: none; stroke: rgba(90, 190, 240, 0.18); stroke-dasharray: 2 3; }
+.map-local circle { fill: #dce6f0; } .map-local .city { fill: #5ee38a; } .map-local .me { fill: var(--amber); }
+.map-local text { font-size: 9px; font-weight: 600; fill: #e6f6ff; } .map-local .north { fill: var(--cyan); text-anchor: middle; }
+.map-local b { font-size: 14px; color: var(--amber); }
+.map-local ol { margin: 2px 0 0; padding-left: 16px; font-size: 13px; color: var(--txt); }
+.map-local li span { display: inline-block; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+.map-local li i { font-style: normal; color: var(--dim); margin-left: 8px; }
+@media (max-width: 600px) { .map-local { bottom: 66px; } .map-local svg { width: 96px; height: 96px; } .map-local ol { font-size: 11px; } .map-local li span { max-width: 110px; } }
+.map-zoom { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 4px; }
+.map-zoom .map-btn { width: 40px; height: 40px; padding: 0; font-size: 24px; line-height: 1; color: var(--cyan); }
 .map-pos { position: absolute; top: 46px; left: 10px; font-size: 15px; font-weight: 600; color: var(--amber); letter-spacing: 0.04em; text-shadow: 0 1px 4px #000; pointer-events: none; }
 @media (max-width: 600px) { .map-btn, .map-tab { padding: 6px 8px; } .map-tools { top: auto; bottom: 26px; } .map-card { bottom: 66px; } }
 .map-status.err { color: var(--amber); }

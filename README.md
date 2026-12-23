@@ -40,6 +40,9 @@ et avant-postes au zoom. La carte suit ta position et bascule toute seule sur le
   reconnu (station ou ville : précis ; planète ou lune : sur l'astre, marqué « ≈ »).
 - **En saut quantique**, la trajectoire est tracée du lieu de départ à la destination, et ta position est estimée
   grâce à la distance restante. Si le départ est inconnu, un cercle montre les positions possibles.
+- **À pied**, la vue se rapproche de l'astre et une mini-carte « Alentours » montre les 5 lieux au sol les plus proches
+  (direction et distance). Ce n'est pas un plan de l'intérieur : le jeu n'envoie pas sa minimap.
+- **Zoom** : molette, boutons **+ / −**, touches + et −, ou pincement. Planètes et lunes sont à l'échelle dès qu'on s'approche.
 - **Dans l'espace profond**, seul le système est connu : la carte l'indique et ne te place pas au hasard.
 - Molette ou pincement pour zoomer, glisser pour se déplacer, clic sur une planète pour voir ses lunes
   et la distance qui t'en sépare. **Suivre** recentre sur toi, **Système** montre tout le système,

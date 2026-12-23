@@ -76,7 +76,24 @@ const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").t
   .replace(/\((stanton|pyro|nyx)\)/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 const KIND_RANK: Record<Kind, number> = { city: 0, station: 1, outpost: 2, moon: 3, planet: 4, jump: 5, star: 6 };
 
-export interface Fix { ent: Ent; approx: boolean; }
+/** sys = système où se trouve le joueur ; ent = lieu reconnu (null si seul le système est connu). */
+export interface Fix { sys: SysId; ent: Ent | null; approx: boolean; }
+
+/** Numéros des astres dans les identifiants du jeu ("Stanton2b" = Daymar). */
+const BODY_CODES: Record<string, string> = {
+  stanton1: "Hurston", stanton1a: "Arial", stanton1b: "Aberdeen", stanton1c: "Magda", stanton1d: "Ita",
+  stanton2: "Crusader", stanton2a: "Cellin", stanton2b: "Daymar", stanton2c: "Yela",
+  stanton3: "ArcCorp", stanton3a: "Lyria", stanton3b: "Wala",
+  stanton4: "microTech", stanton4a: "Calliope", stanton4b: "Clio", stanton4c: "Euterpe",
+  pyro1: "Pyro I", pyro2: "Monox", pyro3: "Bloom", pyro4: "Pyro IV", pyro5: "Pyro V", pyro6: "Terminus",
+  pyro5a: "Ignis", pyro5b: "Vatra", pyro5c: "Adir", pyro5d: "Fairo", pyro5e: "Fuego", pyro5f: "Vuur",
+};
+
+/** Système nommé dans un texte du jeu : "Stanton", "Stanton System", "Système Pyro", "PyroSolarSystem", "Nyx_…". */
+function systemIn(raw: string): SysId | null {
+  const m = raw.normalize("NFD").replace(/[\u0300-\u036f]/g, "").match(/(?:^|[^a-z])(stanton|pyro|nyx)(?![a-z])|(Stanton|Pyro|Nyx)(?=[A-Z])/i);
+  return m ? ((m[1] ?? m[2]).toLowerCase() as SysId) : null;
+}
 
 class Locator {
   private idx = new Map<string, Ent[]>();
@@ -94,6 +111,9 @@ class Locator {
     const pick = (l?: Ent[]) => l?.find((e) => !sys || e.s === sys) ?? null;
     let hit = pick(this.idx.get(q));
     if (hit) return hit;
+    const code = BODY_CODES[q.replace(/ /g, "")] ?? BODY_CODES[q.split(" ")[0]];
+    const body = q.includes(" ") ? null : code; // code seul : c'est l'astre lui-même
+    if (body && (hit = pick(this.idx.get(norm(body))))) return hit;
     // Identifiants du type "Stanton_Crusader_Orison" : on essaie la fin, du plus précis au plus large.
     const parts = q.split(" ");
     for (let i = 1; i < parts.length && !hit; i++) hit = pick(this.idx.get(parts.slice(i).join(" ")));
@@ -102,17 +122,19 @@ class Locator {
     if (q.length >= 6) for (const [k, l] of this.idx) if (k.includes(q)) { hit = pick(l); if (hit) return hit; }
     return null;
   }
-  /** Lieux reçus du plus large au plus précis (système > planète > lieu). Renvoie le plus précis reconnu. */
+  /** Lieux reçus du plus large au plus précis (système > planète > lune > lieu). Renvoie le plus précis reconnu. */
   resolve(names: { id: string; display_name: string }[]): Fix | null {
-    const sysName = names[0] ? norm(names[0].display_name || names[0].id) : "";
-    const sys = SYSTEMS.find((s) => norm(s.name) === sysName)?.id;
+    if (!names.length) return null;
+    // Le premier niveau est le système. À défaut, les identifiants des niveaux suivants le portent souvent.
+    let sys = systemIn(names[0].display_name) ?? systemIn(names[0].id);
+    for (let i = 1; !sys && i < names.length; i++) sys = systemIn(names[i].id);
     for (let i = names.length - 1; i >= 0; i--) {
       for (const raw of [names[i].display_name, names[i].id]) {
-        const e = raw ? this.one(raw, sys) : null;
-        if (e) return { ent: e, approx: e.k === "planet" || e.k === "moon" || e.k === "star" };
+        const e = raw ? this.one(raw, sys ?? undefined) : null;
+        if (e && e.k !== "star") return { sys: e.s as SysId, ent: e, approx: e.k === "planet" || e.k === "moon" || i < names.length - 1 };
       }
     }
-    return null;
+    return sys ? { sys, ent: null, approx: true } : null;
   }
   find(raw: string | undefined, sys?: string): Ent | null { return raw ? this.one(raw, sys) : null; }
 }
@@ -125,8 +147,10 @@ export interface MapInput {
   qtDest: { id: string; display_name: string } | null;
   qtRemainingM: number | null;
   playerName: string;
+  onFoot: boolean;
 }
 
+const MAX_SCALE = 2; // pixels par km
 interface View { cx: number; cy: number; scale: number; } // km au centre, pixels écran par km
 
 function hashHue(s: string): number { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % 360; }
@@ -185,8 +209,22 @@ export class StarMap {
   }
   private setData(c: Cache): void {
     this.ents = c.ents; this.loc = new Locator(c.ents); this.cacheAt = c.at;
+    this.bodyR.clear();
+    for (const b of c.ents) if (b.k === "planet" || b.k === "moon") {
+      const r = c.ents.filter((e) => e.p === b.n && e.s === b.s && (e.k === "outpost" || e.k === "city"))
+        .map((e) => Math.hypot(e.x - b.x, e.y - b.y, e.z - b.z)).sort((x, y) => x - y);
+      if (r.length) this.bodyR.set(b.n, r[r.length >> 1]);
+    }
+    // Lieux « au sol » placés loin de leur astre par les données (12 centres de sécurité de Calliope, à 66 000 km) : écartés.
+    const bodies = new Map(c.ents.filter((e) => e.k === "planet" || e.k === "moon").map((b) => [`${b.s}/${b.n}`, b]));
+    this.ents = c.ents.filter((e) => {
+      const b = e.k === "outpost" || e.k === "city" ? bodies.get(`${e.s}/${e.p}`) : undefined, r = b && this.bodyR.get(b.n);
+      return !b || !r || Math.hypot(e.x - b.x, e.y - b.y, e.z - b.z) < r * 1.2;
+    });
+    this.loc = new Locator(this.ents);
+    this.inputKey = "";
     const d = new Date(c.at).toLocaleDateString("fr-FR");
-    this.status(`Données communautaires (scunpacked-data) du ${d} · ${c.ents.length} lieux`);
+    this.status(`Données communautaires (scunpacked-data) du ${d} · ${this.ents.length} lieux`);
     this.fitSystem(true);
   }
   private status(t: string, err = false): void {
@@ -205,7 +243,12 @@ export class StarMap {
         <button class="map-btn" data-act="full" title="Carte sur toute la fenêtre">⛶</button>
         <button class="map-btn" data-act="refresh" title="Retélécharger les données de la carte">↻</button>
       </div>
+      <div class="map-zoom">
+        <button class="map-btn" data-act="in" title="Zoomer (molette, ou touche +)">+</button>
+        <button class="map-btn" data-act="out" title="Dézoomer (molette, ou touche −)">−</button>
+      </div>
       <div class="map-pos"></div>
+      <div class="map-local" hidden></div>
       <div class="map-card" hidden></div>
       <div class="map-foot"><span class="map-status"></span></div>`;
     this.hud.addEventListener("click", (e) => {
@@ -213,7 +256,13 @@ export class StarMap {
       if (!b) return;
       if (b.dataset.sys) { this.sys = b.dataset.sys as SysId; this.follow = false; this.selected = null; this.fitSystem(); }
       const act = b.dataset.act;
-      if (act === "follow") { this.follow = true; this.centerOnPlayer(); }
+      if (act === "follow") {
+        this.follow = true;
+        if (this.playerSys && this.playerSys !== this.sys) this.showSystem(this.playerSys);
+        this.centerOnPlayer();
+      }
+      if (act === "in") this.zoomCenter(3);
+      if (act === "out") this.zoomCenter(1 / 3);
       if (act === "fit") { this.follow = false; this.fitSystem(); }
       if (act === "outposts") this.showOutposts = !this.showOutposts;
       if (act === "refresh") this.load(true);
@@ -234,6 +283,7 @@ export class StarMap {
     const card = this.hud.querySelector<HTMLElement>(".map-card")!;
     const e = this.selected;
     card.hidden = !e;
+    this.hud.querySelector<HTMLElement>(".map-local")!.hidden = !!e || !this.localHtml || this.playerSys !== this.sys;
     if (e) {
       const KIND: Record<Kind, string> = { star: "Étoile", planet: "Planète", moon: "Lune", city: "Ville", station: "Station",
         jump: "Point de saut", outpost: "Avant-poste" };
@@ -250,14 +300,63 @@ export class StarMap {
 
   // ── Position du joueur (appelé à chaque trame de télémétrie)
   private inputKey = "";
+  private spotKey = ""; private cruiseScale = 1e-6; private localHtml = "";
+  private bodyR = new Map<string, number>(); // rayon des astres (km), déduit des lieux posés dessus
+  private bodyOf(e: Ent): Ent | null {
+    if (e.k === "planet" || e.k === "moon") return e;
+    const p = this.ents.find((o) => o.n === e.p && o.s === e.s); // pas this.names : limité au système affiché
+    return p && (p.k === "planet" || p.k === "moon") ? p : null;
+  }
+  private footScale(e: Ent): number {
+    const b = this.bodyOf(e), r = b && this.bodyR.get(b.n);
+    const d = b ? Math.hypot(e.x - b.x, e.y - b.y) : 0;
+    const half = b ? Math.max((r ?? 0) * 1.35, d * 1.35, 500) : 3e5; // l'astre entier, ou le voisinage d'une station isolée
+    return Math.min(MAX_SCALE, Math.min(this.W, this.H) / 2 / Math.min(half, 3e5));
+  }
+  /** Mini-carte des alentours : lieux connus autour de toi, à la surface. Ce n'est pas un plan de l'intérieur. */
+  private renderLocal(e: Ent | null): void {
+    const el = this.hud.querySelector<HTMLElement>(".map-local")!;
+    let html = "";
+    const b = e && (e.k === "city" || e.k === "outpost") ? this.bodyOf(e) : null;
+    const R = b ? this.bodyR.get(b.n) : undefined;
+    if (e && b && R) {
+      const near = this.ents.filter((o) => o !== e && o.s === e.s && o.p === e.p && (o.k === "city" || o.k === "outpost")
+        && Math.abs(Math.hypot(o.x - b.x, o.y - b.y, o.z - b.z) / R - 1) < 0.1).map((o) => {
+        // Cap et distance le long de la surface ; nord = axe z des données.
+        const u = [e.x - b.x, e.y - b.y, e.z - b.z], v = [o.x - b.x, o.y - b.y, o.z - b.z];
+        const lat = (a: number[]) => Math.atan2(a[2], Math.hypot(a[0], a[1])), lon = (a: number[]) => Math.atan2(a[1], a[0]);
+        const p1 = lat(u), p2 = lat(v), dl = lon(v) - lon(u);
+        const h = Math.sin((p2 - p1) / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
+        return { n: o.n, city: o.k === "city", d: 2 * R * Math.asin(Math.min(1, Math.sqrt(h))),
+          a: Math.atan2(Math.sin(dl) * Math.cos(p2), Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl)) };
+      }).sort((x, y) => x.d - y.d).slice(0, 5);
+      if (near.length) {
+        const max = near[near.length - 1].d * 1.15 || 1;
+        const dots = near.map((o, i) => {
+          const r = 50 * Math.sqrt(o.d / max), // racine : écarte les lieux proches ; la vraie distance est dans la liste
+            x = r * Math.sin(o.a), y = -r * Math.cos(o.a);
+          return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.6" class="${o.city ? "city" : ""}"/><text x="${(x + 4).toFixed(1)}" y="${(y + 3).toFixed(1)}">${i + 1}</text>`;
+        }).join("");
+        html = `<svg viewBox="-60 -60 120 120" role="img" aria-label="Lieux proches de ${esc(e.n)}"><circle r="54" class="rim"/><circle r="25" class="ring"/><circle r="50" class="ring"/>
+          <text x="0" y="-45" class="north">N</text>${dots}<path d="M0-5 5 0 0 5-5 0Z" class="me"/></svg>
+          <div><b>Alentours</b><ol>${near.map((o) => `<li><span>${esc(o.n)}</span><i>${fmtDist(Math.round(o.d))}</i></li>`).join("")}</ol></div>`;
+      }
+    }
+    if (html !== this.localHtml) { el.innerHTML = html; this.localHtml = html; }
+  }
+  private playerSys: SysId | null = null;
+  private showSystem(sys: SysId): void { this.sys = sys; this.selected = null; this.fitSystem(true); }
+  /** Identifiants bruts du dernier niveau, affichés quand le lieu n'est pas reconnu (utile pour corriger). */
+  private unknown(l: { id: string }[]): string { const id = l[l.length - 1]?.id; return l.length > 1 && id ? ` [${id}]` : ""; }
   update(inp: MapInput | null): void {
     if (!this.loc || !inp) return;
-    const key = `${this.cacheAt}|${inp.location.map((l) => l.id + l.display_name).join(">")}|${inp.qtState}|${inp.qtDest?.id}|${inp.qtRemainingM}`;
+    const key = `${this.cacheAt}|${inp.location.map((l) => l.id + l.display_name).join(">")}|${inp.qtState}|${inp.qtDest?.id}|${inp.qtRemainingM}|${inp.onFoot}`;
     if (key === this.inputKey) return; // rien de neuf pour la carte
     this.inputKey = key;
     const fix = this.loc.resolve(inp.location);
     const raw = inp.location.map((l) => l.display_name).filter(Boolean).join(" › ");
-    const dest = inp.qtDest ? this.loc.find(inp.qtDest.display_name, fix?.ent.s) ?? this.loc.find(inp.qtDest.id, fix?.ent.s) : null;
+    const dest = inp.qtDest ? this.loc.find(inp.qtDest.display_name, fix?.sys) ?? this.loc.find(inp.qtDest.id, fix?.sys) : null;
+    let here: SysId | null = fix?.sys ?? null;
     this.player = null;
     if (inp.qtState === "traveling" && dest && inp.qtRemainingM != null) {
       const remKm = inp.qtRemainingM / 1000;
@@ -274,22 +373,35 @@ export class StarMap {
         this.player = { x: q.dx + vx * f, y: q.dy + vy * f, approx: true, label: `→ ${dest.n}`, sys: dest.s };
       }
       this.posText = `→ ${dest.n} · ${fmtDist(remKm)}${q.hasOrigin ? "" : " · départ inconnu"}`;
-      if (this.follow && dest.s !== this.sys) { this.sys = dest.s as SysId; this.fitSystem(); }
+      here ??= dest.s as SysId;
     } else {
       this.qt = null;
-      if (fix && fix.ent.k !== "star") {
+      if (fix?.ent) {
         // Sur une planète ou une lune, la position exacte est inconnue : on se place sur l'astre.
         this.player = { x: fix.ent.x, y: fix.ent.y, approx: fix.approx, label: fix.ent.n, sys: fix.ent.s };
         this.lastFix = { x: fix.ent.x, y: fix.ent.y, sys: fix.ent.s };
         this.posText = `${fix.approx ? "≈ " : ""}${raw || fix.ent.n}`;
       } else if (fix) {
         // Seul le système est connu (espace profond) : ne pas te dessiner sur l'étoile.
-        this.posText = `${raw} · position inconnue`;
-        if (this.follow && fix.ent.s !== this.sys) { this.sys = fix.ent.s as SysId; this.fitSystem(); }
-      } else this.posText = raw ? `${raw} · lieu absent de la carte` : "Position inconnue";
+        this.posText = `${raw} · position inconnue${this.unknown(inp.location)}`;
+      } else this.posText = raw ? `${raw} · lieu absent de la carte${this.unknown(inp.location)}` : "Position inconnue";
     }
-    if (this.player && this.follow && this.player.sys !== this.sys) { this.sys = this.player.sys as SysId; this.fitSystem(); }
-    if (this.follow) this.centerOnPlayer(true);
+    // Changement de système : la carte y va toujours, même si le suivi était coupé.
+    if (here && here !== this.playerSys) {
+      this.playerSys = here;
+      if (here !== this.sys) this.showSystem(here);
+    }
+    // À pied, vue rapprochée à chaque nouvel endroit ; ensuite ton propre zoom est conservé.
+    const spot = inp.onFoot && this.player && fix?.ent ? fix.ent : null;
+    const spotKey = spot ? `${spot.s}/${spot.p}/${spot.n}` : "";
+    const enter = !!spot && spotKey !== this.spotKey, leave = !spot && !!this.spotKey;
+    if (enter && !this.spotKey) this.cruiseScale = (this.target ?? this.view).scale;
+    this.spotKey = spotKey;
+    this.renderLocal(spot);
+    if (this.follow && this.player && this.player.sys === this.sys && (enter || leave)) {
+      this.view = { ...this.view, cx: this.player.x, cy: this.player.y }; // déjà centré : seul le zoom est animé
+      this.target = { cx: this.player.x, cy: this.player.y, scale: enter ? this.footScale(spot!) : this.cruiseScale };
+    } else if (this.follow) this.centerOnPlayer(true);
     this.syncHud();
     this.dirty = true;
   }
@@ -311,13 +423,14 @@ export class StarMap {
     const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
     const m = 1.12, pad = 40 * this.px;
     const scale = Math.min((this.W - 2 * pad) / ((x1 - x0) * m || 1), (this.H - 2 * pad) / ((y1 - y0) * m || 1));
+    this.fitScale = scale;
     const v = { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, scale };
     if (instant) this.view = v; else this.target = v;
     this.dirty = true;
   }
   private centerOnPlayer(soft = false): void {
     if (!this.player || this.player.sys !== this.sys) return;
-    const scale = soft ? this.view.scale : Math.max(this.view.scale, (Math.min(this.W, this.H) / 2) / 3e6);
+    const scale = soft ? (this.target?.scale ?? this.view.scale) : Math.max(this.view.scale, (Math.min(this.W, this.H) / 2) / 3e6);
     this.target = { cx: this.player.x, cy: this.player.y, scale };
   }
   private toScreen(x: number, y: number): [number, number] {
@@ -332,9 +445,16 @@ export class StarMap {
     const r = this.canvas.getBoundingClientRect();
     return [(e.clientX - r.left) * (this.W / r.width), (e.clientY - r.top) * (this.H / r.height)];
   }
+  private fitScale = 1e-8; // échelle « tout le système » : on ne dézoome pas au-delà de la moitié
+  /** Zoom fluide des boutons et du clavier : vers le joueur si on le suit, sinon vers le centre de la vue. */
+  private zoomCenter(f: number): void {
+    const from = this.target ?? this.view;
+    const scale = Math.min(Math.max(from.scale * f, this.fitScale * 0.5), MAX_SCALE);
+    this.target = { cx: from.cx, cy: from.cy, scale }; this.dirty = true;
+  }
   private zoomAt(sx: number, sy: number, f: number): void {
     const [wx, wy] = this.toWorld(sx, sy);
-    const scale = Math.min(Math.max(this.view.scale * f, 1e-8), 0.2);
+    const scale = Math.min(Math.max(this.view.scale * f, this.fitScale * 0.5), MAX_SCALE);
     this.view = { scale, cx: wx - (sx - this.W / 2) / scale, cy: wy + (sy - this.H / 2) / scale };
     this.target = null; this.dirty = true;
   }
@@ -343,7 +463,11 @@ export class StarMap {
     c.addEventListener("wheel", (e) => {
       if (e.ctrlKey) return; // Ctrl + molette = zoom de l'interface
       e.preventDefault();
-      const [x, y] = this.evPos(e); this.zoomAt(x, y, Math.exp(-e.deltaY * 0.0015));
+      const lines = e.deltaMode === 1 ? 33 : 1; // certaines souris comptent en lignes
+      const d = Math.max(-240, Math.min(240, e.deltaY * lines));
+      const locked = this.follow && this.player?.sys === this.sys; // suivi actif : on zoome sur toi
+      const [x, y] = locked ? this.toScreen(this.player!.x, this.player!.y) : this.evPos(e);
+      this.zoomAt(x, y, Math.exp(-d * 0.0035));
     }, { passive: false });
     c.addEventListener("pointerdown", (e) => {
       c.setPointerCapture(e.pointerId);
@@ -382,6 +506,11 @@ export class StarMap {
     };
     c.addEventListener("pointerup", end);
     c.addEventListener("pointercancel", end);
+    window.addEventListener("keydown", (e) => {
+      if (e.ctrlKey || e.altKey || !this.onScreen || (e.target as HTMLElement).closest?.("input, select, textarea")) return;
+      if (e.key === "+" || e.key === "=") this.zoomCenter(1.6);
+      else if (e.key === "-") this.zoomCenter(1 / 1.6);
+    });
     c.addEventListener("dblclick", (e) => { const [x, y] = this.evPos(e); this.zoomAt(x, y, 3); });
   }
   private visibleEnts: { e: Ent; x: number; y: number }[] = [];
@@ -539,7 +668,8 @@ export class StarMap {
     for (const k of order) for (const e of es) {
       if (e.k !== k) continue;
       const [x, y] = this.toScreen(e.x, e.y);
-      if (!onScreen(x, y)) continue;
+      // Un astre à l'échelle peut être visible alors que son centre est hors de l'écran.
+      if (!onScreen(x, y, 40 * px + (k === "planet" || k === "moon" ? (this.bodyR.get(e.n) ?? 0) * sc : 0))) continue;
       const off = offsetPx(e);
       const sel = this.selected === e;
       if (k === "star") {
@@ -550,16 +680,18 @@ export class StarMap {
         ctx.beginPath(); ctx.arc(x, y, 9 * px, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
         label(e.n, x + 14 * px, y + 4 * px, 13, sysDef.star, 700);
       } else if (k === "planet") {
-        const hue = hashHue(e.n), r = 7 * px;
+        const hue = hashHue(e.n), real = (this.bodyR.get(e.n) ?? 0) * sc, r = Math.max(7 * px, real);
+        ctx.globalAlpha = real > 20 * px ? 0.35 : 1; // à l'échelle réelle, assez transparent pour lire les lieux
         const g = ctx.createRadialGradient(x - r * 0.4, y - r * 0.4, r * 0.1, x, y, r);
         g.addColorStop(0, `hsl(${hue}, 45%, 72%)`); g.addColorStop(1, `hsl(${hue}, 40%, 28%)`);
         ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = sel ? "#ffb347" : "rgba(160, 220, 255, 0.6)"; ctx.lineWidth = (sel ? 2 : 1) * px; ctx.stroke();
+        ctx.strokeStyle = sel ? "#ffb347" : "rgba(160, 220, 255, 0.6)"; ctx.lineWidth = (sel ? 2 : 1) * px; ctx.stroke(); ctx.globalAlpha = 1;
         label(e.n, x + 11 * px, y - 8 * px, 14, "#e6f6ff", 700);
       } else if (k === "moon") {
         if (off < 8 * px) continue;
-        const hue = hashHue(e.n), r = 4 * px;
-        ctx.fillStyle = `hsl(${hue}, 25%, 62%)`; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+        const hue = hashHue(e.n), real = (this.bodyR.get(e.n) ?? 0) * sc, r = Math.max(4 * px, real);
+        ctx.globalAlpha = real > 20 * px ? 0.3 : 1;
+        ctx.fillStyle = `hsl(${hue}, 25%, 62%)`; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
         if (sel) { ctx.strokeStyle = "#ffb347"; ctx.lineWidth = 2 * px; ctx.stroke(); }
         label(e.n, x + 7 * px, y - 5 * px, 12, "#b9d4e3", 600);
       } else if (k === "station") {

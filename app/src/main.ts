@@ -408,6 +408,7 @@ function render(f: TelemetryFrame): void {
     qtDest: q?.destination ?? null,
     qtRemainingM: q?.remaining_distance_m ?? null,
     playerName: f.actor.state.player_name,
+    onFoot: !aboard.vehicle,
   } : null);
 
   const tc = f.has_actor ? f.actor.state.tracked_contract : null;
