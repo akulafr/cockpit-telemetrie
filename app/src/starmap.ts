@@ -6,6 +6,7 @@
 // La télémétrie ne donne que des noms de lieux : la position du joueur est donc celle du lieu reconnu
 // (approximative pour une planète ou une lune), et estimée le long de la trajectoire en saut quantique.
 
+import { bodyTexture, paintTextures } from "./planets";
 import { OLD_POIS } from "./releves2022";
 
 const DATA_URL = "https://raw.githubusercontent.com/StarCitizenWiki/scunpacked-data/master/starmap_positions.json";
@@ -204,10 +205,10 @@ function readLayers(): Record<Layer, boolean> {
   return Object.fromEntries(LAYERS.map((l) => [l.id, typeof saved[l.id] === "boolean" ? saved[l.id] : l.on])) as Record<Layer, boolean>;
 }
 
+const HALO = "rgba(3, 8, 14, 0.75)";
 const MAX_SCALE = 2; // pixels par km
 interface View { cx: number; cy: number; scale: number; } // km au centre, pixels écran par km
 
-function hashHue(s: string): number { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % 360; }
 function fmtDist(km: number): string {
   if (km < 1000) return `${Math.round(km).toLocaleString("fr-FR")} km`;
   if (km < 1e6) return `${(km / 1000).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} Mm`;
@@ -624,6 +625,7 @@ export class StarMap {
       }
       this.dirty = true;
     }
+    if (paintTextures(6)) this.dirty = true; // textures des astres, préparées par petits morceaux
     // Au repos, seul le marqueur est animé.
     const moving = !!this.target || !!this.drag || !!this.pinch;
     if (!this.dirty && !this.player) return;
@@ -652,6 +654,19 @@ export class StarMap {
     for (const s of this.stars) { g.globalAlpha = s.a; g.fillRect(s.x, s.y, s.r, s.r); }
     this.bg = c; this.bgSys = key;
     return c;
+  }
+
+  /** Astre texturé. Au zoom, seule la partie visible est dessinée, un peu assombrie pour laisser lire les lieux. */
+  private body(e: Ent, x: number, y: number, r: number, dim: boolean): void {
+    const { ctx, W, H } = this, tex = bodyTexture(e.n, e.x, e.y, r), k = tex.width / (2 * r);
+    const x0 = Math.max(0, x - r), y0 = Math.max(0, y - r), x1 = Math.min(W, x + r), y1 = Math.min(H, y + r);
+    if (x1 <= x0 || y1 <= y0) return;
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(tex, (x0 - x + r) * k, (y0 - y + r) * k, (x1 - x0) * k, (y1 - y0) * k, x0, y0, x1 - x0, y1 - y0);
+    if (dim) {
+      ctx.save(); ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.clip();
+      ctx.fillStyle = "rgba(3, 8, 14, 0.38)"; ctx.fillRect(x0, y0, x1 - x0, y1 - y0); ctx.restore();
+    }
   }
 
   /**
@@ -784,19 +799,15 @@ export class StarMap {
         ctx.beginPath(); ctx.arc(x, y, 9 * px, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
         label(e.n, x + 14 * px, y + 4 * px, 13, sysDef.star, 700);
       } else if (k === "planet") {
-        const hue = hashHue(e.n), real = (this.bodyR.get(e.n) ?? 0) * sc, r = Math.max(7 * px, real);
-        ctx.globalAlpha = real > 20 * px ? 0.35 : 1; // à l'échelle réelle, assez transparent pour lire les lieux
-        const g = ctx.createRadialGradient(x - r * 0.4, y - r * 0.4, r * 0.1, x, y, r);
-        g.addColorStop(0, `hsl(${hue}, 45%, 72%)`); g.addColorStop(1, `hsl(${hue}, 40%, 28%)`);
-        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = sel ? "#ffb347" : "rgba(160, 220, 255, 0.6)"; ctx.lineWidth = (sel ? 2 : 1) * px; ctx.stroke(); ctx.globalAlpha = 1;
+        const real = (this.bodyR.get(e.n) ?? 0) * sc, r = Math.max(7 * px, real);
+        this.body(e, x, y, r, real > 20 * px);
+        ctx.strokeStyle = sel ? "#ffb347" : "rgba(160, 220, 255, 0.6)"; ctx.lineWidth = (sel ? 2 : 1) * px; this.circle(x, y, r);
         label(e.n, x + 11 * px, y - 8 * px, 14, "#e6f6ff", 700);
       } else if (k === "moon") {
         if (off < 8 * px) continue;
-        const hue = hashHue(e.n), real = (this.bodyR.get(e.n) ?? 0) * sc, r = Math.max(4 * px, real);
-        ctx.globalAlpha = real > 20 * px ? 0.3 : 1;
-        ctx.fillStyle = `hsl(${hue}, 25%, 62%)`; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
-        if (sel) { ctx.strokeStyle = "#ffb347"; ctx.lineWidth = 2 * px; ctx.stroke(); }
+        const real = (this.bodyR.get(e.n) ?? 0) * sc, r = Math.max(4 * px, real);
+        this.body(e, x, y, r, real > 20 * px);
+        if (sel) { ctx.strokeStyle = "#ffb347"; ctx.lineWidth = 2 * px; this.circle(x, y, r); }
         label(e.n, x + 7 * px, y - 5 * px, 12, "#b9d4e3", 600);
       } else if (k === "station") {
         if (off < 10 * px) continue;
@@ -814,18 +825,21 @@ export class StarMap {
         label(e.n.replace(/ Jump Point$/i, ""), x + 10 * px, y + 4 * px, 11, "#cdb4ff", 600, false);
       } else if (k === "outpost") {
         if (!this.layers.outpost || off < 24 * px) continue;
-        ctx.fillStyle = sel ? "#ffb347" : "rgba(220, 230, 240, 0.75)"; ctx.fillRect(x - 1.5 * px, y - 1.5 * px, 3 * px, 3 * px);
+        ctx.fillStyle = HALO; ctx.fillRect(x - 2.6 * px, y - 2.6 * px, 5.2 * px, 5.2 * px); // détache le point des textures claires
+        ctx.fillStyle = sel ? "#ffb347" : "#eef4fa"; ctx.fillRect(x - 1.5 * px, y - 1.5 * px, 3 * px, 3 * px);
         if (off > 120 * px) label(e.n, x + 5 * px, y + 3 * px, 10, "#a9bccb", 500, false);
       } else if (k === "poi") {
         if (!this.layers.poi || off < 24 * px) continue;
         const s = 2.8 * px; // triangle : installation, avant-poste abandonné, point remarquable
         ctx.fillStyle = sel ? "#ffb347" : "#ff8fa3";
-        ctx.beginPath(); ctx.moveTo(x, y - s); ctx.lineTo(x + s, y + s * 0.8); ctx.lineTo(x - s, y + s * 0.8); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(x, y - s); ctx.lineTo(x + s, y + s * 0.8); ctx.lineTo(x - s, y + s * 0.8); ctx.closePath();
+        ctx.strokeStyle = HALO; ctx.lineWidth = 2.4 * px; ctx.stroke(); ctx.fill();
         if (off > 120 * px) label(e.n, x + 6 * px, y + 3 * px, 10, "#f0b3be", 500, false);
       } else if (k === "old") {
         if (!this.layers.old || off < 24 * px) continue;
-        ctx.strokeStyle = sel ? "#ffb347" : "rgba(214, 196, 120, 0.8)"; ctx.lineWidth = px; // cercle creux : relevé ancien
-        ctx.beginPath(); ctx.arc(x, y, 2.4 * px, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(x, y, 2.6 * px, 0, Math.PI * 2); // cercle creux : relevé ancien
+        ctx.strokeStyle = HALO; ctx.lineWidth = 3.4 * px; ctx.stroke();
+        ctx.strokeStyle = sel ? "#ffb347" : "#f0dc84"; ctx.lineWidth = 1.2 * px; ctx.stroke();
         if (off > 120 * px) label(e.n, x + 6 * px, y + 3 * px, 10, "#cfc38f", 500, false);
       }
       this.visibleEnts.push({ e, x, y });
