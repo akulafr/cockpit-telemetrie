@@ -119,6 +119,7 @@ extrais-le : il contient l'exe et les textes de licence. L'exe fonctionne seul, 
 **Mises à jour automatiques** (à partir de la 1.3.0) : à chaque lancement, l'app regarde s'il existe une Release plus
 récente. Si oui, elle télécharge le zip, vérifie son empreinte, remplace l'exe et les textes de licence dans son dossier,
 puis redémarre toute seule. Si tu as déjà commencé à t'en servir, elle te propose de redémarrer au lieu de le faire d'office.
+Le titre de la fenêtre indique la version en cours (ex. « Cockpit télémétrie v1.3.0 »).
 Hors ligne, ou si GitHub ne répond pas, elle se lance normalement et réessaie la fois suivante.
 Pour désactiver : écran de connexion, décoche « Mettre l'app à jour automatiquement au lancement ». L'app doit être dans un
 dossier où tu peux écrire (Bureau, Documents, etc.), pas dans `Program Files`. Les versions 1.1.0 et 1.2.0 n'ont pas cette fonction :
@@ -148,6 +149,9 @@ Windows SmartScreen peut avertir que l'exe n'est pas signé : « Informations co
   (le jeu n'envoie que le véhicule que tu contrôles : comme passager, ils peuvent rester masqués). En pointillés = masqué automatiquement.
 - **Vol / Vaisseau / Nav / Perso / Carte** : masquer ou afficher un panneau à la main (prioritaire sur Auto). Pratique en demi-écran 1080p,
   où tout ne tient pas sans défiler.
+- **Langue** : français ou anglais. L'app suit la langue de Windows (celle du téléphone sur la page partagée) : français si elle est en
+  français, anglais sinon. Le bouton **EN** / **FR** en haut change de langue et le choix est mémorisé, séparément sur chaque appareil.
+  Les noms de lieux et les textes envoyés par le jeu (missions, sièges) restent dans la langue du jeu.
 - **Mode démo** (écran de connexion) : données fictives, pour voir l'interface sans le jeu.
 - Autre port ou autre PC : `Cockpit-telemetrie.exe --endpoint 192.168.1.20:2942`. Pour un autre PC, active d'abord
   **Local Services Access > External** dans le jeu. La connexion n'est pas chiffrée : à réserver à ton réseau local.
@@ -188,7 +192,7 @@ Ce projet reprend le Star Citizen SDK, sous la licence *Star Citizen Developer T
 les textes de licence sont aussi dans l'app (écran de connexion > « Licences et mentions ») ;
 usage gratuit et non commercial uniquement, à présenter comme non officiel. Les crates du SDK (`crates/`)
 sont inchangées, sauf l'ajout de `crates/sc-telemetry-mock/examples/serve_demo.rs` (faux serveur de test).
-L'app (`app/`) vient du Telemetry Viewer : le côté Rust est modifié (actions retirées, messages en français,
+L'app (`app/`) vient du Telemetry Viewer : le côté Rust est modifié (actions retirées, messages en français et en anglais,
 mémoire de la fenêtre, relais réseau local), et l'interface est entièrement nouvelle.
 
 ## Mettre à jour après un patch du jeu
@@ -208,6 +212,11 @@ le dossier `crates/` par le sien, puis reconstruis.
   coche « Set as a pre-release » : la mise à jour automatique ignore les préversions.
 - Pour essayer la mise à jour automatique sous Windows : **Actions** > **Run workflow**, case « Essayer la mise à jour automatique »
   (`app/essai-maj.mjs`, avec une fausse page de Release).
+
+## Traductions (développeurs)
+
+Les textes sont écrits en français dans le code ; leur traduction anglaise est dans `app/src/lang-en.json`, avec le texte français comme clé.
+Tout texte affiché passe par `t("…")`. `npm run build` échoue si une traduction manque. Côté Rust, un message s'écrit dans les deux langues : `tr("français", "anglais")`.
 
 ## Tester sans le jeu (développeurs)
 

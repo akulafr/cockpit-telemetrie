@@ -18,6 +18,7 @@ mod types;
 use std::sync::Arc;
 #[cfg_attr(not(windows), allow(unused_imports))]
 use std::sync::atomic::{AtomicBool, Ordering};
+use tauri::Manager;
 use tokio::sync::Mutex;
 
 use grpc::{GrpcClient, LatestFrame, SharedGrpcClient};
@@ -108,7 +109,8 @@ fn get_latest_frame(state: tauri::State<'_, LatestFrame>) -> Option<JsTelemetryF
 #[tauri::command]
 fn set_lang(window: tauri::WebviewWindow, lang: String) -> Result<(), String> {
     lang::set(&lang);
-    window.set_title(lang::tr("Cockpit télémétrie", "Cockpit Telemetry")).map_err(|e| e.to_string())
+    let title = format!("{} v{}", lang::tr("Cockpit télémétrie", "Cockpit Telemetry"), window.app_handle().package_info().version);
+    window.set_title(&title).map_err(|e| e.to_string())
 }
 
 // ── Partage sur le réseau local (relais en lecture seule) ──
@@ -230,6 +232,13 @@ fn main() {
         .manage(relay::SharedRelay::default())
         .manage(maj::Pending::default())
         .invoke_handler(tauri::generate_handler![connect, disconnect, get_latest_frame, toggle_console, get_autoconnect, get_field_catalog, share_start, share_stop, share_status, share_new_code, game_detect, game_cfg_read, game_cfg_write, game_new_passphrase, maj_check, maj_install, maj_restart, set_lang])
+        .setup(|app| {
+            // Titre de la fenêtre suivi de la version réelle, par exemple « Cockpit télémétrie v1.3.0 ».
+            if let Some(window) = app.get_webview_window("main") {
+                window.set_title(&format!("{} v{}", window.title()?, app.package_info().version))?;
+            }
+            Ok(())
+        })
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
