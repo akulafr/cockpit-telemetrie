@@ -105,11 +105,22 @@ fn get_latest_frame(state: tauri::State<'_, LatestFrame>) -> Option<JsTelemetryF
     grpc::lock_frame(state.inner()).clone()
 }
 
+/// Nom d'une version d'essai ("Grottes"), choisi à la compilation. Absent dans l'app publiée.
+/// Une version d'essai l'affiche dans son titre et ne se met pas à jour : la Release suivante l'écraserait.
+const VARIANT: Option<&str> = option_env!("COCKPIT_VARIANTE");
+
+fn window_title(name: &str, version: &impl std::fmt::Display) -> String {
+    match VARIANT {
+        Some(v) => format!("{name} {v} (test) v{version}"),
+        None => format!("{name} v{version}"),
+    }
+}
+
 /// Langue des messages d'erreur et du titre de la fenêtre ("fr" ou "en").
 #[tauri::command]
 fn set_lang(window: tauri::WebviewWindow, lang: String) -> Result<(), String> {
     lang::set(&lang);
-    let title = format!("{} v{}", lang::tr("Cockpit télémétrie", "Cockpit Telemetry"), window.app_handle().package_info().version);
+    let title = window_title(lang::tr("Cockpit télémétrie", "Cockpit Telemetry"), &window.app_handle().package_info().version);
     window.set_title(&title).map_err(|e| e.to_string())
 }
 
@@ -166,10 +177,10 @@ fn game_new_passphrase() -> String {
 
 // ── Mise à jour automatique ──
 
-/// Version plus récente disponible, sinon rien. Seul l'exe Windows publié se met à jour.
+/// Version plus récente disponible, sinon rien. Seul l'exe Windows publié se met à jour, jamais une version d'essai.
 #[tauri::command]
 async fn maj_check(app: tauri::AppHandle, pending: tauri::State<'_, maj::Pending>) -> Result<Option<String>, String> {
-    if cfg!(any(not(windows), debug_assertions)) {
+    if cfg!(any(not(windows), debug_assertions)) || VARIANT.is_some() {
         return Ok(None);
     }
     let found = maj::check(&app.package_info().version).await?;
@@ -235,7 +246,7 @@ fn main() {
         .setup(|app| {
             // Titre de la fenêtre suivi de la version réelle, par exemple « Cockpit télémétrie v1.3.0 ».
             if let Some(window) = app.get_webview_window("main") {
-                window.set_title(&format!("{} v{}", window.title()?, app.package_info().version))?;
+                window.set_title(&window_title(&window.title()?, &app.package_info().version))?;
             }
             Ok(())
         })

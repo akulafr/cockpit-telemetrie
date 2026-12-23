@@ -12,6 +12,10 @@ on:
         description: Essayer la mise à jour automatique (quelques minutes de plus)
         type: boolean
         default: false
+      variante:
+        description: Nom d'une version d'essai, par exemple Grottes (vide = app normale)
+        type: string
+        default: ""
   push:
     branches: [main]
     paths-ignore: ["**.md", "docs/**"]   # un changement de doc ne recompile pas l'exe
@@ -39,6 +43,20 @@ jobs:
         run: |
           $version = (Get-Content app/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
           if ($env:TAG -ne "v$version") { throw "Tag $env:TAG, mais l'app est en version $version (app/src-tauri/tauri.conf.json)" }
+      # Une version d'essai a son titre, son nom de fichier et ses réglages à part, et ne se met pas à jour.
+      - name: Préparer la version d'essai
+        if: github.event_name == 'workflow_dispatch' && inputs.variante != ''
+        shell: pwsh
+        env:
+          VARIANTE: ${{ inputs.variante }}
+        run: |
+          if ($env:VARIANTE -cnotmatch '^[A-Za-z]{1,20}\z') { throw "Nom de version d'essai refusé : lettres sans accent seulement" }
+          $path = "app/src-tauri/tauri.conf.json"
+          $conf = Get-Content $path -Raw | ConvertFrom-Json
+          $conf.identifier += "-" + $env:VARIANTE.ToLower()
+          $conf | ConvertTo-Json -Depth 20 | Set-Content $path
+          "COCKPIT_VARIANTE=$env:VARIANTE" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          "SUFFIXE=-$env:VARIANTE" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -76,7 +94,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force paquet/licences | Out-Null
-          Copy-Item app/src-tauri/target/x86_64-pc-windows-msvc/release/cockpit-telemetrie.exe paquet/Cockpit-telemetrie.exe
+          Copy-Item app/src-tauri/target/x86_64-pc-windows-msvc/release/cockpit-telemetrie.exe "paquet/Cockpit-telemetrie$env:SUFFIXE.exe"
           # .txt ajouté pour que ces deux fichiers s'ouvrent d'un double-clic sous Windows
           Copy-Item LICENSE paquet/licences/LICENSE.txt
           Copy-Item NOTICE paquet/licences/NOTICE.txt
@@ -85,7 +103,7 @@ jobs:
           tar -tf Cockpit-telemetrie.zip
       - uses: actions/upload-artifact@v7
         with:
-          name: Cockpit-telemetrie
+          name: Cockpit-telemetrie${{ env.SUFFIXE }}
           path: paquet/
           if-no-files-found: error
       - name: Joindre le zip à la Release
@@ -97,7 +115,7 @@ jobs:
 
       # Après l'envoi de l'artefact : ces deux exe d'essai lisent une fausse page de Release locale et ne sont jamais livrés.
       - name: Essai de la mise à jour automatique
-        if: github.event_name == 'workflow_dispatch' && inputs.essai_maj
+        if: github.event_name == 'workflow_dispatch' && inputs.essai_maj && inputs.variante == ''
         shell: pwsh
         env:
           COCKPIT_MAJ_API: http://127.0.0.1:8499/latest
