@@ -222,6 +222,10 @@ mod tests {
         assert!(select(release("v1.3.0", ZIP_NAME, d), &cur).is_none());
         assert!(select(release("v1.2.0", ZIP_NAME, d), &cur).is_none());
         assert!(select(release("essai", ZIP_NAME, d), &cur).is_none());
+        // un exe d'essai passe à la version finale, jamais à la précédente
+        let test = Version::parse("1.4.0-essai.1").unwrap();
+        assert!(select(release("v1.4.0", ZIP_NAME, d), &test).is_some());
+        assert!(select(release("v1.3.1", ZIP_NAME, d), &test).is_none());
         // zip pas encore joint, ou sans empreinte
         assert!(select(release("v1.4.0", "Cockpit-telemetrie.exe", d), &cur).is_none());
         assert!(select(release("v1.4.0", ZIP_NAME, None), &cur).is_none());

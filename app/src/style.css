@@ -263,8 +263,8 @@ body[data-conn="stale"] .panel .body, body[data-conn="stale"] .panel .qt, body[d
 body[data-conn="off"] .scroll, body[data-conn="wait"] .scroll { opacity: 0.35; }
 
 /* ── Écran de connexion */
-.overlay { position: fixed; inset: 0; background: rgba(2, 6, 10, 0.8); display: grid; place-items: center; backdrop-filter: blur(3px); }
-.card { width: min(520px, 92vw); background: #08131c; border: 1px solid var(--line2); padding: 26px 28px; display: flex; flex-direction: column; gap: 14px;
+.overlay { position: fixed; z-index: 45; inset: 0; background: rgba(2, 6, 10, 0.8); display: grid; place-items: center; backdrop-filter: blur(3px); }
+.card { width: min(520px, 92vw); max-height: 98vh; overflow-y: auto; background: #08131c; border: 1px solid var(--line2); padding: 26px 28px; display: flex; flex-direction: column; gap: 14px;
   clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%, 0 16px); }
 .card h1 { margin: 0; color: var(--cyan); letter-spacing: 0.14em; text-transform: uppercase; font-size: 24px; }
 .hint.unoff { color: #6f8799; font-size: 13px; }
@@ -278,6 +278,14 @@ input[type="checkbox"] { width: auto; accent-color: var(--cyan); }
 .pw { display: flex; gap: 6px; }
 .row { display: flex; gap: 10px; }
 .error { color: var(--red); min-height: 1em; font-size: 15px; }
+
+/* ── PC de jeu trouvés sur le réseau */
+.lan { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); }
+.lan[hidden], .lan [hidden] { display: none; }
+.lan .urls { margin: 0; }
+.lan .urls:empty { display: none; }
+.lan .peer { text-align: left; }
+.lan .peer small { opacity: 0.75; margin-left: 6px; }
 
 /* ── Partage réseau */
 #btn-share[data-s="on"] { color: var(--green); border-color: rgba(94, 227, 138, 0.5); }

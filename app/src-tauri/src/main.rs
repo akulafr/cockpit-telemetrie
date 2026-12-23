@@ -9,6 +9,7 @@
 mod catalog;
 mod gamecfg;
 mod grpc;
+mod lan;
 mod lang;
 mod maj;
 mod relay;
@@ -121,9 +122,10 @@ async fn share_start(
     latest: tauri::State<'_, LatestFrame>,
     port: u16,
     code: Option<String>,
+    id: String,
 ) -> Result<relay::RelayInfo, String> {
     let code = code.filter(|c| !c.is_empty()).unwrap_or_else(relay::new_code);
-    relay::start(relay.inner(), latest.inner(), port, code).await
+    relay::start(relay.inner(), latest.inner(), port, code, id).await
 }
 
 #[tauri::command]
@@ -140,6 +142,19 @@ async fn share_status(relay: tauri::State<'_, relay::SharedRelay>) -> Result<rel
 #[tauri::command]
 fn share_new_code() -> String {
     relay::new_code()
+}
+
+// ── Lecture du partage d'un autre PC ──
+
+/// PC du réseau local dont l'app partage sa télémétrie (environ 1,2 s).
+#[tauri::command]
+async fn lan_find(relay: tauri::State<'_, relay::SharedRelay>) -> Result<Vec<lan::Peer>, String> {
+    Ok(lan::find(relay::own_id(relay.inner()).await).await)
+}
+
+#[tauri::command]
+async fn lan_get(address: String, route: String, code: String) -> Result<lan::LanResponse, String> {
+    lan::get(&address, &route, &code).await
 }
 
 // ── Configuration du jeu (user.cfg) ──
@@ -231,7 +246,7 @@ fn main() {
         .manage(AutoConnect(parse_autoconnect()))
         .manage(relay::SharedRelay::default())
         .manage(maj::Pending::default())
-        .invoke_handler(tauri::generate_handler![connect, disconnect, get_latest_frame, toggle_console, get_autoconnect, get_field_catalog, share_start, share_stop, share_status, share_new_code, game_detect, game_cfg_read, game_cfg_write, game_new_passphrase, maj_check, maj_install, maj_restart, set_lang])
+        .invoke_handler(tauri::generate_handler![connect, disconnect, get_latest_frame, toggle_console, get_autoconnect, get_field_catalog, share_start, share_stop, share_status, share_new_code, lan_find, lan_get, game_detect, game_cfg_read, game_cfg_write, game_new_passphrase, maj_check, maj_install, maj_restart, set_lang])
         .setup(|app| {
             // Titre de la fenêtre suivi de la version réelle, par exemple « Cockpit télémétrie v1.3.0 ».
             if let Some(window) = app.get_webview_window("main") {

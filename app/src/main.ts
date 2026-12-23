@@ -911,7 +911,8 @@ function setupView(): void {
 // ───────────────────────── Relais réseau local ─────────────────────────
 // Deux côtés :
 //  - sur le PC (app Windows) : la fenêtre « Partage » démarre le relais natif (Rust, module relay.rs) ;
-//  - sur un téléphone ou une tablette : la page est servie par ce relais et lit /api/v1/frame avec le code.
+//  - sur un téléphone ou une tablette : la page est servie par ce relais et lit /api/v1/frame avec le code ;
+//  - sur un second PC : l'app trouve le relais sur le réseau (lan.rs) et le lit de la même façon, voir `remote`.
 // Toute l'API passe par relayFetch(), qui ajoute le code d'accès : une future version cliquable
 // y ajoutera simplement un appel du type relayFetch("/api/v1/action", { method: "POST", ... }),
 // à condition que /api/v1/info annonce "actions": true. Aucune action n'existe aujourd'hui.
@@ -920,8 +921,37 @@ const RELAY_CODE_KEY = "cockpit.relaycode";
 let relayCode = (() => { try { return localStorage.getItem(RELAY_CODE_KEY) ?? ""; } catch { return ""; } })();
 let relayBusy = false;
 let relayFailSince = 0;
+/** Change à chaque démarrage : une réponse en retard d'une connexion précédente est ignorée. */
+let relayRun = 0;
+
+/** PC de jeu lu par cette app sur le réseau local. `id` vide = adresse tapée à la main. */
+interface Peer { id: string; name: string; address: string; }
+interface Remote extends Peer { code: string; active: boolean; }
+const REMOTE_KEY = "cockpit.remote";
+let remote: Remote | null = null;
+/** Dernier PC utilisé, gardé pour ne pas redemander son code. */
+let savedRemote: Remote | null = (() => {
+  try {
+    const v = JSON.parse(localStorage.getItem(REMOTE_KEY) ?? "null");
+    return v && typeof v.address === "string" && typeof v.code === "string"
+      ? { id: String(v.id ?? ""), name: String(v.name ?? ""), address: v.address, code: v.code, active: !!v.active } : null;
+  } catch { return null; }
+})();
+function saveRemote(r: Remote): void {
+  savedRemote = r;
+  try { localStorage.setItem(REMOTE_KEY, JSON.stringify(r)); } catch { /* rien */ }
+}
+/** Retour à la connexion directe au jeu : le PC reste connu, mais ne sera pas rouvert au lancement. */
+function leaveRemote(): void {
+  remote = null;
+  if (savedRemote?.active) saveRemote({ ...savedRemote, active: false });
+}
 
 async function relayFetch(path: string, init: RequestInit = {}, code = relayCode): Promise<Response> {
+  if (remote) { // la page de l'app ne peut pas lire une autre adresse : c'est le programme natif qui le fait
+    const r = await invoke<{ status: number; body: string }>("lan_get", { address: remote.address, route: path.split("/").pop(), code });
+    return new Response(r.body, { status: r.status });
+  }
   const headers = new Headers(init.headers);
   headers.set("x-code", code);
   return fetch(path, { ...init, headers, cache: "no-store" });
@@ -942,7 +972,7 @@ function showCodeGate(on: boolean, error: Key | "" = ""): void {
 }
 
 function startRelayClient(): void {
-  mode = "relay"; lastFrameAt = 0; lastSeq = -1; relayFailSince = 0;
+  mode = "relay"; lastFrameAt = 0; lastSeq = -1; relayFailSince = 0; relayRun++;
   showLogin(false); showCodeGate(false);
   setStatus("wait", "Relais · en attente des données");
 }
@@ -950,30 +980,118 @@ function startRelayClient(): void {
 function relayTick(): void {
   if (relayBusy) return;
   relayBusy = true;
+  const run = relayRun;
+  const late = () => mode !== "relay" || run !== relayRun;
   relayFetch("/api/v1/frame").then(async (r) => {
+    if (late()) return;
     if (r.status === 401) { mode = "idle"; setStatus("off", "Code requis"); showCodeGate(true, "Le code a changé sur le PC."); return; }
     if (!r.ok) throw new Error(String(r.status));
     relayFailSince = 0;
     const f = (await r.json()) as TelemetryFrame | null;
-    if (acceptFrame(f)) setStatus("ok", "Relais · en direct");
+    if (late()) return;
+    if (acceptFrame(f)) { if (remote) setStatus("ok", "{0} · en direct", remote.name); else setStatus("ok", "Relais · en direct"); }
     else if (performance.now() - lastFrameAt > STALE_MS) {
       setStatus("stale", f ? "Aucune donnée récente (jeu en menu, ou app PC déconnectée)" : "Le PC n'est pas connecté au jeu");
     }
-  }).catch(() => {
+  }).catch(async () => {
+    if (late()) return;
     if (!relayFailSince) relayFailSince = performance.now();
-    if (performance.now() - relayFailSince > 2000) setStatus("wait", "PC injoignable, nouvel essai…");
-  }).finally(() => { window.setTimeout(() => { relayBusy = false; }, 80); }); // ~10 trames/s sur le réseau
+    if (performance.now() - relayFailSince < 2000) return;
+    setStatus("wait", "PC injoignable, nouvel essai…");
+    await followRemote();
+  }).finally(() => { window.setTimeout(() => { relayBusy = false; }, relayFailSince ? 500 : 80); }); // ~10 trames/s sur le réseau
+}
+
+// Côté second PC : recherche et choix du PC de jeu
+
+const findPeers = () => invoke<Peer[]>("lan_find").catch(() => [] as Peer[]);
+
+/** Le PC de jeu ne répond plus : sa box lui a peut-être donné une autre adresse. */
+async function followRemote(): Promise<void> {
+  const r = remote;
+  if (!r?.id) return;
+  const now = (await findPeers()).find((p) => p.id === r.id);
+  if (remote !== r || !now || now.address === r.address) return;
+  remote = { ...r, address: now.address, name: now.name };
+  if (savedRemote?.active) saveRemote(remote);
+}
+
+function showPeers(peers: Peer[]): void {
+  $("lan-list").replaceChildren(...peers.map((p) => {
+    const b = document.createElement("button"), where = document.createElement("small");
+    b.type = "button"; b.className = "peer";
+    b.textContent = t("PC de jeu trouvé : {0}", p.name);
+    where.textContent = p.address;
+    b.append(where);
+    b.addEventListener("click", () => openRemote(p));
+    return b;
+  }));
+}
+
+/** Cherche tant que l'écran de connexion est affiché. */
+async function searchPeers(): Promise<void> {
+  let shownPeers = "", misses = 0;
+  for (;;) {
+    if (!$("login").hidden && !document.hidden) {
+      const peers = await findPeers();
+      misses = peers.length ? 0 : misses + 1;
+      const key = lang() + JSON.stringify(peers);
+      // Une recherche sans réponse peut être un paquet perdu : on n'efface la liste qu'à la deuxième.
+      if (key !== shownPeers && (peers.length || misses > 1)) { shownPeers = key; showPeers(peers); }
+    }
+    await new Promise((r) => window.setTimeout(r, 2000));
+  }
+}
+
+async function openRemote(p: Peer): Promise<void> {
+  await disconnect();
+  const known = savedRemote && (p.id ? savedRemote.id === p.id : savedRemote.address === p.address) ? savedRemote.code : "";
+  remote = { ...p, code: known, active: true };
+  relayCode = known;
+  say("login-error", "");
+  const st = await probeRelay();
+  if (st === 200) { acceptRemote(); return; }
+  if (st === null) { remote = null; say("login-error", "PC injoignable. L'app est-elle ouverte, avec le partage actif ?"); return; }
+  showLogin(false); setStatus("off", "Code requis");
+  showCodeGate(true, st === 429 ? "Trop d'essais. Attends une minute." : "");
+}
+
+/** Le code est bon : on le retient (si « Se souvenir » est coché) et on lit le PC de jeu. */
+function acceptRemote(): void {
+  if (!remote) return;
+  remote.code = relayCode;
+  if ($<HTMLInputElement>("in-remember").checked) saveRemote(remote);
+  startRelayClient();
+}
+
+function setupRemote(): void {
+  if (!IS_TAURI) return;
+  $("lan").hidden = false;
+  $("code-back").hidden = false;
+  $("lan-manual").addEventListener("click", () => { $("lan-form").hidden = false; $("lan-addr").focus(); });
+  const open = () => {
+    let address = $<HTMLInputElement>("lan-addr").value.trim().replace(/^http:\/\//i, "").replace(/\/.*$/, "");
+    if (!address.includes(":")) address += ":8420";
+    if (!/^\d{1,3}(\.\d{1,3}){3}:\d{1,5}$/.test(address)) { say("login-error", "Adresse attendue : celle affichée dans Partage, par exemple 192.168.1.20:8420."); return; }
+    openRemote({ id: "", name: address, address });
+  };
+  $("lan-open").addEventListener("click", open);
+  $("lan-addr").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); open(); } });
+  $("code-back").addEventListener("click", () => { showCodeGate(false); leaveRemote(); showLogin(true); });
+  searchPeers();
 }
 
 // Côté PC : réglages du partage
 const SHARE_KEY = "cockpit.share";
-interface ShareCfg { enabled: boolean; port: number; code: string; }
-interface RelayInfo { running: boolean; port: number; code: string; urls: string[]; }
+interface ShareCfg { enabled: boolean; port: number; code: string; id: string; }
+interface RelayInfo { running: boolean; port: number; code: string; urls: string[]; name: string; discoverable: boolean; }
+/** Identifiant aléatoire de cette app, annoncé aux autres PC : il leur permet de la retrouver si son adresse change. */
+const newShareId = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, "0")).join("");
 let share: ShareCfg = (() => {
   try {
     const v = JSON.parse(localStorage.getItem(SHARE_KEY) ?? "{}");
-    return { enabled: !!v.enabled, port: Number(v.port) || 8420, code: typeof v.code === "string" ? v.code : "" };
-  } catch { return { enabled: false, port: 8420, code: "" }; }
+    return { enabled: !!v.enabled, port: Number(v.port) || 8420, code: typeof v.code === "string" ? v.code : "", id: /^[0-9a-f]{16}$/.test(v.id) ? v.id : newShareId() };
+  } catch { return { enabled: false, port: 8420, code: "", id: newShareId() }; }
 })();
 function saveShare(): void { try { localStorage.setItem(SHARE_KEY, JSON.stringify(share)); } catch { /* rien */ } }
 
@@ -986,6 +1104,8 @@ function showShareInfo(info: RelayInfo | null, error = ""): void {
   say("btn-share", info?.running ? "Partagé" : "Partage");
   $("sh-live").hidden = !info?.running;
   if (info?.running) {
+    if (info.discoverable) say("sh-lan", "Sur un autre PC : ouvre l'app, ce PC apparaît dans l'écran de connexion sous le nom « {0} ».", info.name);
+    else say("sh-lan", "Sur un autre PC, il faudra taper l'adresse ci-dessus : un autre programme occupe le port de recherche (UDP 8420).");
     const urls = info.urls.length ? info.urls : [t("http://<adresse-du-PC>:{0}", info.port)];
     const pick = (url: string) => {
       $("sh-urls").innerHTML = urls.map((u) => `<button type="button" class="url" data-s="${u === url ? "on" : ""}" data-url="${escapeHtml(u)}">${escapeHtml(u)}</button>`).join("");
@@ -1006,7 +1126,7 @@ async function shareApply(): Promise<void> {
   if (!share.enabled) { await invoke("share_stop").catch(() => {}); showShareInfo(null); return; }
   if (!share.code) share.code = await invoke<string>("share_new_code");
   saveShare();
-  try { showShareInfo(await invoke<RelayInfo>("share_start", { port: share.port, code: share.code })); }
+  try { showShareInfo(await invoke<RelayInfo>("share_start", { port: share.port, code: share.code, id: share.id })); }
   catch (e) { share.enabled = false; saveShare(); showShareInfo(null, String(e)); }
 }
 
@@ -1216,6 +1336,7 @@ function showLogin(on: boolean, error: Key | "" = ""): void {
 async function connect(): Promise<void> {
   if (!IS_TAURI) { startDemo(); return; }
   window.clearTimeout(retryTimer);
+  leaveRemote();
   mode = "connecting";
   setStatus("wait", "Connexion à {0}…", settings.address);
   try {
@@ -1339,7 +1460,7 @@ async function main(): Promise<void> {
     say("btn-show", i.type === "password" ? "Voir" : "Cacher");
   });
   $("btn-settings").addEventListener("click", async () => {
-    if (mode === "relay" || !$("codegate").hidden) { mode = "idle"; showCodeGate(true); return; }
+    if (!IS_TAURI && (mode === "relay" || !$("codegate").hidden)) { mode = "idle"; showCodeGate(true); return; }
     await disconnect(); showLogin(true);
   });
   $("code-form").addEventListener("submit", async (ev) => {
@@ -1351,10 +1472,12 @@ async function main(): Promise<void> {
     if (r.status === 429) { say("code-error", "Trop d'essais. Attends une minute."); return; }
     if (r.status !== 200) { say("code-error", "Code incorrect."); return; }
     relayCode = code;
+    if (remote) { acceptRemote(); return; }
     try { localStorage.setItem(RELAY_CODE_KEY, code); } catch { /* rien */ }
     startRelayClient();
   });
   setupShare();
+  setupRemote();
   setupGame();
   autoUpdate().catch(() => {});
   $("btn-lic").addEventListener("click", async () => {
@@ -1364,8 +1487,9 @@ async function main(): Promise<void> {
   $("lic-close").addEventListener("click", () => { $("lic").hidden = true; });
 
   // Adresse passée en ligne de commande (--endpoint, --host, --port ou --connect) : elle prime.
+  let auto: string | null = null;
   if (IS_TAURI) {
-    const auto = await invoke<string | null>("get_autoconnect").catch(() => null);
+    auto = await invoke<string | null>("get_autoconnect").catch(() => null);
     if (auto) settings.address = auto;
   }
   const params = new URLSearchParams(location.search);
@@ -1387,6 +1511,7 @@ async function main(): Promise<void> {
     }
   }
   if (params.has("demo") || !IS_TAURI) startDemo();
+  else if (savedRemote?.active && !auto) { remote = savedRemote; relayCode = remote.code; startRelayClient(); }
   else if (settings.passphrase && settings.remember) { showLogin(false); connect(); }
   else showLogin(true);
 
