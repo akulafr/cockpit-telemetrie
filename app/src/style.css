@@ -170,6 +170,20 @@ h3 .tag { margin-left: 4px; }
 .rails [data-panel="nav"] { grid-area: 1 / 3; }
 .rails [data-panel="perso"] { grid-area: 2 / 3; }
 .rails [data-panel="nav"][hidden] ~ [data-panel="perso"] { grid-row: 1 / span 2; }
+/* Panneaux plus bas que leur contenu (poignée tirée vers le haut) : le titre reste, le contenu défile */
+.clip .panel { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.clip .panel[hidden] { display: none; }
+.clip .inner { flex: 1; min-height: 0; margin-right: -8px; padding: 0 8px 14px 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line2) transparent;
+  mask-image: linear-gradient(#000 calc(100% - 18px), transparent); }
+.grid.clip:not(.nest) { grid-template-rows: minmax(0, 1fr); }
+/* Poignées entre les panneaux et la carte : zone de prise large, trait fin */
+.grip { position: absolute; z-index: 3; display: grid; place-items: center; touch-action: none; outline: none; }
+.grip[data-side="top"] { height: 14px; transform: translateY(-50%); cursor: ns-resize; }
+.grip:not([data-side="top"]) { width: 14px; transform: translateX(-50%); cursor: ew-resize; }
+.grip::before { content: ""; width: 64px; height: 4px; border-radius: 2px; background: var(--line2); transition: background 0.15s, box-shadow 0.15s; }
+.grip:not([data-side="top"])::before { width: 4px; height: 64px; }
+.grip:hover::before, .grip:focus-visible::before, .grip[data-drag]::before { background: var(--cyan); box-shadow: 0 0 10px var(--cyan); }
+@media (pointer: coarse) { .grip[data-side="top"] { height: 32px; } .grip:not([data-side="top"]) { width: 32px; } }
 .mapsec { position: relative; margin: 0 14px 14px; overflow: hidden; border: 1px solid var(--line); box-sizing: border-box; }
 .grid[hidden] + .mapsec { margin-top: 14px; }
 .scroll:has(.grid[hidden]) .mapsec, body.mapfull .mapsec { height: calc(100% - 28px) !important; margin: 14px; }

@@ -64,6 +64,7 @@ and ground locations when you zoom in. The map follows your position and switche
 - **In deep space**, only the system is known: the map says so and does not place you at random.
 - **Moving around**: drag the map. Clicking a location shows its card (distance to the star and distance from you);
   on a planet or moon, the view also moves closer.
+- **Out of view**: a "YOU" arrow at the edge of the map shows your direction and distance; clicking it centers on you.
 - **Buttons**: **Follow** centers on you again, **System** shows the whole system, **Places ▾** filters ground locations,
   **⛶** makes the map fill the window.
 - **Data**: positions extracted from the game files by the community
@@ -120,7 +121,7 @@ extract it: it contains the exe and the license texts. The exe runs on its own, 
 **Automatic updates** (from 1.3.0): at each launch, the app checks for a newer Release. If there is one, it downloads
 the zip, verifies its checksum, replaces the exe and the license texts in its folder, then restarts by itself. If you have already
 started using it, it offers to restart instead of doing it on its own.
-The window title shows the current version (e.g. "Cockpit Telemetry v1.3.0").
+The window title shows the current version (e.g. "Cockpit Telemetry v1.3.1").
 Offline, or if GitHub does not respond, it starts normally and tries again next time.
 To turn this off: on the connection screen, untick "Update the app automatically at launch". The app must be in a
 folder you can write to (Desktop, Documents, etc.), not in `Program Files`. Versions 1.1.0 and 1.2.0 do not have this feature:
@@ -143,6 +144,8 @@ Windows SmartScreen may warn that the exe is not signed: "More info" > "Run anyw
 - At first launch, paste the passphrase. With "Remember", the app then reconnects by itself,
   and retries every 3 s until the game is running.
 - **Half screen:** place the window with `Win + ←` or `Win + →`. The app remembers its size and position.
+- **Map size**: drag the handle between the panels and the map, with the mouse or a finger. The panels adapt to the space left
+  and the size is remembered. Double-click the handle (or the AUTO button) to go back to the automatic size.
 - **Auto zoom** (AUTO button): the interface chooses the number of columns and the size to fill the window
   without scrolling. `Ctrl + wheel` or `Ctrl +` / `Ctrl −` to adjust by hand, `Ctrl 0` to go back to auto.
 - **Auto** (on by default): on foot, Ship is hidden; it comes back when you board a ship

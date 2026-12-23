@@ -64,6 +64,7 @@ et lieux au sol au zoom. La carte suit ta position et bascule toute seule sur le
 - **Dans l'espace profond**, seul le système est connu : la carte l'indique et ne te place pas au hasard.
 - **Se déplacer** : fais glisser la carte. Un clic sur un lieu affiche sa fiche (distance à l'étoile et distance de toi) ;
   sur une planète ou une lune, la vue s'en rapproche aussi.
+- **Hors du cadre** : une flèche « TOI » au bord de la carte indique ta direction et la distance ; un clic dessus te recentre.
 - **Boutons** : **Suivre** recentre sur toi, **Système** montre tout le système, **Lieux ▾** filtre les lieux au sol,
   **⛶** met la carte sur toute la fenêtre.
 - **Données** : positions extraites des fichiers du jeu par la communauté
@@ -120,7 +121,7 @@ extrais-le : il contient l'exe et les textes de licence. L'exe fonctionne seul, 
 **Mises à jour automatiques** (à partir de la 1.3.0) : à chaque lancement, l'app regarde s'il existe une Release plus
 récente. Si oui, elle télécharge le zip, vérifie son empreinte, remplace l'exe et les textes de licence dans son dossier,
 puis redémarre toute seule. Si tu as déjà commencé à t'en servir, elle te propose de redémarrer au lieu de le faire d'office.
-Le titre de la fenêtre indique la version en cours (ex. « Cockpit télémétrie v1.3.0 »).
+Le titre de la fenêtre indique la version en cours (ex. « Cockpit télémétrie v1.3.1 »).
 Hors ligne, ou si GitHub ne répond pas, elle se lance normalement et réessaie la fois suivante.
 Pour désactiver : écran de connexion, décoche « Mettre l'app à jour automatiquement au lancement ». L'app doit être dans un
 dossier où tu peux écrire (Bureau, Documents, etc.), pas dans `Program Files`. Les versions 1.1.0 et 1.2.0 n'ont pas cette fonction :
@@ -144,6 +145,8 @@ Windows SmartScreen peut avertir que l'exe n'est pas signé : « Informations co
 - Au premier lancement, colle la phrase de passe. Avec « Se souvenir », l'app se reconnecte seule ensuite,
   et réessaie toutes les 3 s tant que le jeu n'est pas lancé.
 - **Demi-écran :** place la fenêtre avec `Win + ←` ou `Win + →`. L'app retient sa taille et sa position.
+- **Taille de la carte** : glisse la poignée entre les panneaux et la carte, à la souris ou au doigt. Les panneaux s'adaptent à la place
+  restante et la taille est mémorisée. Double-clic sur la poignée (ou bouton AUTO) pour revenir à la taille automatique.
 - **Zoom auto** (bouton AUTO) : l'interface choisit le nombre de colonnes et la taille pour remplir la fenêtre
   sans défilement. `Ctrl + molette` ou `Ctrl +` / `Ctrl −` pour régler à la main, `Ctrl 0` pour revenir en auto.
 - **Auto** (activé par défaut) : à pied, Vaisseau se masque ; il revient quand tu montes à bord
