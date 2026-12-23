@@ -17,6 +17,7 @@ mod types;
 use std::sync::Arc;
 #[cfg_attr(not(windows), allow(unused_imports))]
 use std::sync::atomic::{AtomicBool, Ordering};
+use tauri::Manager;
 use tokio::sync::Mutex;
 
 use grpc::{GrpcClient, LatestFrame, SharedGrpcClient};
@@ -221,6 +222,13 @@ fn main() {
         .manage(AutoConnect(parse_autoconnect()))
         .manage(relay::SharedRelay::default())
         .manage(maj::Pending::default())
+        .setup(|app| {
+            // Titre de la fenêtre suivi de la version réelle, par exemple « Cockpit télémétrie v1.3.0 ».
+            if let Some(window) = app.get_webview_window("main") {
+                window.set_title(&format!("{} v{}", window.title()?, app.package_info().version))?;
+            }
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![connect, disconnect, get_latest_frame, toggle_console, get_autoconnect, get_field_catalog, share_start, share_stop, share_status, share_new_code, game_detect, game_cfg_read, game_cfg_write, game_new_passphrase, maj_check, maj_install, maj_restart])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

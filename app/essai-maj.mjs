@@ -28,6 +28,9 @@ const release = (tag, digest = zipSha, name = "Cockpit-telemetrie.zip") =>
 const IMAGE = "cockpit-essai.exe";
 const running = () => execFileSync("tasklist", ["/FI", `IMAGENAME eq ${IMAGE}`, "/FO", "CSV", "/NH"], { encoding: "utf8" })
   .split("\n").filter((l) => l.includes(IMAGE)).length;
+/** Titre de la fenêtre, lu par Windows (dernière colonne de tasklist /V). */
+const title = () => execFileSync("tasklist", ["/V", "/FI", `IMAGENAME eq ${IMAGE}`, "/FO", "CSV", "/NH"], { encoding: "latin1" })
+  .trim().split('","').pop().replace(/"$/, "");
 async function until(test, ms) {
   for (const end = Date.now() + ms; Date.now() < end; await wait(500)) if (test()) return true;
   return test();
@@ -50,6 +53,8 @@ async function scenario(title, response, check) {
 const unchanged = (asked) => async (exe, dir) => {
   if (asked) expect("l'app a interrogé la page des Releases", await until(() => checks > 0, 30000));
   await wait(asked ? 6000 : 12000);
+  if (!asked) console.log(`  titre : ${title()}`);
+  expect("le titre de la fenêtre donne la version", / v\d+\.\d+\.\d+$/.test(title()) && !title().endsWith("v99.0.0"));
   expect("l'app reste ouverte", running() === 1);
   expect("l'exe n'a pas changé, aucun fichier en trop", sha(exe) === oldSha && readdirSync(dir).length === 1);
 };
@@ -60,6 +65,7 @@ const updated = async (exe, dir) => {
   expect("l'app a redémarré seule sur la nouvelle version", await until(() => checks >= 2, 30000));
   expect("l'ancien exe est supprimé", await until(() => !existsSync(`${exe}.ancien`), 15000));
   await wait(6000);
+  expect("le titre donne la nouvelle version", title().endsWith(" v99.0.0"));
   expect("une seule app ouverte, un seul téléchargement (pas de boucle)", running() === 1 && downloads === 1);
 };
 
