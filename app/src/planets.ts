@@ -44,7 +44,7 @@ const LOOKS: Record<string, Look> = {
   Vuur: { type: "rock", ramp: ["#401c18", "#6c302a", "#94503e", "#b87c60"], craters: 0.6, air: "#f08060" },
   Terminus: { type: "rock", ramp: ["#3c4438", "#606c54", "#8c9478", "#b8bca0"], craters: 0.4, clouds: 0.25, air: "#a8c890" },
   // Nyx
-  "Nyx I": { type: "rock", ramp: ["#40403c", "#68685c", "#8c9078", "#b0b498"], sea: [0.2, "#304850"], clouds: 0.25, air: "#a0c0c8" },
+  "Nyx I": { type: "rock", ramp: ["#40403c", "#68685c", "#8c9078", "#b0b498"], clouds: 0.25, air: "#a0c0c8" },
   "Nyx II": { type: "gas", ramp: ["#a08c48", "#c4b064", "#dccc8c", "#b09c58"], air: "#e8dc90" },
   "Nyx III": { type: "gas", ramp: ["#5c88b0", "#84b0cc", "#acd0e0", "#6c98c0"], air: "#a0d8ff" },
 };
