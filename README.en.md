@@ -139,6 +139,8 @@ Windows SmartScreen may warn that the exe is not signed: "More info" > "Run anyw
 - At first launch, paste the passphrase. With "Remember", the app then reconnects by itself,
   and retries every 3 s until the game is running.
 - **Half screen:** place the window with `Win + ←` or `Win + →`. The app remembers its size and position.
+- **Map size**: drag the handle between the panels and the map, with the mouse or a finger. The panels adapt to the space left
+  and the size is remembered. Double-click the handle (or the AUTO button) to go back to the automatic size.
 - **Auto zoom** (AUTO button): the interface chooses the number of columns and the size to fill the window
   without scrolling. `Ctrl + wheel` or `Ctrl +` / `Ctrl −` to adjust by hand, `Ctrl 0` to go back to auto.
 - **Auto** (on by default): on foot, Ship is hidden; it comes back when you board a ship

@@ -179,7 +179,7 @@ function setupIconTips(): void {
   $("grid").addEventListener("pointerover", (e) => { if (e.pointerType === "mouse") open(e.target); });
   $("grid").addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") hide(); });
   $("grid").addEventListener("click", (e) => { if (open(e.target)) timer = window.setTimeout(hide, 2500); });
-  $("scroll").addEventListener("scroll", hide, { passive: true });
+  $("scroll").addEventListener("scroll", hide, { passive: true, capture: true });
 }
 
 const meter = (k: string, label: Key) =>
@@ -190,6 +190,7 @@ function buildPanels(): void {
   $("grid").innerHTML = `
   <section class="panel" data-panel="vaisseau">
     <h2>${t("Vaisseau")} <small data-k="shp.type" class="tag"></small><small data-k="flt.mode" class="tag"></small></h2>
+    <div class="inner">
     <div class="empty" data-k="shp.empty">${t("Aucun vaisseau")}</div>
     <div class="body ship" data-k="shp.body" hidden>
       <div class="flight half" data-k="flt.body" hidden><div>
@@ -216,10 +217,12 @@ function buildPanels(): void {
         <div class="icos">${icons(POWER, "pwr", "sys")}</div></div>
       </div>
     </div>
+    </div>
   </section>
 
   <section class="panel" data-panel="nav">
     <h2>${t("Navigation")}</h2>
+    <div class="inner">
     <div class="loc">
       <div class="crumbs" data-k="nav.crumbs">${t("Position inconnue")}</div>
       <div class="chips"><span class="chip" data-k="nav.armistice">${DASH}</span><span class="chip ghostchip" data-k="nav.juris"></span></div>
@@ -239,10 +242,12 @@ function buildPanels(): void {
       ${meter("ctr.prog", "Objectifs")}
       <div class="cells two">${cell("ctr.time", "Temps restant")}${cell("ctr.state", "État")}</div>
     </div>
+    </div>
   </section>
 
   <section class="panel" data-panel="perso">
     <h2>${t("Personnage")} <small class="tag" data-k="act.loco">${DASH}</small></h2>
+    <div class="inner">
     <div class="empty" data-k="act.empty">${t("Personnage absent")}</div>
     <div class="body" data-k="act.body" hidden>
       <div class="pilot"><b data-k="act.name">${DASH}</b><span class="stars" data-k="act.crime"></span></div>
@@ -254,6 +259,7 @@ function buildPanels(): void {
         ${cell("act.atmo", "Atmosphère")}${cell("act.drunk", "Intoxication")}${cell("act.role", "Rôle")}
       </div>
       <div class="seat" data-k="act.seat"></div>
+    </div>
     </div>
   </section>`;
   nodes.clear();
@@ -532,15 +538,27 @@ const PANELS = [["vaisseau", "Vaisseau"], ["nav", "Nav"], ["perso", "Perso"], ["
 const VIEW_KEY = "cockpit.view";
 // hidden = panneaux masqués à la main ; autoVehicle = masquer Vaisseau quand on n'est pas à bord.
 // v 2 : Vol et Vaisseau ne font plus qu'un panneau.
-interface View { v: 2; hidden: string[]; zoom: number | null; autoVehicle: boolean; mapFull?: boolean; } // zoom null = automatique
+interface View { v: 2; hidden: string[]; zoom: number | null; autoVehicle: boolean; mapFull?: boolean; split: Split; } // zoom null = automatique
+// Taille de la carte choisie avec la poignée, une par disposition : part de la hauteur pour "below",
+// zoom des panneaux pour "nest" et "rails" (la carte prend le reste). Absent = automatique.
+// nestRow : part de la hauteur laissée à la première rangée de "nest", quand le zoom ne suffit plus.
+type Split = { below?: number; nest?: number; nestRow?: number; rails?: number };
+function readSplit(v: unknown): Split {
+  const out: Split = {};
+  for (const k of ["below", "nest", "nestRow", "rails"] as const) {
+    const n = (v as Record<string, unknown> | null | undefined)?.[k];
+    if (typeof n === "number" && n > 0 && n < 3) out[k] = n;
+  }
+  return out;
+}
 let view: View = (() => {
   try {
     const v = JSON.parse(localStorage.getItem(VIEW_KEY) ?? "{}");
     let hidden: string[] = Array.isArray(v.hidden) ? v.hidden : [];
     // Ancien réglage : le panneau commun n'est masqué que si les deux l'étaient.
     if (v.v !== 2) hidden = hidden.filter((id) => id !== "vol" && (id !== "vaisseau" || hidden.includes("vol")));
-    return { v: 2, hidden, zoom: typeof v.zoom === "number" ? v.zoom : null, autoVehicle: v.autoVehicle !== false, mapFull: !!v.mapFull };
-  } catch { return { v: 2, hidden: [], zoom: null, autoVehicle: true }; }
+    return { v: 2, hidden, zoom: typeof v.zoom === "number" ? v.zoom : null, autoVehicle: v.autoVehicle !== false, mapFull: !!v.mapFull, split: readSplit(v.split) };
+  } catch { return { v: 2, hidden: [], zoom: null, autoVehicle: true, split: {} }; }
 })();
 
 // État « à bord » retenu pour le mode Auto (mis à jour avec un délai pour éviter les clignotements).
@@ -608,8 +626,9 @@ let currentZoom = 1;
 function setZoom(z: number): void {
   currentZoom = Math.floor(Math.max(ZMIN, Math.min(ZMAX, z)) * 100) / 100;
   $("grid").style.setProperty("zoom", String(currentZoom));
-  $("btn-zoom").textContent = `${view.zoom == null ? `${t("AUTO")} ` : ""}${percent(String(Math.round(currentZoom * 100)))}`;
-  $("btn-zoom").dataset.s = view.zoom == null ? "on" : "off";
+  const auto = view.zoom == null && view.split[place] == null;
+  $("btn-zoom").textContent = `${auto ? `${t("AUTO")} ` : ""}${percent(String(Math.round(currentZoom * 100)))}`;
+  $("btn-zoom").dataset.s = auto ? "on" : "off";
 }
 // La grille est zoomée, pas la zone qui défile : on compare la hauteur affichée de la grille à la fenêtre.
 let reserve = 0; // hauteur gardée pour la carte, sous les panneaux
@@ -621,15 +640,17 @@ function overflows(): boolean {
 //  - "nest"  : fenêtre étroite (demi-écran 16:9) : Vaisseau et Navigation en haut, Personnage à gauche de la carte ;
 //  - "rails" : fenêtre très large : Vaisseau à gauche, Navigation et Personnage à droite, carte au centre sur toute la hauteur.
 type Place = "below" | "nest" | "rails";
-const COL_MIN = 340, RAIL = 390, GAP = 14, MAP_MIN = 300;
+const COL_MIN = 340, RAIL = 390, GAP = 14, MAP_MIN = 300, MAP_LOW = 240, PANEL_LOW = 150;
+const Z_AUTO = 0.85, Z_LOW = 0.75; // plus petit zoom choisi seul, et plus petit zoom accepté avec la poignée
 let place: Place = "below";
 function setPlace(p: Place): void {
   place = p;
   const g = $("grid");
   g.classList.toggle("nest", p === "nest"); g.classList.toggle("rails", p === "rails");
   g.classList.toggle("duo", p === "nest");
-  g.style.minHeight = "";
-  if (p !== "below") g.style.gridTemplateColumns = p === "nest" ? "repeat(3, minmax(0, 1fr))" : `${RAIL}px minmax(0, 1fr) ${RAIL}px`;
+  g.style.minHeight = g.style.height = g.style.gridTemplateRows = "";
+  g.classList.remove("clip");
+  if (p !== "below") g.style.gridTemplateColumns = p === "nest" ? `${COL_MIN}px minmax(0, 1fr) calc((100% - ${2 * GAP}px) / 3)` : `${RAIL}px minmax(0, 1fr) ${RAIL}px`;
 }
 function setCols(c: number): void {
   setPlace("below");
@@ -638,36 +659,63 @@ function setCols(c: number): void {
 }
 /** Largeur du panneau Vaisseau, en colonnes : deux avec les données de vol à côté, sinon une. */
 const shipUnits = (): number => (aboard.vehicle && aboard.flight ? 2 : 1);
-/** Plus grand zoom entre 0,85 et zCap qui tient sans défilement ; null si 0,85 déborde déjà. */
-function largestZoom(zCap: number): number | null {
-  if (zCap < 0.85) return null;
-  setZoom(0.85);
+/** Plus grand zoom entre `low` et zCap qui tient sans défilement ; null si `low` déborde déjà. */
+function largestZoom(zCap: number, low: number): number | null {
+  if (zCap < low) return null;
+  setZoom(zCap);
+  if (!overflows()) return zCap;
+  setZoom(low);
   if (overflows()) return null;
-  let lo = 0.85, hi = zCap;
+  let lo = low, hi = zCap;
   for (let i = 0; i < 7; i++) { const mid = (lo + hi) / 2; setZoom(mid); if (overflows()) hi = mid; else lo = mid; }
   return lo;
 }
 /** Bandeau : meilleur nombre de colonnes (1 à n, au moins 340 px chacune). Si rien ne tient, celui qui déborde le moins. */
-function bestLayout(n: number, W: number): { c: number; z: number; fits: boolean } {
-  let best = { c: 1, z: 0.85, fits: false }, ratio = Infinity;
+function bestLayout(n: number, W: number, low = Z_AUTO): { c: number; z: number; fits: boolean } {
+  let best = { c: 1, z: low, fits: false }, ratio = Infinity;
   for (let c = 1; c <= n; c++) {
     const zCap = Math.min(1.8, W / (c * COL_MIN + (c - 1) * GAP));
-    if (zCap < 0.85) break;
+    if (zCap < low) break;
     setCols(c);
-    const z = largestZoom(zCap);
+    const z = largestZoom(zCap, low);
     if (z != null) { if (!best.fits || z > best.z) best = { c, z, fits: true }; continue; }
     const h = $("grid").getBoundingClientRect().height;
-    if (!best.fits && h < ratio) { best = { c, z: 0.85, fits: false }; ratio = h; }
+    if (!best.fits && h < ratio) { best = { c, z: low, fits: false }; ratio = h; }
   }
   return best;
 }
 /** Essaie une disposition où la carte est à côté des panneaux. `zoom` imposé, ou null pour le chercher. */
-function tryBeside(p: Place, zCap: number, zoom: number | null): boolean {
+function tryBeside(p: "nest" | "rails", zCap: number, zoom: number | null): boolean {
   setPlace(p); reserve = 0;
   if (zoom != null) { setZoom(zoom); return zoom <= zCap && !overflows(); }
-  const z = largestZoom(zCap);
+  // Taille choisie à la poignée : une limite de plus, à laquelle les panneaux peuvent descendre sous le zoom automatique.
+  const wish = view.split[p];
+  const z = wish == null ? largestZoom(zCap, Z_AUTO) : largestZoom(Math.max(Z_LOW, Math.min(zCap, wish)), Z_LOW);
   if (z != null) setZoom(z);
-  return z != null;
+  if (z == null) return false;
+  if (p === "nest" && view.split.nestRow != null) {
+    const h = Math.max(PANEL_LOW, view.split.nestRow * $("scroll").clientHeight);
+    if (h < document.querySelector<HTMLElement>('[data-panel="nav"]')!.getBoundingClientRect().height) {
+      $("grid").style.gridTemplateRows = `${h / currentZoom}px minmax(0, 1fr)`;
+      $("grid").classList.add("clip");
+    }
+  }
+  return true;
+}
+/**
+ * Bandeau à la hauteur choisie avec la poignée : les panneaux rétrécissent jusqu'à Z_LOW, encore lisible.
+ * Plus bas, ils gardent cette taille et leur contenu défile. Faux si la fenêtre est trop étroite pour une seule rangée.
+ */
+function stripAt(share: number, n: number, W: number, H: number): boolean {
+  reserve = Math.max(MAP_LOW + GAP, Math.min(H - PANEL_LOW, share * H));
+  const best = bestLayout(n, W, Z_LOW), oneRow = W >= Z_LOW * (n * COL_MIN + (n - 1) * GAP);
+  if (!best.fits && !oneRow) return false;
+  setCols(best.fits ? best.c : n); setZoom(best.z);
+  if (!best.fits) {
+    $("grid").classList.add("clip");
+    $("grid").style.height = `${(H - reserve) / currentZoom}px`;
+  }
+  return true;
 }
 /** Place la carte : à côté des panneaux, dessous si elle tient, sinon sur sa propre page en dessous. */
 function fitMap(): void {
@@ -676,7 +724,7 @@ function fitMap(): void {
   if (place === "below") {
     const left = page - Math.ceil($("grid").getBoundingClientRect().height) - ($("grid").hidden ? 0 : GAP);
     // 85 % de la page : il reste toujours un bord pour faire défiler au doigt sur téléphone.
-    m.height = `${left >= MAP_MIN ? left : Math.max(MAP_MIN, Math.round(page * 0.85))}px`;
+    m.height = `${left >= (view.split.below != null && canSplit ? MAP_LOW : MAP_MIN) ? left : Math.max(MAP_MIN, Math.round(page * 0.85))}px`;
     return;
   }
   $("grid").style.minHeight = `${Math.floor(page / currentZoom)}px`;
@@ -698,9 +746,11 @@ function fitZoom(): void {
   const n = PANELS.reduce((s, [id]) => s + (id === "carte" || hidden.has(id) ? 0 : id === "vaisseau" ? shipUnits() : 1), 0);
   $("grid").hidden = n === 0;
   const W = sc.clientWidth - 2 * GAP, H = sc.clientHeight, fixed = view.zoom;
+  canSplit = false;
   if (n > 0) layoutPanels(n, W, H, map, fixed); else setPlace("below");
   reserve = 0;
   if (map) fitMap();
+  placeGrips(map && n > 0 && !view.mapFull);
 }
 function layoutPanels(n: number, W: number, H: number, map: boolean, fixed: number | null): void {
   const beside = map && !view.mapFull;
@@ -711,23 +761,124 @@ function layoutPanels(n: number, W: number, H: number, map: boolean, fixed: numb
     if (c === 3 && nest()) return;
     setCols(c); setZoom(fixed); return;
   }
+  const wish = view.split.below;
+  if (dragging && wish != null && place === "below" && stripAt(wish, n, W, H)) { canSplit = true; return; } // pendant le geste, on garde la disposition
   let best = { c: 1, z: 0.85, fits: false };
   const strip = (shares: number[]) => shares.some((r) => { reserve = r; best = bestLayout(n, W); return best.fits; });
   // La carte vise 60 % de la hauteur, puis on accepte moins si les panneaux ne tiennent pas.
-  if (!(map ? strip([H * 0.6, H * 0.5]) : strip([0]))) {
-    if (nest()) return;
-    if (map) strip([Math.max(MAP_MIN, H * 0.4), MAP_MIN, 0]);
-  }
+  const fits = map ? strip([H * 0.6, H * 0.5]) : strip([0]);
+  if (!fits && nest()) return;
+  const auto = best;
+  canSplit = map && stripAt(wish ?? 1, n, W, H);
+  if (canSplit && wish != null) return;
+  best = auto;
+  if (map && !fits) strip([Math.max(MAP_MIN, H * 0.4), MAP_MIN, 0]);
   setCols(best.c); setZoom(best.z);
 }
+
+// ───────────────────────── Poignées : taille de la carte ─────────────────────────
+
+let dragging = false; // geste en cours sur une poignée
+let canSplit = false; // en bandeau : assez de place pour les panneaux et la carte sans défiler
+type Side = "top" | "left" | "right";
+function placeGrips(on: boolean): void {
+  const m = $("mapsec"), pct = Math.round((m.offsetHeight * m.offsetWidth) / Math.max(1, $("scroll").clientHeight * $("scroll").clientWidth) * 100);
+  const rail = (id: string) => !document.querySelector<HTMLElement>(`[data-panel="${id}"]`)!.hidden;
+  const shown: Record<Side, boolean> = {
+    top: place === "nest" || (place === "below" && canSplit),
+    left: place === "nest" || (place === "rails" && rail("vaisseau")),
+    right: place === "rails" && (rail("nav") || rail("perso")),
+  };
+  for (const g of document.querySelectorAll<HTMLElement>(".grip")) {
+    const side = g.dataset.side as Side;
+    g.hidden = !on || !shown[side];
+    if (g.hidden) continue;
+    const x = m.offsetLeft, y = m.offsetTop, gap = place === "below" ? GAP : GAP * currentZoom;
+    Object.assign(g.style, side === "top"
+      ? { left: `${x}px`, top: `${y - gap / 2}px`, width: `${m.offsetWidth}px`, height: "" }
+      : { left: `${side === "left" ? x - gap / 2 : x + m.offsetWidth + gap / 2}px`, top: `${y}px`, width: "", height: `${m.offsetHeight}px` });
+    g.setAttribute("aria-valuenow", String(pct));
+  }
+}
+/** Demande que le bord `side` de la carte passe au point (x, y) de la fenêtre. Les panneaux suivent. */
+function dragTo(side: Side, x: number, y: number): void {
+  const sc = $("scroll").getBoundingClientRect(), H = $("scroll").clientHeight, W = $("scroll").clientWidth;
+  view.zoom = null; dragging = true;
+  const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+  if (place === "below") view.split.below = clamp((H - (y - sc.top) - GAP / 2) / H, 0.05, 1);
+  else if (place === "rails") view.split.rails = clamp((side === "left" ? x - sc.left : W - (x - sc.left)) / (RAIL + 1.5 * GAP), Z_LOW, 1.5);
+  else if (side === "left") view.split.nest = clamp((x - sc.left) / (COL_MIN + 1.5 * GAP), Z_LOW, 1);
+  else {
+    // "nest" par le haut : le zoom pour lequel la première rangée s'arrête au pointeur.
+    const row = document.querySelector<HTMLElement>('[data-panel="perso"]')!;
+    let lo = Z_LOW, hi = 1;
+    setPlace("nest");
+    for (let i = 0; i < 7; i++) { const mid = (lo + hi) / 2; setZoom(mid); if (row.getBoundingClientRect().top > y + (GAP / 2) * mid) hi = mid; else lo = mid; }
+    view.split.nest = lo;
+    setZoom(Z_LOW);
+    // Même au plus petit zoom, la rangée dépasse le pointeur : on la raccourcit, son contenu défile.
+    if (row.getBoundingClientRect().top > y + (GAP / 2) * Z_LOW) view.split.nestRow = clamp((y - sc.top - 1.5 * GAP * Z_LOW) / H, PANEL_LOW / H, 1);
+    else delete view.split.nestRow;
+  }
+  fitZoom();
+  dragging = false;
+}
+function setupGrips(): void {
+  for (const side of ["top", "left", "right"] as const) {
+    const g = document.createElement("div");
+    g.className = "grip"; g.dataset.side = side; g.hidden = true; g.tabIndex = 0;
+    g.setAttribute("role", "separator");
+    g.setAttribute("aria-orientation", side === "top" ? "horizontal" : "vertical");
+    $("scroll").append(g);
+    let start: { x: number; y: number } | null = null, moved = false, lastTap = -Infinity, frame = 0, at = { x: 0, y: 0 };
+    const apply = () => { frame = 0; dragTo(side, at.x, at.y); };
+    g.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      g.setPointerCapture(e.pointerId); start = { x: e.clientX, y: e.clientY }; moved = false;
+    });
+    g.addEventListener("pointermove", (e) => {
+      if (!start) return;
+      if (!moved && Math.hypot(e.clientX - start.x, e.clientY - start.y) < 4) return;
+      moved = true; g.dataset.drag = ""; at = { x: e.clientX, y: e.clientY };
+      if (!frame) frame = requestAnimationFrame(apply);
+    });
+    const end = (e: PointerEvent) => {
+      if (!start) return;
+      start = null; delete g.dataset.drag;
+      if (moved) { if (frame) { cancelAnimationFrame(frame); apply(); } saveView(); return; }
+      if (e.type !== "pointerup") return;
+      if (e.timeStamp - lastTap < 400) { lastTap = -Infinity; manualZoom(null); } else lastTap = e.timeStamp; // double-clic ou double appui
+    };
+    g.addEventListener("pointerup", end);
+    g.addEventListener("pointercancel", end);
+    g.addEventListener("keydown", (e) => {
+      const step = { ArrowUp: [0, -20], ArrowDown: [0, 20], ArrowLeft: [-20, 0], ArrowRight: [20, 0] }[e.key];
+      if (step && (side === "top" ? step[1] : step[0])) {
+        e.preventDefault();
+        const r = g.getBoundingClientRect();
+        dragTo(side, r.left + r.width / 2 + step[0], r.top + r.height / 2 + step[1]); saveView();
+      } else if (e.key === "Home") { e.preventDefault(); manualZoom(null); }
+    });
+  }
+  nameGrips();
+}
+/** Textes des poignées, dans la langue courante. */
+function nameGrips(): void {
+  for (const g of document.querySelectorAll<HTMLElement>(".grip")) {
+    g.title = t("Glisser pour changer la taille de la carte · double-clic : taille automatique");
+    g.setAttribute("aria-label", t("Taille de la carte"));
+  }
+}
+
 /** Hauteur réelle du contenu de chaque panneau, même quand le panneau est étiré. */
 function contentKey(): string {
-  return Array.from($("grid").children, (p) => Math.max(0, ...Array.from(p.children, (c) => (c as HTMLElement).offsetTop + (c as HTMLElement).offsetHeight))).join();
+  return Array.from($("grid").children, (p) => Math.max(0, ...Array.from(p.querySelector(".inner")!.children, (c) => (c as HTMLElement).offsetTop + (c as HTMLElement).offsetHeight))).join();
 }
 let fitTimer: number | undefined;
 function scheduleFit(): void { window.clearTimeout(fitTimer); fitTimer = window.setTimeout(fitZoom, 120); }
 
 function manualZoom(delta: number | null): void {
+  view.split = {}; // le zoom à la main et la poignée règlent la même chose : le dernier geste compte
   view.zoom = delta == null ? null : Math.max(ZMIN, Math.min(ZMAX, currentZoom + delta));
   saveView(); fitZoom();
 }
@@ -737,7 +888,7 @@ function setupView(): void {
     toggleFull: () => { view.mapFull = !view.mapFull; saveView(); applyPanels(); return !!view.mapFull; },
     isFull: () => !!view.mapFull,
   });
-  buildToggles(); applyPanels(); setupIconTips();
+  setupGrips(); buildToggles(); applyPanels(); setupIconTips();
   window.addEventListener("resize", scheduleFit);
   // La hauteur du contenu change (mission qui apparaît, vaisseau quitté…) : on réajuste.
   let last = "";
@@ -1142,7 +1293,7 @@ function switchLang(): void {
   setLang(lang() === "fr" ? "en" : "fr");
   setFormats(); translatePage(); labelLangButtons(); nativeLang();
   shieldLayout = 0;
-  buildPanels(); buildToggles(); starmap?.relabel();
+  buildPanels(); buildToggles(); nameGrips(); starmap?.relabel();
   if (shown) render(shown);
   applyPanels();
 }

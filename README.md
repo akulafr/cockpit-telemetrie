@@ -140,6 +140,8 @@ Windows SmartScreen peut avertir que l'exe n'est pas signé : « Informations co
 - Au premier lancement, colle la phrase de passe. Avec « Se souvenir », l'app se reconnecte seule ensuite,
   et réessaie toutes les 3 s tant que le jeu n'est pas lancé.
 - **Demi-écran :** place la fenêtre avec `Win + ←` ou `Win + →`. L'app retient sa taille et sa position.
+- **Taille de la carte** : glisse la poignée entre les panneaux et la carte, à la souris ou au doigt. Les panneaux s'adaptent à la place
+  restante et la taille est mémorisée. Double-clic sur la poignée (ou bouton AUTO) pour revenir à la taille automatique.
 - **Zoom auto** (bouton AUTO) : l'interface choisit le nombre de colonnes et la taille pour remplir la fenêtre
   sans défilement. `Ctrl + molette` ou `Ctrl +` / `Ctrl −` pour régler à la main, `Ctrl 0` pour revenir en auto.
 - **Auto** (activé par défaut) : à pied, Vaisseau se masque ; il revient quand tu montes à bord
