@@ -7,6 +7,7 @@
 // (approximative pour une planète ou une lune), et estimée le long de la trajectoire en saut quantique.
 
 import { bodyTexture, paintTextures } from "./planets";
+import { caveEnts, downloadCaves, readCaves, rotations, turn } from "./grottes";
 import { OLD_POIS } from "./releves2022";
 import { locale, t, tAny, type Key } from "./i18n";
 
@@ -19,7 +20,7 @@ const LAYERS_KEY = "cockpit.map.layers";
 const REFRESH_AFTER_MS = 7 * 24 * 3600 * 1000;
 const AU = 1.495978707e11;
 
-export type Kind = "star" | "planet" | "moon" | "city" | "station" | "jump" | "outpost" | "poi" | "site" | "old";
+export type Kind = "star" | "planet" | "moon" | "city" | "station" | "jump" | "outpost" | "poi" | "site" | "cave" | "old";
 export interface Ent { n: string; k: Kind; s: string; p: string; x: number; y: number; z: number; t?: string; } // t : catégorie, en français, traduite à l'affichage
 interface Cache { at: number; ents: Ent[]; }
 
@@ -92,13 +93,13 @@ function readCache(): Cache | null {
   catch { return null; }
 }
 
-/** Grottes, épaves et circuits relevés en 2022, replacés autour de leur astre. */
-function oldPois(bodies: Ent[]): Ent[] {
-  const T: Record<string, Key> = { cave: "Grotte", wreck: "Épave", race: "Circuit de course" };
+/** Épaves et circuits relevés en 2022, replacés autour de leur astre. */
+function oldPois(bodies: Ent[], rot: Map<string, number>): Ent[] {
+  const T: Record<string, Key> = { wreck: "Épave", race: "Circuit de course" };
   const by = new Map(bodies.filter((b) => b.s === "stanton").map((b) => [b.n, b]));
   return OLD_POIS.flatMap(([body, cat, n, x, y, z]) => {
-    const b = by.get(body);
-    return b ? [{ n, k: "old" as const, s: b.s, p: b.n, x: b.x + x, y: b.y + y, z: b.z + z, t: T[cat] }] : [];
+    const b = by.get(body), [rx, ry] = turn(x, y, rot.get(body) ?? 0);
+    return b ? [{ n, k: "old" as const, s: b.s, p: b.n, x: b.x + rx, y: b.y + ry, z: b.z + z, t: T[cat] }] : [];
   });
 }
 
@@ -137,8 +138,10 @@ async function downloadNyx(): Promise<void> {
 function nyxSites(ents: Ent[]): Ent[] {
   const b = ents.find((e) => e.k === "planet" && e.s === "nyx" && e.n === "Nyx I");
   if (!b || ents.some((e) => e.p === b.n && e.k === "outpost")) return []; // scunpacked-data les fournit : inutile de les doubler
-  return (readNyx()?.sites ?? []).map((l) => ({ n: l.n, k: l.z ? "outpost" as const : "site" as const, s: b.s, p: b.n,
-    x: b.x + l.x, y: b.y + l.y, z: b.z + l.zz, t: l.t }));
+  const caves = readCaves(), guilds = new Set(caves?.guilds);
+  return (readNyx()?.sites ?? []).filter((l) => !caves || l.t !== "Grotte") // grottes : liste plus complète dans grottes.ts
+    .map((l) => ({ n: l.n, k: l.z ? "outpost" as const : guilds.has(l.n) ? "poi" as const : "site" as const, s: b.s, p: b.n,
+      x: b.x + l.x, y: b.y + l.y, z: b.z + l.zz, t: guilds.has(l.n) ? "Hall de guilde" : l.t }));
 }
 
 async function download(): Promise<Cache> {
@@ -155,7 +158,7 @@ async function download(): Promise<Cache> {
 
 const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
   .replace(/\((stanton|pyro|nyx)\)/g, "").replace(/[^a-z0-9]+/g, " ").trim();
-const KIND_RANK: Record<Kind, number> = { city: 0, station: 1, outpost: 2, moon: 3, planet: 4, jump: 5, star: 6, poi: 7, site: 8, old: 9 };
+const KIND_RANK: Record<Kind, number> = { city: 0, station: 1, outpost: 2, moon: 3, planet: 4, jump: 5, star: 6, poi: 7, site: 8, cave: 9, old: 10 };
 
 /** sys = système où se trouve le joueur ; ent = lieu reconnu (null si seul le système est connu). */
 export interface Fix { sys: SysId; ent: Ent | null; approx: boolean; }
@@ -183,7 +186,7 @@ class Locator {
     const count = new Map<string, number>();
     for (const e of ents) if (e.k === "poi") count.set(`${e.s}/${e.n}`, (count.get(`${e.s}/${e.n}`) ?? 0) + 1);
     for (const e of ents) {
-      if (e.k === "old" || (count.get(`${e.s}/${e.n}`) ?? 0) > 1) continue;
+      if (e.k === "old" || e.k === "cave" || (count.get(`${e.s}/${e.n}`) ?? 0) > 1) continue;
       const keys = [norm(e.n)];
       if (e.k === "star") keys.push(norm(e.s)); // "Stanton" = étoile et système
       for (const key of keys) { const l = this.idx.get(key) ?? []; l.push(e); this.idx.set(key, l); }
@@ -238,9 +241,10 @@ export interface MapInput {
 /** Lieux au sol, affichables par famille. Les relevés anciens sont masqués par défaut car non vérifiés. */
 const LAYERS = [
   { id: "outpost", name: "Avant-postes", hint: "et refuges, mines, fermes", on: true },
-  { id: "poi", name: "Installations et sites cachés", hint: "Onyx, bunkers, avant-postes abandonnés", on: true },
-  { id: "site", name: "Sites de Nyx I", hint: "mines, campements, labos, grottes ; zoome fort", on: true },
-  { id: "old", name: "Grottes, épaves, circuits", hint: "Stanton, relevés de 2022, non vérifiés", on: false },
+  { id: "poi", name: "Installations et sites cachés", hint: "Onyx, bunkers, guildes, avant-postes abandonnés", on: true },
+  { id: "site", name: "Sites de Nyx I", hint: "mines, campements, labos ; zoome fort", on: true },
+  { id: "cave", name: "Grottes", hint: "Stanton, Pyro et Nyx I, fichiers du jeu 5.0", on: true },
+  { id: "old", name: "Épaves et circuits", hint: "Stanton, relevés de 2022, non vérifiés", on: false },
 ] as const;
 type Layer = (typeof LAYERS)[number]["id"];
 function readLayers(): Record<Layer, boolean> {
@@ -256,8 +260,9 @@ interface View { cx: number; cy: number; scale: number; } // km au centre, pixel
 
 /** Nom affiché. Les noms du jeu restent tels quels ; ceux des relevés de 2022 sont des noms communs français. */
 function placeName(e: Ent): string {
-  const m = e.k === "old" ? /^(Grotte|Épave|Circuit) (.+)$/.exec(e.n) : null;
-  return m ? t(`${m[1] as "Grotte" | "Épave" | "Circuit"} {0}`, m[2]) : e.n;
+  if (e.k === "cave") return tAny(e.n);
+  const m = e.k === "old" ? /^(Épave|Circuit) (.+)$/.exec(e.n) : null;
+  return m ? t(`${m[1] as "Épave" | "Circuit"} {0}`, m[2]) : e.n;
 }
 
 function fmtDist(km: number): string {
@@ -305,7 +310,8 @@ export class StarMap {
     const c = readCache();
     if (c && !force) this.setData(c);
     const nyx = readNyx(), staleNyx = force || !nyx || Date.now() - nyx.at > REFRESH_AFTER_MS;
-    const nyxDone = staleNyx ? downloadNyx() : null;
+    const caves = readCaves(), staleCaves = force || !caves || Date.now() - caves.at > REFRESH_AFTER_MS;
+    const extras = staleNyx || staleCaves ? Promise.all([staleNyx && downloadNyx(), staleCaves && downloadCaves()]) : null;
     if (!c || force || Date.now() - c.at > REFRESH_AFTER_MS) {
       this.status(() => t(c ? "Mise à jour des données de la carte…" : "Téléchargement des données de la carte…"));
       try { this.setData(await download()); }
@@ -315,10 +321,10 @@ export class StarMap {
         return;
       }
     }
-    if (nyxDone) { // la carte s'affiche sans attendre ce second fichier
-      await nyxDone;
+    if (extras) { // la carte s'affiche sans attendre ces fichiers
+      await extras;
       const now = readCache();
-      if (now && readNyx()?.at !== nyx?.at) this.setData(now, true);
+      if (now && (readNyx()?.at !== nyx?.at || readCaves()?.at !== caves?.at)) this.setData(now, true);
     }
   }
   private setData(c: Cache, keepView = false): void {
@@ -337,10 +343,10 @@ export class StarMap {
       return !b || !r || Math.hypot(e.x - b.x, e.y - b.y, e.z - b.z) < r * 1.2;
     });
     this.loc = new Locator(this.ents);
-    const known = this.ents.length;
-    this.ents = this.ents.concat(oldPois([...bodies.values()]));
+    const rot = rotations(this.ents), caves = caveEnts(this.ents, rot), known = this.ents.length + caves.length;
+    this.ents = this.ents.concat(caves, oldPois([...bodies.values()], rot));
     this.inputKey = "";
-    const source = `scunpacked-data${this.ents.some((e) => e.k === "site") ? ", Quantum" : ""}`;
+    const source = `scunpacked-data${this.ents.some((e) => e.k === "site") ? ", Quantum" : ""}${caves.length ? ", starorg-lab" : ""}`;
     this.status(() => t("Données communautaires ({0}) du {1} · {2} lieux", source, new Date(c.at).toLocaleDateString(locale(), { dateStyle: "medium" }), known));
     this.listKey = "";
     if (!keepView) this.fitSystem(true);
@@ -429,7 +435,7 @@ export class StarMap {
     this.hud.querySelector<HTMLElement>(".map-local")!.hidden = !!e || !this.localHtml || this.playerSys !== this.sys;
     if (e) {
       const KIND: Record<Kind, Key> = { star: "Étoile", planet: "Planète", moon: "Lune", city: "Ville", station: "Station",
-        jump: "Point de saut", outpost: "Avant-poste", poi: "Lieu", site: "Site", old: "Lieu" };
+        jump: "Point de saut", outpost: "Avant-poste", poi: "Lieu", site: "Site", cave: "Grotte", old: "Lieu" };
       const fromStar = Math.hypot(e.x, e.y, e.z);
       const me = this.player && this.player.sys === e.s ? Math.hypot(e.x - this.player.x, e.y - this.player.y) : null;
       const html = `<button class="map-x" data-act="close">×</button>
@@ -559,7 +565,7 @@ export class StarMap {
     return this.list;
   }
   private fitSystem(instant = false): void {
-    const es = this.sysEnts().filter((e) => e.k !== "outpost" && e.k !== "poi" && e.k !== "site" && e.k !== "old");
+    const es = this.sysEnts().filter((e) => e.k !== "outpost" && e.k !== "poi" && e.k !== "site" && e.k !== "cave" && e.k !== "old");
     if (!es.length || !this.W) return;
     // Cadrage sur la boîte englobante (la carte est souvent plus large que haute).
     const xs = es.map((e) => e.x), ys = es.map((e) => e.y);
@@ -881,7 +887,7 @@ export class StarMap {
     }
 
     // Corps célestes et lieux, du plus large au plus précis.
-    const order: Kind[] = ["jump", "star", "planet", "moon", "station", "city", "outpost", "poi", "site", "old"];
+    const order: Kind[] = ["jump", "star", "planet", "moon", "station", "city", "outpost", "cave", "poi", "site", "old"];
     for (const k of order) for (const e of es) {
       if (e.k !== k) continue;
       const [x, y] = this.toScreen(e.x, e.y);
@@ -940,6 +946,12 @@ export class StarMap {
         ctx.strokeStyle = HALO; ctx.lineWidth = 3.2 * px; ctx.stroke();
         ctx.strokeStyle = sel ? "#ffb347" : "#8fe3d0"; ctx.lineWidth = 1.2 * px; ctx.stroke();
         if (sc / px > 3) label(e.n, x + 6 * px, y + 3 * px, 10, "#a9d8cd", 500, false);
+      } else if (k === "cave") {
+        if (!this.layers.cave || off < 24 * px) continue;
+        const r = 2.4 * px; // demi-disque : entrée de grotte. Pas de nom affiché : elles n'en ont pas en jeu.
+        ctx.beginPath(); ctx.arc(x, y + r * 0.5, r, Math.PI, 0); ctx.closePath();
+        ctx.strokeStyle = HALO; ctx.lineWidth = 2.4 * px; ctx.stroke();
+        ctx.fillStyle = sel ? "#ffb347" : "#c9a2ff"; ctx.fill();
       } else if (k === "old") {
         if (!this.layers.old || off < 24 * px) continue;
         ctx.beginPath(); ctx.arc(x, y, 2.6 * px, 0, Math.PI * 2); // cercle creux : relevé ancien

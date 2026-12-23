@@ -1,15 +1,11 @@
-// Grottes, épaves et circuits de Stanton relevés par des joueurs en mai 2022 (Star Citizen 3.17.1).
+// Épaves et circuits de Stanton relevés par des joueurs en mai 2022 (Star Citizen 3.17.1).
 // Source : base de données de Star-Citizen-Navigation, © 2022 Valalol, licence MIT (texte dans LICENCES-AJOUTS.txt).
 // Ces lieux n'existent pas dans les données extraites du jeu : rien ne garantit qu'ils soient encore en place.
+// Les 33 grottes du même relevé ont été retirées : aucune ne correspond à une grotte des fichiers du jeu 5.0 (voir grottes.ts).
 // Format : astre, catégorie, nom, puis x, y, z en km depuis le centre de l'astre (même repère que scunpacked-data ;
 // microTech, tournée de 180° entre les deux sources, est déjà corrigée).
-export type OldRow = readonly [body: string, cat: "cave" | "wreck" | "race", name: string, x: number, y: number, z: number];
+export type OldRow = readonly [body: string, cat: "wreck" | "race", name: string, x: number, y: number, z: number];
 export const OLD_POIS: readonly OldRow[] = [
-  ["Aberdeen", "cave", "Grotte N60", 56.8, -124.6, 238.5],
-  ["Aberdeen", "cave", "Grotte N73", 77.3, 19.4, 263.1],
-  ["Aberdeen", "cave", "Grotte S11", -177.5, 203.5, -53.4],
-  ["Aberdeen", "cave", "Grotte S22", 230.5, -109.0, -103.9],
-  ["Aberdeen", "cave", "Grotte S32", 175.9, -151.3, -146.5],
   ["Aberdeen", "race", "Circuit Anderson", -65.3, 167.3, 208.1],
   ["Aberdeen", "wreck", "Épave Caterpillar", -62.0, 94.0, 251.0],
   ["Aberdeen", "wreck", "Épave Constellation", -207.1, 163.7, 75.8],
@@ -24,9 +20,6 @@ export const OLD_POIS: readonly OldRow[] = [
   ["Arial", "wreck", "Épave Freelancer", -210.2, 259.0, -89.4],
   ["Arial", "race", "Circuit Lathan", 340.7, 20.7, 53.4],
   ["Arial", "wreck", "Épave Starfarer", 223.9, -230.4, 126.7],
-  ["Calliope", "cave", "Grotte N13", 207.3, -107.1, 56.0],
-  ["Calliope", "cave", "Grotte N25", 213.2, -40.6, 102.9],
-  ["Calliope", "cave", "Grotte N40", 181.3, -3.0, 157.2],
   ["Calliope", "wreck", "Épave Caterpillar", 218.6, -7.0, 99.1],
   ["Calliope", "wreck", "Épave Caterpillar", 232.1, -41.3, 45.9],
   ["Calliope", "wreck", "Épave Cutlass", 234.8, -46.7, 16.9],
@@ -44,10 +37,6 @@ export const OLD_POIS: readonly OldRow[] = [
   ["Clio", "wreck", "Épave Caterpillar", 253.2, 178.4, 134.7],
   ["Clio", "wreck", "Épave Caterpillar", -143.0, 98.3, 289.7],
   ["Clio", "wreck", "Épave Caterpillar", -235.1, 222.1, 97.4],
-  ["Clio", "cave", "Grotte N66", -6.6, 137.8, 308.3],
-  ["Clio", "cave", "Grotte N67", -11.3, 131.0, 311.1],
-  ["Clio", "cave", "Grotte N71", 26.4, 105.0, 319.8],
-  ["Clio", "cave", "Grotte N76", 12.5, 77.0, 328.5],
   ["Clio", "wreck", "Épave Constellation", 237.9, 197.1, 136.4],
   ["Clio", "wreck", "Épave Starfarer", 6.5, 175.1, 288.4],
   ["Clio", "wreck", "Épave Starfarer", 76.7, 235.7, 229.3],
@@ -56,10 +45,6 @@ export const OLD_POIS: readonly OldRow[] = [
   ["Daymar", "wreck", "Épave Caterpillar", -171.4, -162.8, 177.2],
   ["Daymar", "wreck", "Épave Constellation", 283.8, 70.6, -42.3],
   ["Daymar", "wreck", "Épave Cutlass", 276.2, 65.7, -80.4],
-  ["Daymar", "cave", "Grotte N09", -272.7, 102.1, 48.6],
-  ["Daymar", "cave", "Grotte N24", 108.1, 250.3, 113.1],
-  ["Daymar", "cave", "Grotte S24", -259.3, -69.0, -122.8],
-  ["Daymar", "cave", "Grotte S29", 61.9, -249.1, -145.4],
   ["Daymar", "wreck", "Épave Freelancer", 4.8, -38.4, 292.8],
   ["Daymar", "wreck", "Épave Javelin", 102.1, 267.6, -70.9],
   ["Daymar", "race", "Circuit Shubin", 133.7, -147.1, 218.4],
@@ -69,11 +54,6 @@ export const OLD_POIS: readonly OldRow[] = [
   ["Euterpe", "wreck", "Épave Caterpillar", 180.1, 69.7, -90.1],
   ["Euterpe", "wreck", "Épave Caterpillar", 200.3, 34.5, -65.1],
   ["Euterpe", "wreck", "Épave Caterpillar", 145.5, -63.9, -142.5],
-  ["Euterpe", "cave", "Grotte N02", 136.4, 163.6, 11.2],
-  ["Euterpe", "cave", "Grotte N10", -192.6, -82.3, 40.5],
-  ["Euterpe", "cave", "Grotte N12", -192.2, -80.4, 45.4],
-  ["Euterpe", "cave", "Grotte S38", -33.2, 162.9, -133.7],
-  ["Euterpe", "cave", "Grotte S51", 114.7, -66.0, -167.2],
   ["Euterpe", "wreck", "Épave Freelancer", 138.7, -91.0, -134.4],
   ["Euterpe", "wreck", "Épave Freelancer", 117.0, -158.2, -82.0],
   ["Euterpe", "wreck", "Épave Freelancer", 4.2, -200.3, -73.4],
@@ -100,11 +80,6 @@ export const OLD_POIS: readonly OldRow[] = [
   ["Hurston", "wreck", "Épave Freelancer", 977.4, 90.2, 198.0],
   ["Hurston", "race", "Circuit Hadley", 619.8, -583.9, -527.1],
   ["Hurston", "race", "Circuit Hendricks", -319.5, -928.4, -190.0],
-  ["Hurston", "cave", "Grotte N31", -303.6, -801.4, 518.0],
-  ["Hurston", "cave", "Grotte N34", -357.9, -743.8, 565.6],
-  ["Hurston", "cave", "Grotte N80", -160.1, -65.5, 985.6],
-  ["Hurston", "cave", "Grotte S11", -928.3, 318.9, -203.5],
-  ["Hurston", "cave", "Grotte S21", -870.0, 336.5, -360.4],
   ["Hurston", "race", "Circuit Oparei", -550.3, -65.6, -832.4],
   ["Hurston", "race", "Circuit Pinewood", 985.4, 82.3, 158.0],
   ["Hurston", "wreck", "Épave Satellite", -846.8, 501.4, -178.9],
@@ -152,12 +127,6 @@ export const OLD_POIS: readonly OldRow[] = [
   ["microTech", "wreck", "Épave Starfarer", 637.9, -747.8, 185.6],
   ["microTech", "wreck", "Épave Starfarer", -9.5, -103.8, 995.3],
   ["microTech", "wreck", "Épave Starfarer", 588.1, -805.3, -78.4],
-  ["microTech", "cave", "Grotte N02", -915.0, 405.2, 40.8],
-  ["microTech", "cave", "Grotte N20", -940.9, 23.8, 343.7],
-  ["microTech", "cave", "Grotte N39", -679.1, -379.2, 630.1],
-  ["microTech", "cave", "Grotte N48", -495.3, -446.7, 749.2],
-  ["microTech", "cave", "Grotte N71", -209.2, 260.1, 944.8],
-  ["microTech", "cave", "Grotte S01", 428.1, -903.8, -31.1],
   ["Wala", "wreck", "Épave Caterpillar", 232.9, 30.6, -156.7],
   ["Wala", "wreck", "Épave Caterpillar", -281.8, 10.5, -22.5],
   ["Wala", "wreck", "Épave Caterpillar", -164.0, 85.6, -213.8],

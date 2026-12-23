@@ -197,6 +197,7 @@ body.mapfull .grid { display: none !important; }
 .map-layers i { flex: none; width: 10px; height: 10px; background: #dce6f0; }
 .map-layers i.poi { background: #ff8fa3; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 .map-layers i.site { background: none; border: 2px solid #8fe3d0; transform: rotate(45deg); }
+.map-layers i.cave { background: #c9a2ff; border-radius: 5px 5px 0 0; height: 6px; }
 .map-layers i.old { background: none; border: 2px solid #d6c478; border-radius: 50%; }
 .map-layers button::after { content: attr(data-off); margin-left: auto; font-size: 12px; color: var(--dim); }
 .map-layers button[aria-pressed="true"]::after { content: attr(data-on); color: var(--amber); }

@@ -51,10 +51,13 @@ and ground locations when you zoom in. The map follows your position and switche
   once you get close.
 - **Ground locations**: zoom in on a planet or moon. The **Places ▾** menu chooses what is shown:
   - **Outposts**: outposts, shelters, mines, farms (shown by default).
-  - **Facilities and hidden sites**: Onyx facilities, bunkers, derelict outposts on Pyro (shown by default).
-  - **Caves, wrecks, race tracks**: Stanton only, from a player survey made in **May 2022 (3.17)** and not checked
+  - **Facilities and hidden sites**: Onyx facilities, bunkers, derelict outposts on Pyro, 25 guild halls on
+    Nyx I (shown by default).
+  - **Caves**: 790 cave entrances on Stanton, Pyro and Nyx I, from the 5.0 game files (shown by default).
+    They have no name in the game: a click only gives the type (rock, sand, acidic).
+  - **Wrecks and race tracks**: Stanton only, from a player survey made in **May 2022 (3.17)** and not checked
     since. Hidden by default: some may have moved or disappeared.
-  - **Nyx I** (5.0): 99 areas, shown with the outposts, and 910 sites (mines, campsites, labs, caves…) that
+  - **Nyx I** (5.0): 99 areas, shown with the outposts, and 910 sites (mines, campsites, labs…) that
     appear when you zoom in close on an area. A second click on the planet takes you down to its surface.
 - **Look of planets and moons**: the textures are computed by the app, with colors inspired by the game and invented
   terrain. A coastline or crater drawn on the map does not match anything in the game.
@@ -69,7 +72,8 @@ and ground locations when you zoom in. The map follows your position and switche
   (works offline afterwards, updated automatically every week or with ↻).
   The Nyx I locations come from [Quantum](https://github.com/Sammmy1036/Quantum) (Sammmy1036), who extracted them from the
   game files; they are downloaded the same way and remain the property of Cloud Imperium Games.
-  The caves, wrecks and race tracks come from
+  The caves and guild halls come from [starorg-lab](https://github.com/voidput/starorg-lab) (voidput), on the same terms.
+  The wrecks and race tracks come from
   [Star-Citizen-Navigation](https://github.com/Valalol/Star-Citizen-Navigation) (Valalol, MIT license) and are included in the app.
 
 ![On foot on Daymar, with ground locations, the Places menu and the Nearby list](docs/captures/en/lieux.png)
