@@ -162,6 +162,18 @@ body.mapfull .grid { display: none !important; }
   border: 1px solid var(--line2); border-left: 2px solid var(--amber); backdrop-filter: blur(6px); }
 .map-card b { display: block; font-size: 19px; color: #fff; }
 .map-card span { color: var(--dim); font-size: 14px; }
+.map-card em { display: block; margin-top: 8px; font-size: 13px; color: var(--amber); }
+.map-layers { position: absolute; top: 46px; right: 10px; z-index: 2; width: 270px; padding: 6px; background: rgba(4, 12, 20, 0.92); border: 1px solid rgba(90, 190, 240, 0.35); }
+.map-layers[hidden] { display: none; }
+.map-layers button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 8px; background: transparent; border: 0; clip-path: none; color: var(--txt); font-size: 15px; text-align: left; opacity: 0.45; }
+.map-layers button[aria-pressed="true"] { opacity: 1; }
+.map-layers small { display: block; font-size: 12px; font-weight: 400; color: var(--dim); }
+.map-layers i { flex: none; width: 10px; height: 10px; background: #dce6f0; }
+.map-layers i.poi { background: #ff8fa3; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.map-layers i.old { background: none; border: 2px solid #d6c478; border-radius: 50%; }
+.map-layers button::after { content: "masqué"; margin-left: auto; font-size: 12px; color: var(--dim); }
+.map-layers button[aria-pressed="true"]::after { content: "affiché"; color: var(--amber); }
+.map-layers p { margin: 4px 8px; font-size: 12px; color: var(--dim); }
 .map-card dl { margin: 8px 0 0; display: grid; grid-template-columns: auto auto; gap: 2px 12px; font-size: 14px; }
 .map-card dt { color: var(--dim); } .map-card dd { margin: 0; text-align: right; color: var(--txt); font-variant-numeric: tabular-nums; }
 .map-x { position: absolute; top: 4px; right: 4px; padding: 0 8px; font-size: 18px; background: transparent; color: var(--dim); clip-path: none; }
@@ -180,7 +192,7 @@ body.mapfull .grid { display: none !important; }
 .map-zoom { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 4px; }
 .map-zoom .map-btn { width: 40px; height: 40px; padding: 0; font-size: 24px; line-height: 1; color: var(--cyan); }
 .map-pos { position: absolute; top: 46px; left: 10px; font-size: 15px; font-weight: 600; color: var(--amber); letter-spacing: 0.04em; text-shadow: 0 1px 4px #000; pointer-events: none; }
-@media (max-width: 600px) { .map-btn, .map-tab { padding: 6px 8px; } .map-tools { top: auto; bottom: 26px; } .map-card { bottom: 66px; } }
+@media (max-width: 600px) { .map-btn, .map-tab { padding: 6px 8px; } .map-tools { top: auto; bottom: 26px; } .map-layers { top: auto; bottom: 66px; } .map-card { bottom: 66px; } }
 .map-status.err { color: var(--amber); }
 
 /* ── Navigation */
