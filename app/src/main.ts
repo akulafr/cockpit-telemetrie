@@ -136,7 +136,7 @@ const IFCS = [["ifcs_coupled", "Couplé"], ["ifcs_cruise_mode", "Croisière"], [
   ["ifcs_gravity_compensation", "Comp. gravité"], ["ifcs_stability", "Stabilité"]] as const;
 
 const meter = (k: string, label: Key) =>
-  `<div class="meter"><div class="mlabel"><span>${t(label)}</span><b data-k="${k}.t">${DASH}</b></div><div class="mbar" data-k="${k}.b"><i></i></div></div>`;
+  `<div class="meter"><span>${t(label)}</span><div class="mbar" data-k="${k}.b"><i></i></div><b data-k="${k}.t">${DASH}</b></div>`;
 const cell = (k: string, label: Key) => `<div class="cell"><span>${t(label)}</span><b data-k="${k}">${DASH}</b></div>`;
 
 function buildPanels(): void {
@@ -153,6 +153,8 @@ function buildPanels(): void {
       </div>
       ${meter("flt.h2", "Hydrogène")}${meter("flt.qf", "Carburant quantique")}${meter("flt.boost", "Boost (réserve)")}
       <div class="chips"><span class="chip" data-k="flt.landed">${DASH}</span><span class="chip" data-k="flt.boosting">${t("BOOST")}</span><span class="chip" data-k="flt.spool">${DASH}</span></div>
+      <h3>${t("IFCS")}</h3>
+      <div class="chips dense">${IFCS.map(([k, l]) => `<span class="chip" data-k="ifcs.${k}">${t(l)}</span>`).join("")}</div>
     </div>
   </section>
 
@@ -162,14 +164,13 @@ function buildPanels(): void {
     <div class="body" data-k="shp.body" hidden>
       <div class="shipname"><b data-k="shp.name">${DASH}</b><span data-k="shp.manu"></span></div>
       ${meter("shp.hull", "Coque")}${meter("shp.shld", "Boucliers")}
-      <div class="shieldwrap" data-k="shp.faces"><svg class="shield" id="shield-svg" viewBox="0 0 300 300" aria-label="${t("Boucliers par face")}"></svg></div>
-      <h3>${t("Voyants")}</h3>
-      <div class="lamps">${ANN.map(([k, l]) => `<span class="lamp" data-k="ann.${k}">${l}</span>`).join("")}</div>
+      <div class="shipstate">
+        <div class="shieldwrap" data-k="shp.faces"><svg class="shield" id="shield-svg" viewBox="0 0 300 300" aria-label="${t("Boucliers par face")}"></svg></div>
+        <div class="lamps" role="group" aria-label="${t("Voyants")}">${ANN.map(([k, l]) => `<span class="lamp" data-k="ann.${k}">${l}</span>`).join("")}</div>
+      </div>
       <h3>${t("Énergie")}</h3>
-      <div class="chips">${POWER.map(([k, l]) => `<span class="chip" data-k="pwr.${k}">${t(l)}</span>`).join("")}</div>
-      <h3>${t("IFCS")}</h3>
-      <div class="chips">${IFCS.map(([k, l]) => `<span class="chip" data-k="ifcs.${k}">${t(l)}</span>`).join("")}</div>
-      <div class="cells two">${cell("shp.lights", "Lumières")}${cell("shp.doors", "Portes")}</div>
+      <div class="chips dense">${POWER.map(([k, l]) => `<span class="chip" data-k="pwr.${k}">${t(l)}</span>`).join("")}</div>
+      <div class="cells two doors">${cell("shp.lights", "Lumières")}${cell("shp.doors", "Portes")}</div>
     </div>
   </section>
 
@@ -563,58 +564,108 @@ let reserve = 0; // hauteur gardée pour la carte, sous les panneaux
 function overflows(): boolean {
   return $("grid").getBoundingClientRect().height > $("scroll").clientHeight - reserve + 1;
 }
-// Mode automatique : pour chaque nombre de colonnes (1 à 4), on cherche le plus grand zoom qui tient
-// dans la fenêtre sans défilement, avec des colonnes d'au moins 340 px. On garde la meilleure disposition.
-// Si rien ne tient à 85 %, on garde la disposition qui déborde le moins et on laisse défiler.
-const COL_MIN = 340, MAP_MIN = 300;
-function setCols(c: number): void {
-  $("grid").style.gridTemplateColumns = `repeat(${c}, minmax(0, 1fr))`;
-  // 4 panneaux sur 3 colonnes (demi-écran) : Personnage se range sous Vol, à la place du vide.
-  const hidden = effectiveHidden();
-  $("grid").classList.toggle("tuck", c === 3 && PANELS.every(([id]) => id === "carte" || !hidden.has(id)));
+// La carte est prioritaire. Trois dispositions, selon la fenêtre :
+//  - "below" : panneaux en bandeau, carte sur toute la largeur en dessous (cas courant, et téléphone) ;
+//  - "nest"  : fenêtre étroite (demi-écran 16:9) : trois panneaux en haut, Personnage à gauche de la carte ;
+//  - "rails" : fenêtre très large : panneaux empilés de chaque côté, carte au centre sur toute la hauteur.
+type Place = "below" | "nest" | "rails";
+const COL_MIN = 340, RAIL = 390, GAP = 14, MAP_MIN = 300;
+let place: Place = "below";
+function setPlace(p: Place): void {
+  place = p;
+  const g = $("grid");
+  g.classList.toggle("nest", p === "nest"); g.classList.toggle("rails", p === "rails");
+  g.style.minHeight = "";
+  if (p !== "below") g.style.gridTemplateColumns = p === "nest" ? "repeat(3, minmax(0, 1fr))" : `${RAIL}px minmax(0, 1fr) ${RAIL}px`;
 }
-function bestLayout(n: number, W: number): { c: number; z: number; fits: boolean; ratio: number } {
-  let best = { c: 1, z: 0.85, fits: false, ratio: Infinity };
+function setCols(c: number): void {
+  setPlace("below");
+  $("grid").style.gridTemplateColumns = `repeat(${c}, minmax(0, 1fr))`;
+}
+/** Plus grand zoom entre 0,85 et zCap qui tient sans défilement ; null si 0,85 déborde déjà. */
+function largestZoom(zCap: number): number | null {
+  if (zCap < 0.85) return null;
+  setZoom(0.85);
+  if (overflows()) return null;
+  let lo = 0.85, hi = zCap;
+  for (let i = 0; i < 7; i++) { const mid = (lo + hi) / 2; setZoom(mid); if (overflows()) hi = mid; else lo = mid; }
+  return lo;
+}
+/** Bandeau : meilleur nombre de colonnes (1 à n, au moins 340 px chacune). Si rien ne tient, celui qui déborde le moins. */
+function bestLayout(n: number, W: number): { c: number; z: number; fits: boolean } {
+  let best = { c: 1, z: 0.85, fits: false }, ratio = Infinity;
   for (let c = 1; c <= n; c++) {
-    const zCap = Math.min(1.8, W / (c * COL_MIN + (c - 1) * 14));
+    const zCap = Math.min(1.8, W / (c * COL_MIN + (c - 1) * GAP));
     if (zCap < 0.85) break;
-    setCols(c); setZoom(0.85);
-    if (overflows()) {
-      const ratio = $("grid").getBoundingClientRect().height / Math.max(1, $("scroll").clientHeight - reserve);
-      if (!best.fits && ratio < best.ratio) best = { c, z: 0.85, fits: false, ratio };
-      continue;
-    }
-    let lo = 0.85, hi = zCap; // lo tient toujours
-    for (let i = 0; i < 7; i++) { const mid = (lo + hi) / 2; setZoom(mid); if (overflows()) hi = mid; else lo = mid; }
-    if (!best.fits || lo > best.z) best = { c, z: lo, fits: true, ratio: 0 };
+    setCols(c);
+    const z = largestZoom(zCap);
+    if (z != null) { if (!best.fits || z > best.z) best = { c, z, fits: true }; continue; }
+    const h = $("grid").getBoundingClientRect().height;
+    if (!best.fits && h < ratio) { best = { c, z: 0.85, fits: false }; ratio = h; }
   }
   return best;
 }
-/** Place la carte : sous les panneaux si elle tient, sinon sur sa propre page en dessous. */
+/** Essaie une disposition où la carte est à côté des panneaux. `zoom` imposé, ou null pour le chercher. */
+function tryBeside(p: Place, zCap: number, zoom: number | null): boolean {
+  setPlace(p); reserve = 0;
+  if (zoom != null) { setZoom(zoom); return zoom <= zCap && !overflows(); }
+  const z = largestZoom(zCap);
+  if (z != null) setZoom(z);
+  return z != null;
+}
+/** Place la carte : à côté des panneaux, dessous si elle tient, sinon sur sa propre page en dessous. */
 function fitMap(): void {
-  const page = $("scroll").clientHeight;
-  const left = page - Math.ceil($("grid").getBoundingClientRect().height);
-  // 85 % de la page : il reste toujours un bord pour faire défiler au doigt sur téléphone.
-  $("mapsec").style.height = `${left >= MAP_MIN ? left : Math.max(MAP_MIN, Math.round(page * 0.85))}px`;
+  const page = $("scroll").clientHeight, m = $("mapsec").style;
+  m.position = m.left = m.top = m.width = m.margin = "";
+  if (place === "below") {
+    const left = page - Math.ceil($("grid").getBoundingClientRect().height) - ($("grid").hidden ? 0 : GAP);
+    // 85 % de la page : il reste toujours un bord pour faire défiler au doigt sur téléphone.
+    m.height = `${left >= MAP_MIN ? left : Math.max(MAP_MIN, Math.round(page * 0.85))}px`;
+    return;
+  }
+  $("grid").style.minHeight = `${Math.floor(page / currentZoom)}px`;
+  const g = $("grid").getBoundingClientRect(), pad = GAP * currentZoom;
+  const box = (id: string): DOMRect | null => {
+    const e = document.querySelector<HTMLElement>(`[data-panel="${id}"]`)!;
+    return e.hidden ? null : e.getBoundingClientRect();
+  };
+  const lefts = [box("vol"), box("perso")].filter((x) => x != null), rights = [box("vaisseau"), box("nav")].filter((x) => x != null);
+  const x0 = lefts.length ? lefts[0].right - g.left + pad : pad;
+  const x1 = place === "rails" && rights.length ? rights[0].left - g.left - pad : g.width - pad;
+  const y0 = place === "nest" ? box("perso")!.top - g.top : pad;
+  Object.assign(m, { position: "absolute", margin: "0", left: `${x0}px`, top: `${y0}px`, width: `${x1 - x0}px`, height: `${page - y0 - pad}px` });
 }
 function fitZoom(): void {
   const sc = $("scroll"), hidden = effectiveHidden();
   const map = !hidden.has("carte");
   const n = PANELS.filter(([id]) => id !== "carte" && !hidden.has(id)).length;
   $("grid").hidden = n === 0;
-  const W = sc.clientWidth - 28;
-  if (n > 0 && view.zoom != null) {
-    setCols(Math.max(1, Math.min(n, Math.floor(W / view.zoom / COL_MIN)))); setZoom(view.zoom);
-  } else if (n > 0) {
-    let best = { c: 1, z: 0.85, fits: false, ratio: Infinity };
-    for (const r of map ? [Math.max(MAP_MIN, sc.clientHeight * 0.4), MAP_MIN, 0] : [0]) {
-      reserve = r; best = bestLayout(n, W);
-      if (best.fits) break;
-    }
-    reserve = 0;
-    setCols(best.c); setZoom(best.z);
-  }
+  const W = sc.clientWidth - 2 * GAP, H = sc.clientHeight, fixed = view.zoom;
+  if (n > 0) layoutPanels(n, W, H, map, fixed); else setPlace("below");
+  reserve = 0;
   if (map) fitMap();
+}
+function layoutPanels(n: number, W: number, H: number, map: boolean, fixed: number | null): void {
+  const beside = map && !view.mapFull;
+  if (beside && W / H >= 2 && tryBeside("rails", Math.min(1.5, W / (4 * RAIL)), fixed)) return;
+  const nest = () => beside && n === 4 && tryBeside("nest", Math.min(1, W / (3 * COL_MIN + 2 * GAP)), fixed);
+  if (fixed != null) {
+    const c = Math.max(1, Math.min(n, Math.floor(W / fixed / COL_MIN)));
+    if (c === 3 && nest()) return;
+    setCols(c); setZoom(fixed); return;
+  }
+  let best = { c: 1, z: 0.85, fits: false };
+  const strip = (shares: number[]) => shares.some((r) => { reserve = r; best = bestLayout(n, W); return best.fits; });
+  // La carte vise 60 % de la hauteur, puis on accepte moins si les panneaux ne tiennent pas.
+  if (!(map ? strip([H * 0.6, H * 0.5]) : strip([0]))) {
+    if (nest()) return;
+    if (map) strip([Math.max(MAP_MIN, H * 0.4), MAP_MIN, 0]);
+  }
+  setCols(best.c); setZoom(best.z);
+}
+/** Hauteur réelle du contenu de chaque panneau, même quand le panneau est étiré. */
+function contentKey(): string {
+  return Array.from($("grid").children, (p) => Math.max(0, ...Array.from(p.children, (c) => (c as HTMLElement).offsetTop + (c as HTMLElement).offsetHeight))).join();
 }
 let fitTimer: number | undefined;
 function scheduleFit(): void { window.clearTimeout(fitTimer); fitTimer = window.setTimeout(fitZoom, 120); }
@@ -632,10 +683,9 @@ function setupView(): void {
   buildToggles(); applyPanels();
   window.addEventListener("resize", scheduleFit);
   // La hauteur du contenu change (mission qui apparaît, vaisseau quitté…) : on réajuste.
-  let lastH = 0;
+  let last = "";
   window.setInterval(() => {
-    const h = Math.round($("grid").getBoundingClientRect().height);
-    if (view.zoom == null && h !== lastH) { fitZoom(); lastH = Math.round($("grid").getBoundingClientRect().height); }
+    if (contentKey() !== last) { fitZoom(); last = contentKey(); }
   }, 1500);
   window.addEventListener("wheel", (e) => {
     if (!e.ctrlKey) return;
