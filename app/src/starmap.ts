@@ -665,7 +665,7 @@ export class StarMap {
     ctx.drawImage(tex, (x0 - x + r) * k, (y0 - y + r) * k, (x1 - x0) * k, (y1 - y0) * k, x0, y0, x1 - x0, y1 - y0);
     if (dim) {
       ctx.save(); ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.clip();
-      ctx.fillStyle = "rgba(3, 8, 14, 0.38)"; ctx.fillRect(x0, y0, x1 - x0, y1 - y0); ctx.restore();
+      ctx.fillStyle = "rgba(3, 8, 14, 0.2)"; ctx.fillRect(x0, y0, x1 - x0, y1 - y0); ctx.restore();
     }
   }
 

@@ -23,7 +23,7 @@ const LOOKS: Record<string, Look> = {
   Cellin: { type: "rock", ramp: ["#3c4040", "#606664", "#848a84", "#a8aca2"], craters: 0.8, air: "#a0b0b0" },
   Daymar: { type: "rock", ramp: ["#6a4c30", "#96704a", "#ba9468", "#d4b48a"], craters: 0.5, air: "#d8b080" },
   Yela: { type: "rock", ramp: ["#50626e", "#84979f", "#b4c4ca", "#dce6ea"], craters: 0.5, air: "#a8d0e8" },
-  ArcCorp: { type: "city", ramp: ["#231d1c", "#3a302c", "#54443a", "#6c5a4c"], clouds: 0.15, air: "#e09058" },
+  ArcCorp: { type: "city", ramp: ["#48607e", "#6c829e", "#94a0b6", "#bcbccb"], air: "#a8dcff" },
   Lyria: { type: "rock", ramp: ["#4c5460", "#78828e", "#a4aeb8", "#d0d8de"], craters: 0.6, air: "#a0b8d0" },
   Wala: { type: "rock", ramp: ["#3c4c48", "#607870", "#869c90", "#b0c0b0"], craters: 0.6, air: "#90c0a8" },
   microTech: { type: "rock", ramp: ["#4c5c54", "#8498a0", "#c4d2da", "#eef4f8"], sea: [0.32, "#28506e"], caps: 0.6, clouds: 0.45, air: "#90d0ff" },
@@ -53,8 +53,10 @@ const DEFAULT: Look = { type: "rock", ramp: ["#404448", "#686e74", "#90969c", "#
 const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const smooth = (a: number, b: number, v: number) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
+type Noise = (x: number, y: number, z: number) => number;
+
 /** Bruit lisse 3D entre 0 et 1, stable pour une graine donnée. */
-function noise3(seed: number): (x: number, y: number, z: number) => number {
+function noise3(seed: number): Noise {
   const perm = new Uint8Array(512), val = new Float32Array(256);
   let s = (seed % 2147483646) + 1; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
   for (let i = 0; i < 256; i++) { perm[i] = i; val[i] = rnd(); }
@@ -68,6 +70,54 @@ function noise3(seed: number): (x: number, y: number, z: number) => number {
     const lo = (val[perm[a + z0]] * (1 - u) + val[perm[b + z0]] * u) * (1 - v) + (val[perm[c + z0]] * (1 - u) + val[perm[d + z0]] * u) * v;
     const hi = (val[perm[a + z1]] * (1 - u) + val[perm[b + z1]] * u) * (1 - v) + (val[perm[c + z1]] * (1 - u) + val[perm[d + z1]] * u) * v;
     return lo * (1 - w) + hi * w;
+  };
+}
+
+/**
+ * Ville-planète : le jour, un damier de quartiers gris-bleu et rosés sous des voiles crème ; la nuit, des lumières
+ * dorées en grappes, avec des avenues en anneaux et en étoile autour de quelques grands centres.
+ */
+function cityPainter(n: Noise, fbm: (x: number, y: number, z: number, o: number) => number, ramp: number[][], air: number[],
+  sunX: number, sunY: number, S: number): (x: number, y: number, z: number) => [number, number, number] {
+  const hash = (i: number, j: number, k: number) => { let h = (i * 374761393 + j * 668265263 + k * 2147483647) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+  // Pâtés de maisons : rangées décalées de rectangles, à l'échelle `f`.
+  const block = (u: number, v: number, f: number, k: number) => { const j = Math.floor(v * f), w = 0.5 + hash(j, k, 5); return hash(Math.floor(u * f * w + hash(j, k, 9) * 7), j, k); };
+  const hubs = [[-0.32, 0.3], [0.38, 0.12], [0.02, -0.42], [0.55, -0.4], [-0.6, -0.25], [0.2, 0.62], [-0.1, 0.02], [0.72, 0.3]];
+  const ca = Math.cos(0.62), sa = Math.sin(0.62), fine = S > 200;
+  return (x, y, z) => {
+    // Projection stéréographique : les quartiers restent carrés jusqu'au bord.
+    const px = x / (1 + z), py = y / (1 + z), u = px * ca + py * sa + 9, v = py * ca - px * sa + 9;
+    const zone = fbm(x * 3, y * 3, z * 3, 4);
+    let t = 0.22 * block(u, v, 26, 1) + 0.36 * block(u, v, 70, 2) + 0.42 * block(v, u, 170, 3);
+    t = Math.max(0, Math.min(0.9999, (t - 0.5) * 1.25 + 0.5 + (zone - 0.5) * 0.9)) * (ramp.length - 1);
+    const k = Math.floor(t), f = t - k;
+    const c = [0, 1, 2].map((i) => ramp[k][i] + (ramp[k + 1][i] - ramp[k][i]) * f) as [number, number, number];
+    const mix = (q: number[], a: number) => { for (let i = 0; i < 3; i++) c[i] += (q[i] - c[i]) * a; };
+    // Quartiers rosés, regroupés par régions.
+    mix([196, 124, 136], smooth(0.42, 0.62, fbm(x * 4 + 8, y * 4, z * 4, 3)) * smooth(0.4, 0.8, 0.45 * block(u, v, 50, 4) + 0.55 * block(v, u, 140, 6)) * 0.7);
+    // Voiles crème étirés en tourbillon, déchiquetés par les quartiers.
+    const sw = 1.4 * z, cx = x * Math.cos(sw) - y * Math.sin(sw), cy = x * Math.sin(sw) + y * Math.cos(sw);
+    const veil = fbm(cx * 2.6 + 20, cy * 4.4, z * 3, 6) * 0.72 + 0.28 * fbm(cx * 26, cy * 48, z * 26, 2) + (block(u, v, 150, 7) - 0.5) * 0.07;
+    mix([244, 230, 220], smooth(0.47, 0.66, veil) * 0.8);
+    const sun = x * sunX + y * sunY + z * 0.35, day = smooth(-0.12, 0.42, sun), rim = 1 - z;
+    mix(air, 0.12 + 0.6 * smooth(0.45, 1, rim)); // brume bleue, plus dense au bord
+    for (let i = 0; i < 3; i++) c[i] = c[i] * (0.05 + 1.02 * day) + 5 * (1 - day);
+    if (day < 0.75) {
+      // Côté nuit
+      // Points fins, d'éclats inégaux, serrés au cœur des grappes et rares ailleurs.
+      const dense = smooth(0.4, 0.74, fbm(x * 6 + 3, y * 6, z * 6, 5)), spot = block(u, v, fine ? 330 : 40, 8);
+      let l = smooth(1 - 0.6 * dense - 0.03, 1.02, spot) * (0.45 + 0.75 * dense) + 0.1 * dense;
+      for (const [hx, hy] of hubs) {
+        const dx = px - hx, dy = py - hy, d = Math.hypot(dx, dy);
+        if (d > 0.17) continue;
+        const near = (1 - d / 0.17) ** 1.5, a = Math.atan2(dy, dx), ring = smooth(0.78, 1, Math.cos(d * 330)), ray = smooth(1 - 0.0012 / (d * d + 0.002), 1, Math.cos(a * 8 + hx * 9));
+        const lit = smooth(0.15, 0.8, block(u, v, 240, 11)); // tronçons éclairés par endroits seulement
+        l = Math.max(l, near * Math.max(ring * 0.75, ray) * lit * 0.9, 0.8 * Math.exp(-d * 60));
+      }
+      l *= (1 - day / 0.75) * (1 - 0.5 * smooth(0.6, 1, rim));
+      c[0] += 250 * l; c[1] += 180 * l; c[2] += 84 * l;
+    }
+    return c;
   };
 }
 
@@ -88,6 +138,7 @@ function* paint(cv: HTMLCanvasElement, name: string, sunX: number, sunY: number)
     const a = rnd() * 2 * Math.PI, r = Math.sqrt(rnd()) * 0.97;
     return { x: r * Math.cos(a), y: r * Math.sin(a), z: Math.sqrt(1 - r * r), r: 0.012 + 0.09 * rnd() ** 4 };
   });
+  const city = look.type === "city" ? cityPainter(n, fbm, ramp, air!, sunX, sunY, S) : null;
   const row = ctx.createImageData(S, 1), px = row.data;
   for (let j = 0; j < S; j++) {
     const y = 1 - (2 * j + 1) / S;
@@ -96,6 +147,11 @@ function* paint(cv: HTMLCanvasElement, name: string, sunX: number, sunY: number)
       const x = (2 * i + 1) / S - 1, r2 = x * x + y * y, o = i * 4;
       if (r2 >= 1) { px[o + 3] = 0; continue; }
       const z = Math.sqrt(1 - r2), r = Math.sqrt(r2);
+      if (city) {
+        const c = city(x, y, z);
+        px[o] = c[0]; px[o + 1] = c[1]; px[o + 2] = c[2]; px[o + 3] = 255 * Math.min(1, (1 - r) * S / 2);
+        continue;
+      }
       let R: number, G: number, B: number, shade = 1;
       let h: number;
       if (look.type === "gas") {
@@ -115,10 +171,6 @@ function* paint(cv: HTMLCanvasElement, name: string, sunX: number, sunY: number)
           const d = Math.hypot(c.x - x, c.y - y, c.z - z) / c.r;
           if (d < 1.3) shade *= d < 0.85 ? 0.78 : 1 + 0.25 * (1 - Math.abs(d - 1) / 0.3);
         }
-      }
-      if (look.type === "city") {
-        const g = n(x * 90, y * 90, z * 90), q = fbm(x * 6, y * 6, z * 6, 3), l = smooth(0.6, 0.85, g) * smooth(0.35, 0.65, q);
-        R += 215 * l; G += 130 * l; B += 55 * l;
       }
       if (look.caps) { const c = smooth(1 - look.caps * 0.45, 1, z + (h - 0.5) * 0.12) * 0.85; R += (240 - R) * c; G += (246 - G) * c; B += (250 - B) * c; }
       if (look.clouds) {
