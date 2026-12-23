@@ -2,15 +2,22 @@
 
 Tableau de bord Windows qui affiche en direct les infos de ton vaisseau et de ton personnage dans Star Citizen.
 Il lit le service de télémétrie local du jeu, sur ton PC, et peut aussi s'afficher sur un téléphone ou une
-tablette du même réseau.
+tablette du même réseau. Gratuit et non commercial.
 
 ![Vue complète](docs/captures/bureau.png)
 
-<sub>Captures en mode démo : données fictives.</sub>
+<sub>Captures faites avec des données fictives, sans le jeu.</sub>
 
 **Outil non officiel, non affilié à Cloud Imperium Games.** Il est basé sur le Telemetry Viewer du
 Star Citizen SDK 5.0.4. **Lecture seule** : les commandes qui envoient des actions au jeu ont été retirées
 du programme, il ne peut rien déclencher.
+
+> This project is unofficial and independent. It is neither endorsed nor supported by Roberts Space Industries
+> or Cloud Imperium Games.
+
+**Version publiée ou version en cours :** ce README décrit la version 1.3.0, en cours de test. La dernière version
+publiée dans **Releases** est la 1.2.0 : elle n'a pas encore la carte des systèmes. Pour l'essayer avant la publication,
+voir [Obtenir l'exe](#2-obtenir-lexe).
 
 ## Ce qui s'affiche
 
@@ -19,7 +26,8 @@ du programme, il ne peut rien déclencher.
 | Vol | Vitesse, cap (boussole), altitude, altitude radar, vitesse verticale, G, densité atmo, train, hydrogène, carburant quantique, boost, mode maître |
 | Vaisseau | Nom, constructeur, coque, boucliers (avec les faces), 10 voyants d'alerte, énergie des systèmes, IFCS, lumières, portes |
 | Navigation | Position (système › planète › lieu), zone d'armistice, juridiction, saut quantique (destination, temps, distance, progression, spool, calibration), mission suivie |
-| Personnage | Nom, CrimeStat, solde aUEC, santé, oxygène, faim, soif, température, rythme cardiaque, gravité, pression, environnement |
+| Personnage | Nom, CrimeStat, solde aUEC, santé, oxygène, faim, soif, température, rythme cardiaque, gravité, pression, radiations, atmosphère, siège et rôle |
+| Carte | Stanton, Pyro et Nyx, avec ta position approximative et ta trajectoire quantique |
 
 <table><tr>
 <td><img src="docs/captures/demi-ecran.png" alt="Demi-écran" width="420"></td>
@@ -34,7 +42,7 @@ du programme, il ne peut rien déclencher.
 ![Carte de Stanton avec un saut quantique en cours](docs/captures/carte.png)
 
 Vue de dessus de Stanton, Pyro et Nyx : étoile, planètes, lunes, villes, stations, points de saut,
-et avant-postes au zoom. La carte suit ta position et bascule toute seule sur le système où tu es.
+et avant-postes en option. La carte suit ta position et bascule toute seule sur le système où tu es.
 
 - **Ta position est approximative** : la télémétrie ne donne que des noms de lieux. L'app te place sur le lieu
   reconnu (station ou ville : précis ; planète ou lune : sur l'astre, marqué « ≈ »).
@@ -42,11 +50,13 @@ et avant-postes au zoom. La carte suit ta position et bascule toute seule sur le
   grâce à la distance restante. Si le départ est inconnu, un cercle montre les positions possibles.
 - **À pied**, la vue se rapproche de l'astre et une mini-carte « Alentours » montre les 5 lieux au sol les plus proches
   (direction et distance). Ce n'est pas un plan de l'intérieur : le jeu n'envoie pas sa minimap.
-- **Zoom** : molette, boutons **+ / −**, touches + et −, ou pincement. Planètes et lunes sont à l'échelle dès qu'on s'approche.
+- **Zoom** : molette, boutons **+ / −**, touches + et −, double-clic, ou pincement. Planètes et lunes sont à l'échelle
+  dès qu'on s'approche.
 - **Dans l'espace profond**, seul le système est connu : la carte l'indique et ne te place pas au hasard.
-- Molette ou pincement pour zoomer, glisser pour se déplacer, clic sur une planète pour voir ses lunes
-  et la distance qui t'en sépare. **Suivre** recentre sur toi, **Système** montre tout le système,
-  **⛶** affiche la carte sur toute la fenêtre.
+- **Se déplacer** : fais glisser la carte. Un clic sur un lieu affiche sa fiche (distance à l'étoile et distance de toi) ;
+  sur une planète ou une lune, la vue s'en rapproche aussi.
+- **Boutons** : **Suivre** recentre sur toi, **Système** montre tout le système, **Avant-postes** les affiche au zoom,
+  **⛶** met la carte sur toute la fenêtre.
 - **Données** : positions extraites des fichiers du jeu par la communauté
   ([scunpacked-data](https://github.com/StarCitizenWiki/scunpacked-data), Star Citizen Wiki). Elles ne sont
   **pas incluses** dans ce dépôt : l'app les télécharge au premier affichage de la carte, puis les garde en cache
@@ -85,21 +95,18 @@ Lance le jeu, puis copie la phrase de passe dans **Options > Comms, FOIP, VR & H
 
 ## 2. Obtenir l'exe
 
-**Le plus simple :** page **Releases** du dépôt (colonne de droite sur GitHub), dernière version,
-fichier `Cockpit-telemetrie.exe`. Ce seul fichier suffit.
+**Le plus simple :** page [Releases](https://github.com/akulafr/cockpit-telemetrie/releases), dernière version,
+fichier `Cockpit-telemetrie.exe`. Ce seul fichier suffit. Il utilise WebView2, déjà présent dans Windows 11.
 
-Pour compiler toi-même, au choix :
+**La version en cours de test, sans rien installer :** onglet
+[Actions](https://github.com/akulafr/cockpit-telemetrie/actions/workflows/construire-windows.yml), dernière exécution
+réussie de « Construire l'app Windows », artefact `Cockpit-telemetrie` (un zip qui contient l'exe, gardé 90 jours).
+Il faut être connecté à GitHub pour le télécharger.
 
-**A. Sur ton PC :** double-clique sur `CONSTRUIRE.bat`. Le script installe ce qui manque
+**Compiler sur ton PC :** double-clique sur `CONSTRUIRE.bat`. Le script installe ce qui manque
 (outils C++ de Visual Studio, Rust, Node.js, protoc), puis compile. La première fois, compte 20 à 40 min
 et plusieurs Go à cause des outils Visual Studio. À la fin, `Cockpit-telemetrie.exe` apparaît à la racine
-du dossier. Ce seul fichier suffit, tu peux le copier où tu veux. Il utilise WebView2, déjà présent dans Windows 11.
-
-**B. Sur GitHub, sans rien installer :** chaque envoi sur la branche `main` compile l'exe automatiquement
-(environ 11 min). Pour une nouvelle version : **Releases** > **Draft a new release**, crée un tag (ex. `v1.2.0`)
-et publie ; l'exe y est joint automatiquement une dizaine de minutes plus tard. Onglet **Actions** > dernière exécution de « Construire l'app Windows » > artefact
-`Cockpit-telemetrie` (un zip qui contient l'exe, gardé 90 jours). Pour relancer sans modification :
-**Run workflow**.
+du dossier.
 
 Windows SmartScreen peut avertir que l'exe n'est pas signé : « Informations complémentaires » >
 « Exécuter quand même ».
@@ -114,7 +121,7 @@ Windows SmartScreen peut avertir que l'exe n'est pas signé : « Informations co
 - **Auto** (activé par défaut) : à pied, Vol et Vaisseau se masquent ; ils reviennent quand tu montes à bord
   (le jeu n'envoie que le véhicule que tu contrôles : comme passager, ils peuvent rester masqués). En pointillés = masqué automatiquement.
 - **Vol / Vaisseau / Nav / Perso / Carte** : masquer ou afficher un panneau à la main (prioritaire sur Auto). Pratique en demi-écran 1080p,
-  où les quatre panneaux ne tiennent pas sans défiler.
+  où tout ne tient pas sans défiler.
 - **Mode démo** (écran de connexion) : données fictives, pour voir l'interface sans le jeu.
 - Autre port ou autre PC : `Cockpit-telemetrie.exe --endpoint 192.168.1.20:2942`. Pour un autre PC, active d'abord
   **Local Services Access > External** dans le jeu. La connexion n'est pas chiffrée : à réserver à ton réseau local.
@@ -163,6 +170,13 @@ mémoire de la fenêtre, relais réseau local), et l'interface est entièrement 
 L'API peut changer d'une version du jeu à l'autre. Si l'app ne reçoit plus de données après un patch,
 télécharge le SDK correspondant (https://github.com/cig-oss/starcitizen-sdk/releases), remplace
 le dossier `crates/` par le sien, puis reconstruis.
+
+## Compiler et publier sur GitHub (développeurs)
+
+- Chaque envoi de code sur `main` compile l'exe (environ 3 min avec le cache, 11 min sans) et le garde en artefact 90 jours. Une modification
+  limitée à la documentation ne lance rien. Pour relancer à la main : onglet **Actions** > **Run workflow**.
+- Pour une nouvelle version : **Releases** > **Draft a new release**, crée un tag (ex. `v1.3.0`) et publie.
+  L'exe y est joint automatiquement à la fin de la compilation.
 
 ## Tester sans le jeu (développeurs)
 
