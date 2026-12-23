@@ -116,7 +116,7 @@ extract it: it contains the exe and the license texts. The exe runs on its own, 
 **Automatic updates** (from 1.3.0): at each launch, the app checks for a newer Release. If there is one, it downloads
 the zip, verifies its checksum, replaces the exe and the license texts in its folder, then restarts by itself. If you have already
 started using it, it offers to restart instead of doing it on its own.
-The window title shows the current version (e.g. "Cockpit Telemetry v1.3.0").
+The window title shows the current version (e.g. "Cockpit Telemetry v1.3.1").
 Offline, or if GitHub does not respond, it starts normally and tries again next time.
 To turn this off: on the connection screen, untick "Update the app automatically at launch". The app must be in a
 folder you can write to (Desktop, Documents, etc.), not in `Program Files`. Versions 1.1.0 and 1.2.0 do not have this feature:
