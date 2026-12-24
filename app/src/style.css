@@ -444,8 +444,8 @@ label.check small { color: var(--n1); font-size: 13px; }
 .armtop b[data-s="on"] { color: var(--green); } .armtop b[data-s="warn"] { color: var(--amber); }
 .armtop > span:not(.chip) { color: var(--dim); font-size: 15px; }
 .armtop i { flex: 1; } .armtop .chip { font-size: 12px; padding: 2px 6px; align-self: center; }
-.armlist { list-style: none; margin: 8px 0; padding: 0; }
-.armlist li { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid rgba(var(--edge-rgb), 0.1); font-size: 16px; }
+.armlist { max-height: 165px; overflow-y: auto; list-style: none; margin: 8px 0; padding: 0; }
+.armlist li { line-height: 24px; display: flex; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid rgba(var(--edge-rgb), 0.1); font-size: 16px; }
 .armlist li.idle { opacity: 0.5; }
 .armlist em { font-style: normal; color: var(--cyan); font-weight: 600; }
 .armlist span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
