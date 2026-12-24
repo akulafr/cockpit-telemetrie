@@ -80,6 +80,11 @@ et lieux au sol au zoom. La carte suit ta position et bascule toute seule sur le
 **Pas de radar ni de route planifiée :** le jeu n'envoie pas ces données dans cette version de l'API. La carte ci-dessus est construite à part,
 à partir des positions des lieux.
 
+**Véhicules terrestres : pas encore de télémétrie de conduite.** Au volant, le jeu n'envoie que ton siège, ton rôle et,
+selon le véhicule, le mode et les armes. Il ne transmet ni vitesse, ni cap, ni coque, ni énergie, ni boucliers : l'app ne peut
+donc pas les afficher. Constaté en jeu le 24 décembre 2026 avec l'Auxilia et le Greycat MDC ; les gravlev n'ont pas été testés.
+Le SDK prévoit ces données, elles pourraient donc arriver avec une mise à jour du jeu.
+
 ## 1. Activer la télémétrie dans le jeu
 
 **Facultatif.** L'app ne modifie `user.cfg` que si tu le lui demandes : la détection se contente de lire, et rien n'est écrit tant que tu n'as pas cliqué sur **Appliquer**. Tu peux aussi tout faire à la main (plus bas).
