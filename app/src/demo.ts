@@ -14,7 +14,7 @@ function rd(value: number, unit: string | null, digits = 0, level: FieldReading[
 }
 const lvl = (pct: number): FieldReading["level"] => (pct <= 10 ? "critical" : pct <= 25 ? "danger" : pct <= 40 ? "warning" : null);
 
-export function demoFrame(t: number): TelemetryFrame {
+function cruise(t: number): TelemetryFrame {
   const cycle = 90; // secondes par saut simulé
   const p = (t % cycle) / cycle;
   const travelling = p > 0.15 && p < 0.85;
@@ -28,7 +28,7 @@ export function demoFrame(t: number): TelemetryFrame {
   const shields = 0.78 + 0.1 * Math.sin(t / 7);
   const hull = 0.93;
   const faces = [0.9, 0.55 + 0.2 * Math.sin(t / 4), 0.82, 0.18];
-  const health = 0.86, oxygen = 0.97, hunger = 0.34, thirst = 0.22;
+  const health = 0.86, oxygen = 0.97, hunger = 0.74, thirst = 0.62;
 
   const fields: Record<string, FieldReading> = {
     alt: rd(travelling ? 0 : 12480 + 30 * Math.sin(t), "m"),
@@ -56,9 +56,9 @@ export function demoFrame(t: number): TelemetryFrame {
     has_actor: true,
     game: {
       state: "in_game", menu_open: false, game_mode: "",
-      debug: { fps: 92 + 6 * Math.sin(t), frame_time_ms: 10.8, main_thread_ms: 7, render_thread_ms: 6, gpu_ms: 8, vram: null,
-        network: { ping_ms: 38, packet_loss_percent: 0, bits_per_second_in: 0, bits_per_second_out: 0 }, server: null,
-        universe_time_unix_ms: Date.now(), shard_id: null, shard_name: null },
+      debug: { fps: 92 + 6 * Math.sin(t), frame_time_ms: 10.8, main_thread_ms: 7, render_thread_ms: 6, gpu_ms: 8, vram: { used_mb: 9420, budget_mb: 15200 },
+        network: { ping_ms: 38, packet_loss_percent: 0.4, bits_per_second_in: 412_000, bits_per_second_out: 38_000 }, server: { fps: 27.4, min_frame_time_ms: 22, max_frame_time_ms: 61, hitch_count: 3 },
+        universe_time_unix_ms: Date.now(), shard_id: "demo", shard_name: "EU-DEMO-040" },
     },
     actor: {
       vitals: {
@@ -125,7 +125,7 @@ export function demoFrame(t: number): TelemetryFrame {
     },
     weapons: { settings: { fallback_convergence_distance: false, magnified_ui: false, precision_lines: false, staggered_fire: false,
       use_lag_pips: false, use_single_pips: false, use_fading_pips: false, gimbals_locked: false },
-      preset_index: 0, preset_name: "", weapons: [], countermeasures: [] },
+      preset_index: 0, preset_name: tr("Toutes les armes"), weapons: guns(false), countermeasures: [{ cm_type: "Decoy", amount: 24 }, { cm_type: "Noise", amount: 6 }] },
     events: { events: [] },
     force_feedback: { angular: { x: { resistance: 0, damping: 0 }, y: { resistance: 0, damping: 0 }, z: { resistance: 0, damping: 0 } },
       linear: { x: { resistance: 0, damping: 0 }, y: { resistance: 0, damping: 0 }, z: { resistance: 0, damping: 0 } },
@@ -133,4 +133,57 @@ export function demoFrame(t: number): TelemetryFrame {
     turret: { light_amplification: false },
     fields,
   };
+}
+
+/** Armement inventé : quatre canons dans le groupe actif, deux en tourelle hors du groupe. */
+function guns(live: boolean) {
+  const g = (name: string, contained_in_preset: boolean, ready_to_fire = live) => ({ name, is_powered: live, ready_to_fire, contained_in_preset });
+  return [g("CF-337 Panther Repeater", true), g("CF-337 Panther Repeater", true), g("M5A Cannon", true), g("M5A Cannon", true, false),
+    g("CF-227 Badger Repeater", false), g("CF-227 Badger Repeater", false)];
+}
+
+/** Trame de démonstration. `scene` (?demo=…) montre une situation précise ; vide, le saut quantique habituel. */
+export function demoFrame(t: number, scene = ""): TelemetryFrame {
+  const f = cruise(t);
+  if (!scene) return f;
+  const v = f.vehicle.state, fl = v.flight!, ins = fl.instruments, a = f.actor.state;
+  const set = (id: string, value: number, unit: string, digits = 0) => { f.fields[id] = rd(value, unit, digits, unit === "%" ? lvl(value) : null); };
+  const food = (hunger: number, thirst: number) => {
+    f.actor.vitals.hunger.current = hunger; f.actor.vitals.thirst.current = thirst;
+    set("hunger", hunger * 100, "%"); set("thirst", thirst * 100, "%");
+  };
+  const ship = (hull: number, faces: number[], h2: number) => {
+    const level = faces.reduce((x, y) => x + y, 0) / faces.length;
+    v.health = hull; v.shields = { level, faces }; ins.hydrogen_fuel = h2;
+    set("hull", hull * 100, "%"); set("shields", level * 100, "%"); set("h2_fuel", h2 * 100, "%");
+  };
+  // Au-dessus de Daymar, en vol normal
+  v.quantum_travel = { state: "idle", spool_ratio: 0, calibration_ratio: 0, destination: null, eta_seconds: null, remaining_distance_m: null };
+  v.master_mode = { mode: "scm", spooled: true }; v.annunciators!.qdrv = "nominal"; v.annunciators!.shld = "nominal"; v.annunciators!.wpn = "nominal";
+  v.power!.weapons = true; ship(0.93, [0.98, 0.95, 1, 0.97], 0.62); f.weapons.weapons = guns(true); a.operator_mode = "flight";
+  ins.speed = 214 + 6 * Math.sin(t); ins.altitude = 4180; set("alt", 4180, "m"); set("radar_alt", 1260, "m"); set("atmo_density", 0.081, "kg/m³", 3);
+  a.location!.hierarchy = [{ id: "stanton", display_name: "Stanton" }, { id: "crusader", display_name: "Crusader" }, { id: "daymar", display_name: "Daymar" }];
+
+  if (scene === "combat") {
+    a.operator_mode = "combat"; ship(0.71, [0.62, 0, 0.44, 0.58], 0.55); v.annunciators!.misl = "major_flashing"; v.annunciators!.hit = "minor_flashing"; v.annunciators!.shld = "minor_on";
+    ins.g_meter = { current: 5.8, max: 7.5 }; ins.boost = { engaged: true, output: 1, reserves: 0.38, critical: false };
+    f.weapons.settings.gimbals_locked = true; f.weapons.countermeasures = [{ cm_type: "Decoy", amount: 4 }, { cm_type: "Noise", amount: 5 }];
+  } else if (scene === "problemes") {
+    ship(0.21, [0.3, 0.12, 0, 0.26], 0.14); food(0.36, 0.28); v.annunciators!.shld = "major_on"; v.annunciators!.thr = "minor_on";
+  } else if (scene === "faim") food(0.36, 0.52);
+  else if (scene === "carburant") ship(0.93, [0.98, 0.95, 1, 0.97], 0.18);
+  else if (scene === "bouclier") ship(0.93, [0.98, 0, 0.9, 0.97], 0.62);
+  else if (scene === "coque") ship(0.21, [0.98, 0.95, 1, 0.97], 0.62);
+  else if (scene === "minage") {
+    v.name = "Prospector"; v.manufacturer = "MISC"; a.operator_mode = "mining"; ins.speed = 2; fl.state.vtol = "deployed";
+    set("alt", 1870, "m"); set("radar_alt", 34, "m"); set("vsi", 0.3, "m/s", 1); f.weapons.weapons = []; f.weapons.countermeasures = [];
+  } else if (scene === "atterrissage") {
+    ins.speed = 18; fl.state.gear = "deployed"; fl.state.vtol = "deployed"; fl.settings.flight_light_amplification = true;
+    fl.settings.ifcs_wind_compensation = on; fl.settings.ifcs_command_behaviour = off; set("radar_alt", 62, "m"); set("vsi", -3.4, "m/s", 1);
+  } else if (scene === "pied") {
+    Object.assign(v, { name: "", class_name: "", manufacturer: "", flight: null, quantum_travel: null, master_mode: null, shields: null, power: null, annunciators: null, health: null });
+    Object.assign(a, { locomotion: "on_foot", seat_name: "", crew_role: "unspecified", operator_mode: null });
+    f.weapons.weapons = []; f.weapons.countermeasures = []; food(0.36, 0.52);
+  }
+  return f;
 }

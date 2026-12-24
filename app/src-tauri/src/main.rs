@@ -101,6 +101,13 @@ fn get_field_catalog() -> Vec<catalog::JsFieldDef> {
 
 // Modified: the frame is copied, not taken, so the network relay can read it too.
 // The frontend skips frames it has already seen by their sequence number.
+/// Ouvre la page GitHub du projet dans le navigateur. Adresse fixe : la page ne peut pas en demander une autre.
+#[tauri::command]
+fn open_repo() -> Result<(), String> {
+    let opener = if cfg!(windows) { "explorer" } else { "xdg-open" };
+    std::process::Command::new(opener).arg("https://github.com/akulafr/cockpit-telemetrie").spawn().map(|_| ()).map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 fn get_latest_frame(state: tauri::State<'_, LatestFrame>) -> Option<JsTelemetryFrame> {
     grpc::lock_frame(state.inner()).clone()
@@ -254,7 +261,7 @@ fn main() {
         .manage(relay::SharedRelay::default())
         .manage(maj::Pending::default())
         .manage(maj::Renamed::default())
-        .invoke_handler(tauri::generate_handler![connect, disconnect, get_latest_frame, toggle_console, get_autoconnect, get_field_catalog, share_start, share_stop, share_status, share_new_code, lan_find, lan_get, game_detect, game_cfg_read, game_cfg_write, game_new_passphrase, maj_check, maj_install, maj_restart, set_lang])
+        .invoke_handler(tauri::generate_handler![connect, disconnect, get_latest_frame, open_repo, toggle_console, get_autoconnect, get_field_catalog, share_start, share_stop, share_status, share_new_code, lan_find, lan_get, game_detect, game_cfg_read, game_cfg_write, game_new_passphrase, maj_check, maj_install, maj_restart, set_lang])
         .setup(|app| {
             // Titre de la fenêtre suivi de la version réelle, par exemple « Cockpit télémétrie v1.3.0 ».
             if let Some(window) = app.get_webview_window("main") {

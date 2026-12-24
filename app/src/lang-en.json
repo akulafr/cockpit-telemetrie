@@ -193,5 +193,13 @@
   "{0} · en direct": "{0} · live",
   "Adresse attendue : celle affichée dans Partage, par exemple 192.168.1.20:8420.": "Expected: the address shown under Share, for example 192.168.1.20:8420.",
   "Sur un autre PC : ouvre l'app, ce PC apparaît dans l'écran de connexion sous le nom « {0} ».": "On another PC: open the app, and this PC appears on the connection screen as \"{0}\".",
-  "Sur un autre PC, il faudra taper l'adresse ci-dessus : un autre programme occupe le port de recherche (UDP 8420).": "On another PC, you will have to type the address above: another program is using the search port (UDP 8420)."
+  "Sur un autre PC, il faudra taper l'adresse ci-dessus : un autre programme occupe le port de recherche (UDP 8420).": "On another PC, you will have to type the address above: another program is using the search port (UDP 8420).",
+
+  "Options": "Options", "Langue": "Language", "Français": "Français", "English": "English",
+  "Seuils d'alerte (en %)": "Alert thresholds (in %)", "Revenir aux valeurs par défaut": "Back to default values", "Carburant": "Fuel",
+  "github.com/akulafr/cockpit-telemetrie": "github.com/akulafr/cockpit-telemetrie",
+
+  "Toutes les armes": "All weapons", "CARDANS BLOQUÉS": "GIMBALS LOCKED", "TIR ALTERNÉ": "STAGGERED FIRE", "Leurres": "Decoys", "Brouillage": "Noise",
+  "Groupe {0}": "Group {0}", "prêtes au tir": "ready to fire", "armes prêtes": "weapons ready", "Prête à tirer": "Ready to fire",
+  "Alimentée, pas prête": "Powered, not ready", "Non alimentée": "Not powered", "+ {0} autres": "+ {0} more"
 }

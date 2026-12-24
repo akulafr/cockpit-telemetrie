@@ -11,6 +11,10 @@ import qrcode from "qrcode-generator";
 import { StarMap } from "./starmap";
 import { icon, type Icon } from "./icons";
 import { groundSeat, isGroundType, type GroundKind } from "./vehicles";
+import { $, duration, el, escapeHtml, forgetNodes, show, state, text } from "./dom";
+import { armed, armesHtml, renderArmes } from "./armes";
+import { drawOptions, setupOptions } from "./options";
+import { renderRouge } from "./seuils";
 import { collectPage, lang, locale, percent, say, sayRaw, setLang, t, translatePage, type Key } from "./i18n";
 
 // ───────────────────────── Pont natif (Tauri) ─────────────────────────
@@ -47,16 +51,6 @@ function saveSettings(s: Settings): void {
 
 // ───────────────────────── Petits outils DOM ─────────────────────────
 
-const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const nodes = new Map<string, HTMLElement[]>();
-function el(k: string): HTMLElement[] {
-  let n = nodes.get(k);
-  if (!n) { n = Array.from(document.querySelectorAll<HTMLElement>(`[data-k="${k}"]`)); nodes.set(k, n); }
-  return n;
-}
-function text(k: string, v: string): void { for (const n of el(k)) if (n.textContent !== v) n.textContent = v; }
-function state(k: string, v: string): void { for (const n of el(k)) if (n.dataset.s !== v) n.dataset.s = v; }
-function show(k: string, on: boolean): void { for (const n of el(k)) n.hidden = !on; }
 function bar(k: string, ratio: number | null, level: string = ""): void {
   const r = ratio == null || !isFinite(ratio) ? 0 : Math.max(0, Math.min(1, ratio));
   for (const n of el(k)) {
@@ -88,11 +82,6 @@ function setFormats(): void {
 }
 setFormats();
 
-function duration(sec: number): string {
-  const s = Math.max(0, Math.ceil(sec));
-  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
-  return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}` : `${m}:${String(r).padStart(2, "0")}`;
-}
 function distance(m: number): string {
   const v = Math.max(0, m);
   if (v < 1e3) return `${fmtInt.format(v)} m`;
@@ -189,7 +178,7 @@ const cell = (k: string, label: Key) => `<div class="cell" data-k="${k}.c"><span
 
 function buildPanels(): void {
   $("grid").innerHTML = `
-  <section class="panel" data-panel="vaisseau">
+  <section class="panel" data-panel="vaisseau" data-k="box.ship">
     <h2><span data-k="shp.title">${t("Vaisseau")}</span> <small data-k="shp.type" class="tag"></small><small data-k="flt.mode" class="tag"></small></h2>
     <div class="inner">
     <div class="empty" data-k="shp.empty">${t("Aucun vaisseau")}</div>
@@ -246,10 +235,12 @@ function buildPanels(): void {
     </div>
   </section>
 
-  <section class="panel" data-panel="perso">
-    <h2>${t("Personnage")} <small class="tag" data-k="act.loco">${DASH}</small></h2>
+  <section class="stack" data-panel="perso">
     <div class="inner">
+    <div class="panel" data-k="box.perso">
+    <h2>${t("Personnage")} <small class="tag" data-k="act.loco">${DASH}</small></h2>
     <div class="empty" data-k="act.empty">${t("Personnage absent")}</div>
+    <div class="cells mini" data-k="mini" hidden>${cell("mini.temp", "Temp. corporelle")}${cell("mini.hunger", "Faim")}${cell("mini.thirst", "Soif")}${cell("mini.health", "Santé")}${cell("mini.oxygen", "Oxygène")}</div>
     <div class="body" data-k="act.body" hidden>
       <div class="who">
         <div><b data-k="act.name">${DASH}</b><span>${t("Solde")}</span></div>
@@ -265,8 +256,10 @@ function buildPanels(): void {
       <div class="seat" data-k="act.seat"></div>
     </div>
     </div>
+    ${armesHtml()}
+    </div>
   </section>`;
-  nodes.clear();
+  forgetNodes();
 }
 
 // ───────────────────────── Boussole ─────────────────────────
@@ -399,12 +392,14 @@ function render(f: TelemetryFrame): void {
   const hasVehicle = !!(v.name || fl1 || groundType);
   const ground = groundType || (!!seat && !(hasVehicle && v.vehicle_type === "spaceship"));
   const kind: GroundKind | null = !ground ? null : isGroundType(v.vehicle_type) ? v.vehicle_type : seat!.kind;
-  noteAboard(hasVehicle, !!fl1, ground);
+  noteAboard({ vehicle: hasVehicle, flight: !!fl1, ground, mini: f.has_actor && hasVehicle && !ground && f.actor.state.locomotion === "seated" && armed(f.weapons) });
 
   // Barre du haut
   $("top-game").textContent = f.game.menu_open ? t("{0} · menu ouvert", tr("game", f.game.state)) : tr("game", f.game.state);
   const d = f.game.debug;
   $("top-perf").textContent = d ? `${fmtInt.format(d.fps)} FPS${d.network ? ` · ${fmtInt.format(d.network.ping_ms)} ms` : ""}` : "";
+
+  renderRouge(f);
 
   // ── Vol
   show("flt.body", !!fl1);
@@ -525,7 +520,15 @@ function render(f: TelemetryFrame): void {
 
   // ── Personnage
   const act = f.actor;
-  show("act.empty", !f.has_actor); show("act.body", f.has_actor);
+  // Aux commandes d'un vaisseau armé : température, faim et soif seulement, pour laisser la place aux armes.
+  // Santé et oxygène ne reviennent que s'ils baissent.
+  const mini = f.has_actor && aboard.mini;
+  show("act.empty", !f.has_actor); show("act.body", f.has_actor && !mini); show("mini", mini);
+  renderArmes(f.weapons, mini);
+  if (mini) for (const [k, id] of [["mini.temp", "body_temp"], ["mini.hunger", "hunger"], ["mini.thirst", "thirst"], ["mini.health", "health"], ["mini.oxygen", "oxygen"]]) {
+    text(k, ft(id)); state(k, fl(id));
+    if (id === "health" || id === "oxygen") show(`${k}.c`, !!fl(id));
+  }
   text("act.loco", f.has_actor ? tr("loco", act.state.locomotion) : DASH);
   if (f.has_actor) {
     text("act.name", act.state.player_name || DASH);
@@ -561,10 +564,6 @@ function render(f: TelemetryFrame): void {
   }
 }
 
-function escapeHtml(s: string): string {
-  return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
-}
-
 // ───────────────────────── Panneaux visibles et zoom ─────────────────────────
 
 const PANELS = [["vaisseau", "Vaisseau"], ["nav", "Nav"], ["perso", "Perso"], ["carte", "Carte"]] as const;
@@ -595,17 +594,18 @@ let view: View = (() => {
 })();
 
 // État « à bord » retenu pour le mode Auto (mis à jour avec un délai pour éviter les clignotements).
-interface Aboard { vehicle: boolean; flight: boolean; ground: boolean; } // ground : véhicule au sol, même sans son état
-let aboard: Aboard = { vehicle: true, flight: true, ground: false };
+// ground : véhicule au sol, même sans son état ; mini : assis dans un vaisseau armé, Personnage est réduit et le panneau Armes affiché.
+interface Aboard { vehicle: boolean; flight: boolean; ground: boolean; mini: boolean; }
+let aboard: Aboard = { vehicle: true, flight: true, ground: false, mini: true };
 let aboardPending: (Aboard & { since: number }) | null = null;
 const ABOARD_DELAY_MS = 1500;
 
-function noteAboard(vehicle: boolean, flight: boolean, ground: boolean): void {
-  const same = (a: Aboard) => a.vehicle === vehicle && a.flight === flight && a.ground === ground;
+function noteAboard(next: Aboard): void {
+  const same = (a: Aboard) => a.vehicle === next.vehicle && a.flight === next.flight && a.ground === next.ground && a.mini === next.mini;
   if (same(aboard)) { aboardPending = null; return; }
   const now = performance.now();
-  if (!aboardPending || !same(aboardPending)) { aboardPending = { vehicle, flight, ground, since: now }; return; }
-  if (now - aboardPending.since >= ABOARD_DELAY_MS) { aboard = { vehicle, flight, ground }; aboardPending = null; applyPanels(); }
+  if (!aboardPending || !same(aboardPending)) { aboardPending = { ...next, since: now }; return; }
+  if (now - aboardPending.since >= ABOARD_DELAY_MS) { aboard = next; aboardPending = null; applyPanels(); }
 }
 
 /** Masqué automatiquement (mode Auto, pas à bord) ? */
@@ -1342,6 +1342,7 @@ async function autoUpdate(): Promise<void> {
 
 // ───────────────────────── Connexion et boucle ─────────────────────────
 
+const demoScene = new URLSearchParams(location.search).get("demo") ?? ""; // ?demo=combat, coque, pied…
 type Mode = "idle" | "connecting" | "connected" | "waiting" | "demo" | "relay";
 let mode: Mode = "idle";
 let lastFrameAt = 0;
@@ -1420,7 +1421,7 @@ function loop(now: number): void {
   requestAnimationFrame(loop);
   if (now - lastRender < 45) return; // ~20 images/s, comme le flux du jeu
   lastRender = now;
-  if (mode === "demo") { render(demoFrame(now / 1000)); return; }
+  if (mode === "demo") { render(demoFrame(now / 1000, demoScene)); return; }
   if (mode === "relay") { relayTick(); return; }
   if (mode !== "connected") return;
   invoke<TelemetryFrame | null>("get_latest_frame").then((f) => {
@@ -1436,7 +1437,7 @@ function loop(now: number): void {
 function labelLangButtons(): void {
   const other = lang() === "fr" ? ["English", "Switch to English", "en"] : ["Français", "Passer en français", "fr"];
   for (const b of document.querySelectorAll<HTMLElement>("[data-lang-switch]")) {
-    b.textContent = b.dataset.langSwitch === "short" ? other[2].toUpperCase() : other[0];
+    b.textContent = other[0];
     b.title = other[1]; b.lang = other[2];
   }
 }
@@ -1448,7 +1449,7 @@ function switchLang(): void {
   setLang(lang() === "fr" ? "en" : "fr");
   setFormats(); translatePage(); labelLangButtons(); nativeLang();
   shieldLayout = 0;
-  buildPanels(); buildToggles(); nameGrips(); starmap?.relabel();
+  buildPanels(); buildToggles(); nameGrips(); drawOptions(); starmap?.relabel();
   if (shown) render(shown);
   applyPanels();
 }
@@ -1458,6 +1459,7 @@ async function main(): Promise<void> {
   for (const b of document.querySelectorAll("[data-lang-switch]")) b.addEventListener("click", switchLang);
   buildPanels();
   setupView();
+  setupOptions(switchLang, () => (IS_TAURI ? () => { invoke("open_repo").catch(() => {}); } : null));
   await loadTauri();
   nativeLang();
 
