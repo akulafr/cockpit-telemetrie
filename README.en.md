@@ -33,9 +33,10 @@ To see the interface without the game: **Demo mode**, on the connection screen.
 
 | Panel | Content |
 |---|---|
-| Ship | Flight (shown at the controls): speed, heading (compass), altitude, radar altitude, vertical speed, G, atmo density, landing gear, hydrogen, quantum fuel, boost, master mode, IFCS. Status: name, manufacturer, hull, shields (with faces), 10 warning lights, system power, lights, doors. Warning lights, power and IFCS are icons: their name and state show on hover, or on tap on a phone |
+| Ship | Flight (shown at the controls): speed, heading (compass), altitude, radar altitude, vertical speed, G, atmo density, landing gear, hydrogen, quantum fuel, boost, master mode, IFCS. Status: name, manufacturer, hull, shields by face around the ship's silhouette, system power (on, off, orange or red when there is a problem), lights, doors, wings or arms open or closed. Power, lights and IFCS are icons: their name and state show on hover, or on tap on a phone |
 | Navigation | Position (system › planet › location), armistice zone, jurisdiction, quantum travel (destination, time, distance, progress, spool, calibration), tracked mission |
-| Character | Name, CrimeStat, aUEC balance, health, oxygen, hunger, thirst, temperature, heart rate, gravity, pressure, radiation, atmosphere, seat and role |
+| Character | Name, CrimeStat, aUEC balance, health, oxygen, hunger, thirst, temperature, heart rate, gravity, pressure, radiation, atmosphere, seat and role. At the controls of a ship, reduced to temperature, hunger and thirst |
+| Weapons | Shown at the controls: weapons ready to fire, state of each weapon, decoys and noise |
 | Map | Stanton, Pyro and Nyx, with your approximate position and quantum route |
 
 <table><tr>
@@ -48,6 +49,18 @@ To see the interface without the game: **Demo mode**, on the connection screen.
 
 **Colours:** the **Options** menu (gear) offers five themes: blue, red, purple, yellow and green. Alerts are red, or blue in the red theme.
 The map background is a separate setting for each system (Stanton, Pyro, Nyx). Your choices are kept on each device.
+
+**Alerts:** a frame turns red when something runs low: fuel, shields, food or water. A low hull turns its bar and the silhouette red.
+The thresholds can be set in **Options**.
+
+**Session log** (button left of the gear): income, spending, quantum jumps, locations, ships, deaths and CrimeStat, with the session's balance.
+The app builds it while it is open, even minimized, and keeps the latest sessions on the device. The game does not say why your balance changes.
+On a phone, it stops while the screen is locked.
+
+**Server details**: click the FPS at the top (the ping, in a small window or on a phone) to see server performance, ping and packet loss.
+This needs the "FPS and ping statistics" option (see [below](#1-enable-telemetry-in-the-game)).
+
+<img src="docs/captures/en/journal.png" alt="Session log" width="480">
 
 ### System map
 
@@ -103,7 +116,7 @@ vehicle, the mode and weapons. It does not send speed, heading, hull, power or s
 Observed in game on December 24, 2026 with the Auxilia and the Greycat MDC.
 The SDK has fields for this data, so it could come with a game update: the app would then show it in a Vehicle panel.
 
-**Hoverbikes:** the Drake Dragonfly does send its state (observed in game the same day). The app shows speed, hull, warning lights, power and weapons.
+**Hoverbikes:** the Drake Dragonfly does send its state (observed in game the same day). The app shows speed, hull, power, weapons and environment (oxygen, atmosphere, temperature, pressure, radiation).
 Other hoverbikes have not been tested.
 
 ## 1. Enable telemetry in the game
@@ -139,7 +152,7 @@ Start the game, then copy the passphrase from **Options > Comms, FOIP, VR & Head
 ## 2. Get the exe
 
 **Easiest way:** the [Releases](https://github.com/akulafr/cockpit-telemetrie/releases) page, latest version.
-Download the zip with the version in its name (e.g. `Cockpit-telemetrie-v1.4.0.zip`) and
+Download the zip with the version in its name (e.g. `Cockpit-telemetrie-v1.4.3.zip`) and
 extract it: it contains the exe and the license texts. The exe runs on its own, with no installation. It uses WebView2, already included in Windows 11.
 
 **Automatic updates** (from 1.3.0): at each launch, the app checks for a newer Release. If there is one, it downloads
@@ -184,7 +197,7 @@ Windows SmartScreen may warn that the exe is not signed: "More info" > "Run anyw
   For speed, hull and the rest, see [Ground vehicles](#ground-vehicles).
 - **Ship / Nav / Char / Map**: hide or show a panel by hand (takes priority over Auto). The map takes the freed space.
 - **Language**: English or French. The app follows the Windows language (the phone's language on the shared page): French if it is
-  French, English otherwise. The **EN** / **FR** button at the top switches language, and the choice is remembered separately on each device.
+  French, English otherwise. The **Options** menu (gear) switches language, and the choice is remembered separately on each device.
   Location names and texts sent by the game (missions, seats) stay in the game's language.
 - **Demo mode** (connection screen): fictional data, to see the interface without the game.
 - Another port, or another PC without using [sharing](#on-a-second-pc) (advanced): `Cockpit-telemetrie.exe --endpoint 192.168.1.20:2942`. For another PC, first enable

@@ -33,9 +33,10 @@ Pour voir l'interface sans le jeu : **Mode démo**, sur l'écran de connexion.
 
 | Panneau | Contenu |
 |---|---|
-| Vaisseau | Vol (affiché aux commandes) : vitesse, cap (boussole), altitude, altitude radar, vitesse verticale, G, densité atmo, train, hydrogène, carburant quantique, boost, mode maître, IFCS. État : nom, constructeur, coque, boucliers (avec les faces), 10 voyants d'alerte, énergie des systèmes, lumières, portes. Voyants, énergie et IFCS sont des icônes : leur nom et leur état s'affichent au survol, ou au toucher sur téléphone |
+| Vaisseau | Vol (affiché aux commandes) : vitesse, cap (boussole), altitude, altitude radar, vitesse verticale, G, densité atmo, train, hydrogène, carburant quantique, boost, mode maître, IFCS. État : nom, constructeur, coque, boucliers par face autour de la silhouette du vaisseau, énergie des systèmes (allumé, éteint, en orange ou rouge en cas de problème), lumières, portes, ailes ou bras ouverts ou fermés. Énergie, lumières et IFCS sont des icônes : leur nom et leur état s'affichent au survol, ou au toucher sur téléphone |
 | Navigation | Position (système › planète › lieu), zone d'armistice, juridiction, saut quantique (destination, temps, distance, progression, spool, calibration), mission suivie |
-| Personnage | Nom, CrimeStat, solde aUEC, santé, oxygène, faim, soif, température, rythme cardiaque, gravité, pression, radiations, atmosphère, siège et rôle |
+| Personnage | Nom, CrimeStat, solde aUEC, santé, oxygène, faim, soif, température, rythme cardiaque, gravité, pression, radiations, atmosphère, siège et rôle. Aux commandes d'un vaisseau, réduit à la température, la faim et la soif |
+| Armes | Affiché aux commandes : armes prêtes au tir, état de chaque arme, leurres et brouillage |
 | Carte | Stanton, Pyro et Nyx, avec ta position approximative et ta trajectoire quantique |
 
 <table><tr>
@@ -48,6 +49,18 @@ Pour voir l'interface sans le jeu : **Mode démo**, sur l'écran de connexion.
 
 **Couleurs :** le menu **Options** (engrenage) propose cinq thèmes : bleu, rouge, violet, jaune et vert. Les alertes sont en rouge, ou en bleu dans le thème rouge.
 Le fond de la carte se choisit à part, pour chaque système (Stanton, Pyro, Nyx). Les choix sont gardés sur chaque appareil.
+
+**Alertes :** un cadre passe en rouge quand quelque chose manque : carburant, boucliers, faim ou soif. Une coque basse met en rouge sa barre et la silhouette.
+Les seuils se règlent dans **Options**.
+
+**Journal de session** (bouton à gauche de l'engrenage) : gains, dépenses, sauts quantiques, lieux, vaisseaux, morts et CrimeStat, avec le bilan de la session.
+L'app le construit pendant qu'elle est ouverte, même fenêtre réduite, et garde les dernières sessions sur l'appareil. Le jeu n'indique pas la raison d'un gain ou d'une dépense.
+Sur un téléphone, il s'arrête quand l'écran est verrouillé.
+
+**Détail du serveur** : clique sur les FPS en haut (sur le ping, en petite fenêtre ou sur téléphone) pour voir les performances du serveur, le ping et les paquets perdus.
+Il faut l'option « statistiques FPS et ping » (voir [ci-dessous](#1-activer-la-télémétrie-dans-le-jeu)).
+
+<img src="docs/captures/journal.png" alt="Journal de session" width="480">
 
 ### Carte des systèmes
 
@@ -103,7 +116,7 @@ selon le véhicule, le mode et les armes. Il ne transmet ni vitesse, ni cap, ni 
 donc pas les afficher. Constaté en jeu le 24 décembre 2026 avec l'Auxilia et le Greycat MDC.
 Le SDK prévoit ces données, elles pourraient donc arriver avec une mise à jour du jeu : l'app les afficherait alors dans un panneau Véhicule.
 
-**Motos volantes :** la Drake Dragonfly, elle, envoie son état (relevé en jeu le même jour). L'app affiche vitesse, coque, voyants, énergie et armes.
+**Motos volantes :** la Drake Dragonfly, elle, envoie son état (relevé en jeu le même jour). L'app affiche vitesse, coque, énergie, armes et environnement (oxygène, atmosphère, température, pression, radiations).
 Les autres motos volantes n'ont pas été testées.
 
 ## 1. Activer la télémétrie dans le jeu
@@ -139,7 +152,7 @@ Lance le jeu, puis copie la phrase de passe dans **Options > Comms, FOIP, VR & H
 ## 2. Obtenir l'exe
 
 **Le plus simple :** page [Releases](https://github.com/akulafr/cockpit-telemetrie/releases), dernière version.
-Télécharge le zip dont le nom contient la version (ex. `Cockpit-telemetrie-v1.4.0.zip`) et
+Télécharge le zip dont le nom contient la version (ex. `Cockpit-telemetrie-v1.4.3.zip`) et
 extrais-le : il contient l'exe et les textes de licence. L'exe fonctionne seul, sans installation. Il utilise WebView2, déjà présent dans Windows 11.
 
 **Mises à jour automatiques** (à partir de la 1.3.0) : à chaque lancement, l'app regarde s'il existe une Release plus
@@ -185,7 +198,7 @@ Windows SmartScreen peut avertir que l'exe n'est pas signé : « Informations co
   Pour la vitesse, la coque et le reste, voir [Véhicules terrestres](#véhicules-terrestres).
 - **Vaisseau / Nav / Perso / Carte** : masquer ou afficher un panneau à la main (prioritaire sur Auto). La carte prend la place libérée.
 - **Langue** : français ou anglais. L'app suit la langue de Windows (celle du téléphone sur la page partagée) : français si elle est en
-  français, anglais sinon. Le bouton **EN** / **FR** en haut change de langue et le choix est mémorisé, séparément sur chaque appareil.
+  français, anglais sinon. Le menu **Options** (engrenage) change de langue et le choix est mémorisé, séparément sur chaque appareil.
   Les noms de lieux et les textes envoyés par le jeu (missions, sièges) restent dans la langue du jeu.
 - **Mode démo** (écran de connexion) : données fictives, pour voir l'interface sans le jeu.
 - Autre port, ou autre PC sans passer par le [partage](#sur-un-second-pc) (avancé) : `Cockpit-telemetrie.exe --endpoint 192.168.1.20:2942`. Pour un autre PC, active d'abord
