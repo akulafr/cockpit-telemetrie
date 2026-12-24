@@ -144,6 +144,9 @@ function iconState(k: string, v: string, names: Record<string, Key>): void {
     if (n.dataset.s === v) continue;
     n.dataset.s = v;
     n.dataset.state = names[v] ? t(names[v]) : DASH;
+    if (k === "pwr.weapons" && Object.prototype.hasOwnProperty.call(PANNES, v)) {
+      n.dataset.state += " · " + t("Le jeu signale un problème du système d’armes sans en préciser la cause.");
+    }
     n.setAttribute("aria-label", `${n.dataset.name} : ${n.dataset.state}`);
   }
 }
@@ -559,7 +562,7 @@ function render(f: TelemetryFrame): void {
   const mini = f.has_actor && aboard.mini;
   const moto = mini && kind === "gravlev"; // pilote exposé : oxygène et environnement en plus
   show("act.empty", !f.has_actor); show("act.body", f.has_actor && !mini); show("mini", mini);
-  renderArmes(f.weapons, mini);
+  renderArmes(f.weapons, mini, Object.prototype.hasOwnProperty.call(PANNES, v.annunciators?.wpn ?? ""));
   if (mini) for (const [k, id] of [["mini.temp", "body_temp"], ["mini.hunger", "hunger"], ["mini.thirst", "thirst"], ["mini.health", "health"], ["mini.oxygen", "oxygen"]]) {
     text(k, ft(id)); state(k, fl(id));
     if (id === "health" || id === "oxygen") show(`${k}.c`, !!fl(id) || (moto && id === "oxygen" && !!F[id]));

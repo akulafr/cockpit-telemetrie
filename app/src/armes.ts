@@ -11,6 +11,7 @@ export const armesHtml = (): string => `
   <div class="panel arms" data-k="arm" hidden>
     <h2>${t("Armes")} <small class="tag" data-k="arm.preset"></small></h2>
     <div class="armtop"><b data-k="arm.ready"></b><span data-k="arm.label"></span><i></i><span class="chip" data-k="arm.gimbal">${t("CARDANS BLOQUÉS")}</span><span class="chip" data-k="arm.stagger">${t("TIR ALTERNÉ")}</span></div>
+    <small data-k="arm.notice" hidden>${t("Alerte du système d’armes · cause inconnue")}</small>
     <ul class="armlist" data-k="arm.list"></ul>
     <div class="cells two">
       <div class="cell" data-k="arm.decoy.c"><span>${t("Leurres")}</span><b data-k="arm.decoy"></b></div>
@@ -38,13 +39,14 @@ export function nomArme(name: string): string {
 
 /** Le jeu envoie-t-il de quoi remplir le panneau ? */
 export const armed = (w: WeaponsFrame): boolean => w.weapons.length > 0 || w.countermeasures.length > 0;
-export function renderArmes(w: WeaponsFrame, on: boolean): void {
+export function renderArmes(w: WeaponsFrame, on: boolean, warning = false): void {
   show("arm", on);
   if (!on) return;
   text("arm.preset", w.preset_name || t("Groupe {0}", w.preset_index + 1));
   // Le compte porte sur le groupe actif, ou sur toutes les armes si le jeu n'en désigne aucune.
   const inGroup = w.weapons.filter((x) => x.contained_in_preset), counted = inGroup.length ? inGroup : w.weapons;
   const ready = counted.filter((x) => x.ready_to_fire).length;
+  show("arm.notice", warning && counted.length > 0 && ready === counted.length);
   text("arm.ready", `${ready} / ${counted.length}`);
   text("arm.label", t(inGroup.length ? "prêtes au tir" : "armes prêtes"));
   state("arm.ready", counted.length && ready === counted.length ? "on" : ready ? "warn" : "off");
