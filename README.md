@@ -153,8 +153,8 @@ Windows SmartScreen peut avertir que l'exe n'est pas signé : « Informations co
   sans défilement. `Ctrl + molette` ou `Ctrl +` / `Ctrl −` pour régler à la main, `Ctrl 0` pour revenir en auto.
 - **Auto** (activé par défaut) : à pied, Vaisseau se masque ; il revient quand tu montes à bord
   (le jeu n'envoie que le véhicule que tu contrôles : comme passager, il peut rester masqué). En pointillés = masqué automatiquement.
-- **Véhicules au sol** (rovers, chars, gravlev) : le véhicule est reconnu à son siège et son nom s'affiche dans Personnage, sans la
-  variante exacte. Si le jeu envoie aussi son état, un panneau Véhicule allégé montre seulement les données reçues. Relevé en jeu
+- **Véhicules au sol** (rovers, chars, gravlev) : le véhicule est reconnu à son siège et un panneau **Véhicule** affiche son nom et son type,
+  sans la variante exacte. Si le jeu envoie aussi son état, le panneau montre les données reçues. Relevé en jeu
   le 24 décembre 2026 (Spartan et MDC) : il ne l'envoie pas, donc ni vitesse, ni cap, ni coque, ni boucliers.
 - **Vaisseau / Nav / Perso / Carte** : masquer ou afficher un panneau à la main (prioritaire sur Auto). La carte prend la place libérée.
 - **Langue** : français ou anglais. L'app suit la langue de Windows (celle du téléphone sur la page partagée) : français si elle est en
