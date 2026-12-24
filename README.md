@@ -93,10 +93,12 @@ et lieux au sol au zoom. La carte suit ta position et bascule toute seule sur le
 **Pas de radar ni de route planifiée :** le jeu n'envoie pas ces données dans cette version de l'API. La carte ci-dessus est construite à part,
 à partir des positions des lieux.
 
-**Véhicules terrestres : pas encore de télémétrie de conduite.** Au volant, le jeu n'envoie que ton siège, ton rôle et,
+### Véhicules terrestres
+
+**Pas encore de télémétrie de conduite.** Au volant, le jeu n'envoie que ton siège, ton rôle et,
 selon le véhicule, le mode et les armes. Il ne transmet ni vitesse, ni cap, ni coque, ni énergie, ni boucliers : l'app ne peut
 donc pas les afficher. Constaté en jeu le 24 décembre 2026 avec l'Auxilia et le Greycat MDC ; les gravlev n'ont pas été testés.
-Le SDK prévoit ces données, elles pourraient donc arriver avec une mise à jour du jeu.
+Le SDK prévoit ces données, elles pourraient donc arriver avec une mise à jour du jeu : l'app les afficherait alors dans un panneau Véhicule.
 
 ## 1. Activer la télémétrie dans le jeu
 
@@ -173,8 +175,8 @@ Windows SmartScreen peut avertir que l'exe n'est pas signé : « Informations co
 - **Auto** (activé par défaut) : à pied, Vaisseau se masque ; il revient quand tu montes à bord
   (le jeu n'envoie que le véhicule que tu contrôles : comme passager, il peut rester masqué). En pointillés = masqué automatiquement.
 - **Véhicules au sol** (rovers, chars, gravlev) : le véhicule est reconnu à son siège et son symbole et son nom s'affichent dans Personnage,
-  sans la variante exacte (« Anvil HM6 » pour Ballista, Centurion, Spartan et Auxilia). Si le jeu envoie aussi son état, un panneau Véhicule montre les données reçues. Relevé en jeu
-  le 24 décembre 2026 (Auxilia et MDC) : il ne l'envoie pas, donc ni vitesse, ni cap, ni coque, ni boucliers.
+  sans la variante exacte (« Anvil HM6 » pour Ballista, Centurion, Spartan et Auxilia).
+  Pour la vitesse, la coque et le reste, voir [Véhicules terrestres](#véhicules-terrestres).
 - **Vaisseau / Nav / Perso / Carte** : masquer ou afficher un panneau à la main (prioritaire sur Auto). La carte prend la place libérée.
 - **Langue** : français ou anglais. L'app suit la langue de Windows (celle du téléphone sur la page partagée) : français si elle est en
   français, anglais sinon. Le bouton **EN** / **FR** en haut change de langue et le choix est mémorisé, séparément sur chaque appareil.
