@@ -116,7 +116,8 @@ and ground locations when you zoom in. The map follows your position and switche
 - **Your exact position in space**: type `/showlocation` in the game chat, then click **⌖ My position** (app on the gaming PC).
   The map marks your position, and a location's card gives the distance and the height difference. The app reads the clipboard only on that click
   and keeps only these coordinates. The position does not follow the ship: do it again to update it. Distances to ground locations
-  are not computed. Checked against a real position in Nyx, not yet in Stanton or Pyro.
+  are not computed. Checked against a real position in Nyx, and against
+  the one published by Quantum for Pyro. Not yet checked in Stanton.
 - **Data**: positions extracted from the game files by the community
   ([scunpacked-data](https://github.com/StarCitizenWiki/scunpacked-data), Star Citizen Wiki). They are
   **not included** in this repository: the app downloads them the first time the map is shown, then keeps them in a cache

@@ -116,7 +116,8 @@ et lieux au sol au zoom. La carte suit ta position et bascule toute seule sur le
 - **Ta position exacte dans l'espace** : tape `/showlocation` dans le chat du jeu, puis clique sur **⌖ Ma position** (app du PC de jeu).
   La carte marque ta position, et la fiche d'un lieu donne la distance et la différence de hauteur. L'app ne lit le presse-papiers qu'à ce clic
   et ne garde que ces coordonnées. La position ne suit pas le vaisseau : recommence pour la mettre à jour. Les distances vers les lieux au sol
-  ne sont pas calculées. Vérifié avec une position réelle dans Nyx, pas encore dans Stanton ni Pyro.
+  ne sont pas calculées. Vérifié avec une position réelle dans Nyx, et avec
+  celle publiée par Quantum pour Pyro. Pas encore vérifié dans Stanton.
 - **Données** : positions extraites des fichiers du jeu par la communauté
   ([scunpacked-data](https://github.com/StarCitizenWiki/scunpacked-data), Star Citizen Wiki). Elles ne sont
   **pas incluses** dans ce dépôt : l'app les télécharge au premier affichage de la carte, puis les garde en cache

@@ -8,7 +8,7 @@
 
 import { fond, fondCarte, pal } from "./theme";
 import { bodyTexture, paintTextures } from "./planets";
-import { relativePosition } from "./position";
+import { relativePosition, toMapFrame } from "./position";
 import { OLD_POIS } from "./releves2022";
 import { locale, t, tAny, type Key } from "./i18n";
 
@@ -481,8 +481,8 @@ export class StarMap {
       : !sys || !this.host.canRead() ? "Le jeu n'indique pas encore ton système : position non importée." : null;
     if (this.readError) this.errTimer = window.setTimeout(() => { this.readError = null; this.syncHud(); }, 8000);
     else if (r.status === "ok" && sys) {
-      const [x, y] = r.metres;
-      this.reading = { metres: r.metres, x: x / 1000, y: y / 1000, at: Date.now(), sys };
+      const metres = toMapFrame(sys, r.metres), [x, y] = metres;
+      this.reading = { metres, x: x / 1000, y: y / 1000, at: Date.now(), sys };
       if (sys !== this.sys) this.showSystem(sys);
       this.follow = false;
       const near = this.nearest();

@@ -1,5 +1,16 @@
 type XYZ = readonly [number, number, number];
 
+/** Dans les fichiers du jeu, d'où vient la carte, Pyro est tourné de cet angle autour de l'étoile par rapport à /showlocation.
+    Valeur mesurée par Quantum (Sammmy1036) à Stanton Gateway ; Stanton et Nyx n'ont pas d'écart. */
+const PYRO_ROTATION = (85.22993 * Math.PI) / 180;
+
+/** Position de /showlocation, en mètres, ramenée dans le repère de la carte. */
+export function toMapFrame(sys: string, [x, y, z]: XYZ): [number, number, number] {
+  if (sys !== "pyro") return [x, y, z];
+  const c = Math.cos(PYRO_ROTATION), s = Math.sin(PYRO_ROTATION);
+  return [x * c - y * s, x * s + y * c, z];
+}
+
 /** Direction du relevé vers la cible, dans le repère de la carte. */
 export function relativePosition(readingMetres: XYZ, targetKm: XYZ): {
   distanceKm: number;
