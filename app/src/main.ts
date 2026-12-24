@@ -15,6 +15,8 @@ import { silhouetteVehicule } from "./silhouettes-vehicules";
 import { groundSeat, isGroundType, type GroundKind } from "./vehicles";
 import { $, duration, el, escapeHtml, forgetNodes, show, state, text } from "./dom";
 import { armed, armesHtml, renderArmes } from "./armes";
+import { noteJournal, setupJournal } from "./journal";
+import { renderServeur, setupServeur } from "./serveur";
 import { drawOptions, setupOptions } from "./options";
 import { loadTheme, pal } from "./theme";
 import { renderRouge } from "./seuils";
@@ -410,8 +412,8 @@ function render(f: TelemetryFrame): void {
 
   // Barre du haut
   $("top-game").textContent = f.game.menu_open ? t("{0} · menu ouvert", tr("game", f.game.state)) : tr("game", f.game.state);
-  const d = f.game.debug;
-  $("top-perf").textContent = d ? `${fmtInt.format(d.fps)} FPS${d.network ? ` · ${fmtInt.format(d.network.ping_ms)} ms` : ""}` : "";
+  renderServeur(f.game);
+  noteJournal(f, mode === "demo");
 
   renderRouge(f);
 
@@ -1465,7 +1467,11 @@ function acceptFrame(f: TelemetryFrame | null): boolean {
 let lastRender = 0;
 function loop(now: number): void {
   requestAnimationFrame(loop);
-  if (now - lastRender < 45) return; // ~20 images/s, comme le flux du jeu
+  if (now - lastRender >= 45) step(now); // ~20 images/s, comme le flux du jeu
+}
+/** Fenêtre réduite ou cachée : plus aucune image, donc plus de loop. Le programme natif bat la seconde pour que le journal continue. */
+function backgroundTick(): void { if (performance.now() - lastRender > 1000) step(performance.now()); }
+function step(now: number): void {
   lastRender = now;
   if (mode === "demo") { render(demoFrame(now / 1000, demoScene)); return; }
   if (mode === "relay") { relayTick(); return; }
@@ -1508,11 +1514,12 @@ async function main(): Promise<void> {
   collectPage(); translatePage(); labelLangButtons();
   for (const b of document.querySelectorAll("[data-lang-switch]")) b.addEventListener("click", switchLang);
   buildPanels();
-  setupView();
+  setupView(); setupJournal(); setupServeur();
   setupOptions(switchLang, repaint, () => (IS_TAURI ? () => { invoke("open_repo").catch(() => {}); } : null));
   await loadTauri();
   nativeLang();
 
+  await listen("tick", backgroundTick);
   await listen<string>("telemetry-connected", () => {
     mode = "connected"; lastFrameAt = 0; lastSeq = -1;
     setStatus("ok", "Connecté · {0}", settings.address);

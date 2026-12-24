@@ -19,7 +19,7 @@ mod types;
 use std::sync::Arc;
 #[cfg_attr(not(windows), allow(unused_imports))]
 use std::sync::atomic::{AtomicBool, Ordering};
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 use tokio::sync::Mutex;
 
 use grpc::{GrpcClient, LatestFrame, SharedGrpcClient};
@@ -267,6 +267,15 @@ fn main() {
             if let Some(window) = app.get_webview_window("main") {
                 window.set_title(&format!("{} v{}", window.title()?, app.package_info().version))?;
             }
+            // Fenêtre réduite : la page ne dessine plus et ses minuteurs ralentissent. Ce battement, sans aucune donnée,
+            // lui fait relire la dernière trame pour que le journal de session continue.
+            let handle = app.handle().clone();
+            std::thread::spawn(move || loop {
+                std::thread::sleep(std::time::Duration::from_secs(1));
+                if handle.emit("tick", ()).is_err() {
+                    break;
+                }
+            });
             Ok(())
         })
         .run(tauri::generate_context!())

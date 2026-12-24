@@ -218,5 +218,19 @@
   "Jaune": "Yellow",
   "Vert": "Green",
   "Fond de carte": "Map background",
-  "Défaut": "Default"
+  "Défaut": "Default",
+
+  "Journal": "Log", "Journal de session": "Session log", "Nouvelle session": "New session",
+  "Construit par l'app pendant qu'elle est ouverte. Le jeu n'indique pas la raison d'un gain ou d'une dépense.": "Built by the app while it is open. The game does not say why money was gained or spent.", "Rien pour l'instant. Le journal se remplit pendant que l'app est ouverte et connectée au jeu.": "Nothing yet. The log fills up while the app is open and connected to the game.", "Gain": "Earned",
+  "Dépense": "Spent", "Saut vers {0}": "Jump to {0}", "Saut interrompu vers {0}": "Interrupted jump to {0}",
+  "Mort": "Died", "À terre": "Downed", "À bord : {0}": "Aboard: {0}",
+  "Mission suivie : {0}": "Tracked contract: {0}", "Durée": "Duration", "Bilan": "Net",
+  "Par heure": "Per hour", "Gains": "Earnings", "Dépenses": "Spending",
+  "Sauts": "Jumps", "Distance": "Distance", "Morts": "Deaths",
+  "En cours": "Current", "perte {0}": "loss {0}", "serveur {0} FPS": "server {0} FPS",
+  "pire image {0} ms": "worst frame {0} ms", "Shard": "Shard", "Serveur": "Server",
+  "À-coups du serveur": "Server hitches", "Ping": "Ping", "Paquets perdus": "Packet loss",
+  "Réseau": "Network", "Ton PC": "Your PC", "Calcul": "Timing",
+  "jeu": "game", "rendu": "render", "Mémoire vidéo": "Video memory",
+  "Go": "GB"
 }
