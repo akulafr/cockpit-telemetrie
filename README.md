@@ -155,7 +155,7 @@ Windows SmartScreen peut avertir que l'exe n'est pas signé : « Informations co
   (le jeu n'envoie que le véhicule que tu contrôles : comme passager, il peut rester masqué). En pointillés = masqué automatiquement.
 - **Véhicules au sol** (rovers, chars, gravlev) : le véhicule est reconnu à son siège et son symbole et son nom s'affichent dans Personnage,
   sans la variante exacte. Si le jeu envoie aussi son état, un panneau Véhicule montre les données reçues. Relevé en jeu
-  le 24 décembre 2026 (Spartan et MDC) : il ne l'envoie pas, donc ni vitesse, ni cap, ni coque, ni boucliers.
+  le 24 décembre 2026 (Auxilia et MDC) : il ne l'envoie pas, donc ni vitesse, ni cap, ni coque, ni boucliers.
 - **Vaisseau / Nav / Perso / Carte** : masquer ou afficher un panneau à la main (prioritaire sur Auto). La carte prend la place libérée.
 - **Langue** : français ou anglais. L'app suit la langue de Windows (celle du téléphone sur la page partagée) : français si elle est en
   français, anglais sinon. Le bouton **EN** / **FR** en haut change de langue et le choix est mémorisé, séparément sur chaque appareil.

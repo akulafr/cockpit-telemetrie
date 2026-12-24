@@ -2,13 +2,14 @@
 // Le jeu n'envoie pas toujours l'état du véhicule, mais le siège porte son identifiant : "ANVL_Spartan_SCItem_Seat_Driver_1019…".
 // Dans les fichiers du jeu, aucun de ces sièges n'est partagé avec un vaisseau. Les variantes d'un même modèle
 // partagent souvent leur siège (Cyclone RN, RC, TR…) : on affiche alors le modèle, sans deviner la variante.
+// L'Auxilia envoie le siège du Spartan (relevé en jeu le 24 décembre 2026) : les deux noms sont affichés.
 
 export type GroundKind = "ground" | "gravlev" | "boat";
 export interface GroundVehicle { name: string; kind: GroundKind; }
 
 /** Identifiant dans le nom du siège → nom affiché. Le plus précis d'abord (ROC_DS avant ROC). */
 const MODELS: [string, string, GroundKind][] = [
-  ["ANVL_Ballista", "Anvil Ballista", "ground"], ["ANVL_Centurion", "Anvil Centurion", "ground"], ["ANVL_Spartan", "Anvil Spartan", "ground"],
+  ["ANVL_Ballista", "Anvil Ballista", "ground"], ["ANVL_Centurion", "Anvil Centurion", "ground"], ["ANVL_Spartan", "Anvil Spartan / Auxilia", "ground"],
   ["ARGO_ATLS_GEO", "Argo ATLS GEO", "ground"], ["ARGO_ATLS_IKTI", "Argo ATLS IKTI", "ground"], ["ARGO_ATLS", "Argo ATLS", "ground"],
   ["ARGO_CSV", "Argo CSV", "ground"], ["DRAK_Mule", "Drake Mule", "ground"],
   ["GRIN_ROC_DS", "Greycat ROC-DS", "ground"], ["GRIN_ROC", "Greycat ROC", "ground"], ["GRIN_STV", "Greycat STV", "ground"],
