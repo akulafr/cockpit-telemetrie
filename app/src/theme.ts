@@ -1,20 +1,24 @@
 // Thèmes de couleurs, choisis dans la fenêtre Options. Les teintes sont dans style.css ; le choix est gardé sur chaque appareil.
 // La carte et la boussole sont dessinées sur un canvas, qui ne connaît pas les variables CSS : `pal` leur en donne une copie.
 
-import { store, stored } from "./dom";
+import { $, store, stored } from "./dom";
 import type { Key } from "./i18n";
 
 const KEY = "cockpit.theme";
 /** Identifiant, nom, couleur de la pastille. */
-export const THEMES: [string, Key, string][] = [["bleu", "Bleu", "#4fd1ff"], ["rouge", "Rouge", "#ff5f57"], ["violet", "Violet", "#b794ff"], ["jaune", "Jaune", "#f7e14b"], ["vert", "Vert", "#4fe07f"]];
+export const THEMES: [string, Key, string][] = [["bleu", "Bleu", "#4fd1ff"], ["rouge", "Rouge", "#ff5f57"], ["violet", "Violet", "#b794ff"], ["jaune", "Jaune", "#f7e14b"], ["vert", "Vert", "#4fe07f"], ["clair", "Clair", "#ffffff"]];
 const root = document.documentElement;
 
 const VARS = { acc: "cyan", station: "station", warn: "amber", warnRgb: "warn-rgb", warnSoft: "warn-soft", edge: "edge-rgb", tick: "tick-rgb",
   poi: "poi", old: "old", city: "city", citySoft: "city-soft", jump: "jump", jumpSoft: "jump-soft" } as const;
-export const pal = {} as Record<keyof typeof VARS, string>;
+/** La boussole, sur le fond des panneaux : la carte a ses propres teintes dans le thème clair. */
+const VARS_BOUSSOLE = { compass: "compass", compass2: "compass2", compassTick: "tick-rgb", compassMark: "amber" } as const;
+export const pal = {} as Record<keyof typeof VARS | keyof typeof VARS_BOUSSOLE, string>;
 function readPal(): void {
-  const css = getComputedStyle(root);
-  for (const [k, v] of Object.entries(VARS)) pal[k as keyof typeof VARS] = css.getPropertyValue(`--${v}`).trim();
+  for (const [vars, node] of [[VARS, $("mapsec")], [VARS_BOUSSOLE, root]] as const) {
+    const css = getComputedStyle(node);
+    for (const [k, v] of Object.entries(vars)) pal[k as keyof typeof pal] = css.getPropertyValue(`--${v}`).trim();
+  }
 }
 
 export const theme = (): string => root.dataset.theme ?? "bleu";
@@ -31,6 +35,8 @@ export const FOND_SYSTEMES: [string, string, string, string][] = [["stanton", "S
 const fonds: Record<string, string> = {};
 /** Couleur choisie pour ce système, ou "" pour celle par défaut. */
 export const fond = (sys: string): string => fonds[sys] ?? "";
+/** Les thèmes proposés comme fond de carte : pas le clair, la carte reste sombre. */
+export const FOND_CHOIX = THEMES.filter(([id]) => id in FONDS);
 /** Les deux teintes du dégradé, ou null pour garder celles du système. */
 export const fondCarte = (sys: string): [string, string] | null => FONDS[fond(sys)] ?? null;
 export function setFond(sys: string, id: string): void {

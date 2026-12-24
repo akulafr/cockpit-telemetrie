@@ -19,7 +19,7 @@ import { armed, armesHtml, renderArmes } from "./armes";
 import { noteJournal, setupJournal } from "./journal";
 import { renderServeur, setupServeur } from "./serveur";
 import { drawOptions, setupOptions } from "./options";
-import { loadTheme, pal } from "./theme";
+import { loadTheme, pal, theme } from "./theme";
 import { renderRouge } from "./seuils";
 import { collectPage, lang, locale, percent, say, sayRaw, setLang, t, translatePage, type Key } from "./i18n";
 
@@ -277,7 +277,7 @@ function buildPanels(): void {
 
 let compassKey = "";
 function drawCompass(heading: number): void {
-  const key = `${heading.toFixed(1)}|${document.fonts?.status}|${lang()}`;
+  const key = `${heading.toFixed(1)}|${document.fonts?.status}|${lang()}|${theme()}`;
   if (key === compassKey) return;
   compassKey = key;
   const c = el("flt.compass")[0] as HTMLCanvasElement | undefined;
@@ -295,12 +295,12 @@ function drawCompass(heading: number): void {
     const x = w / 2 + (d - heading) * pxPerDeg;
     if (deg % 5 !== 0) continue;
     const major = deg % 15 === 0;
-    ctx.strokeStyle = major ? `rgba(${pal.tick},.9)` : `rgba(${pal.tick},.35)`;
+    ctx.strokeStyle = major ? `rgba(${pal.compassTick},.9)` : `rgba(${pal.compassTick},.35)`;
     ctx.beginPath(); ctx.moveTo(x, h - 4); ctx.lineTo(x, h - (major ? 22 : 12)); ctx.stroke();
-    if (deg % 45 === 0) { ctx.fillStyle = "#cdeeff"; ctx.fillText(t(cards[deg]), x, 26); }
-    else if (major) { ctx.fillStyle = "rgba(160,200,225,.7)"; ctx.fillText(String(deg), x, 26); }
+    if (deg % 45 === 0) { ctx.fillStyle = pal.compass; ctx.fillText(t(cards[deg]), x, 26); }
+    else if (major) { ctx.fillStyle = pal.compass2; ctx.fillText(String(deg), x, 26); }
   }
-  ctx.fillStyle = pal.warn;
+  ctx.fillStyle = pal.compassMark;
   ctx.beginPath(); ctx.moveTo(w / 2 - 9, 0); ctx.lineTo(w / 2 + 9, 0); ctx.lineTo(w / 2, 12); ctx.fill();
   ctx.fillRect(w / 2 - 1, 34, 2, h - 34);
 }
