@@ -101,6 +101,8 @@ et lieux au sol au zoom. La carte suit ta position et bascule toute seule sur le
   fichiers du jeu ; ils sont téléchargés de la même façon et restent la propriété de Cloud Imperium Games.
   Les épaves et circuits viennent de
   [Star-Citizen-Navigation](https://github.com/Valalol/Star-Citizen-Navigation) (Valalol, licence MIT) et sont inclus dans l'app.
+  Les noms des armes (équipements de la 4.10.3) viennent aussi de scunpacked-data, sont inclus dans l'app et restent la
+  propriété de Cloud Imperium Games.
 
 ![À pied sur Daymar, avec les lieux au sol, le menu Lieux et les alentours](docs/captures/lieux.png)
 

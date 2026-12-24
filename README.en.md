@@ -101,6 +101,8 @@ and ground locations when you zoom in. The map follows your position and switche
   game files; they are downloaded the same way and remain the property of Cloud Imperium Games.
   The wrecks and race tracks come from
   [Star-Citizen-Navigation](https://github.com/Valalol/Star-Citizen-Navigation) (Valalol, MIT license) and are included in the app.
+  Weapon names (4.10.3 equipment) also come from scunpacked-data, are included in the app and remain the property of
+  Cloud Imperium Games.
 
 ![On foot on Daymar, with ground locations, the Places menu and the Nearby list](docs/captures/en/lieux.png)
 

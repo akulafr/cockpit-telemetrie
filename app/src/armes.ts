@@ -25,7 +25,8 @@ const nomsArmes = new Map(Object.entries(catalogue.armes));
 export function nomArme(name: string): string {
   const brut = name.trim();
   const classe = brut.replace(/[_ ]\d{10,}$/, "");
-  const nom = nomsArmes.get(classe.toLowerCase());
+  // Un numéro d'instance plus court n'est retiré que si le reste est une classe connue.
+  const nom = nomsArmes.get(brut.toLowerCase()) ?? nomsArmes.get(classe.toLowerCase()) ?? nomsArmes.get(brut.replace(/[_ ]\d+$/, "").toLowerCase());
   if (nom) return nom;
   // Sans correspondance, ne pas tronquer les références commerciales numériques.
   const modele = /[_ ]S\d+$/i.test(classe) ? classe : brut;
