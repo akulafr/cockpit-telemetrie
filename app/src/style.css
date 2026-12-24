@@ -131,7 +131,7 @@ h3 .tag { margin-left: 4px; }
 /* ── Cellules */
 .cells { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin: 8px 0; }
 .cells.two { grid-template-columns: repeat(2, 1fr); }
-.cells.doors { flex: 1; min-width: 0; margin: 0; grid-template-columns: 1fr; align-content: center; }
+.cells.doors { grid-template-columns: 2fr 5fr; margin-bottom: 0; }
 .cell { background: rgba(var(--acc-rgb), 0.05); border-left: 2px solid var(--line2); padding: 3px 4px 3px 7px; min-width: 0; }
 .cell span { display: block; font-size: 12px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.05em; }
 .cell b { display: block; font-size: 18px; letter-spacing: 0; font-weight: 600; line-height: 1.15; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
@@ -146,6 +146,9 @@ h3 .tag { margin-left: 4px; }
 .duo .flight:not([hidden]) + .hullside { margin-top: 0; }
 .ship > * { min-width: 0; }
 /* IFCS et Énergie en bas de chaque moitié : leurs icônes restent à la même hauteur */
+.duo [data-panel="vaisseau"]:not([hidden]) { display: flex; flex-direction: column; }
+.duo [data-panel="vaisseau"] > .inner { flex: 1; display: flex; flex-direction: column; }
+.duo .ship:not([hidden]) { flex: 1 0 auto; }
 .half { display: grid; grid-template: 1fr auto / minmax(0, 1fr); }
 .mbar { --v: 0%; --c: var(--gauge); height: 8px; background: rgba(var(--acc-rgb), 0.08); position: relative;
   background-image: repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), rgba(5, 9, 14, 0.9) calc(10% - 2px) 10%); }
@@ -183,9 +186,16 @@ h3 .tag { margin-left: 4px; }
 .shipname { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 10px; margin-bottom: 6px; }
 .shipname b { font-size: 26px; font-weight: 700; line-height: 1.1; }
 .shipname span { color: var(--dim); font-size: 15px; }
-.shipstate { display: flex; align-items: center; gap: 14px; margin: 10px 0 0; }
-.shieldwrap { flex: 0 0 52%; }
-.shield { display: block; width: 100%; max-width: 280px; height: auto; overflow: visible; }
+/* Le cadran a une hauteur minimale, puis prend toute la place libre de la colonne : il ne repousse jamais la carte. */
+.hullside > :first-child { display: flex; flex-direction: column; }
+.schema { flex: 1; display: flex; gap: 10px; margin-top: 8px; }
+.shieldwrap { position: relative; flex: 1; min-width: 0; padding-top: min(74%, 260px); }
+.hullbar { flex: 0 0 48px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.hullbar > b { font-weight: 600; font-size: 16px; line-height: 1.2; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.hullbar > span { font-size: 14px; line-height: 1.2; color: var(--dim); text-transform: uppercase; letter-spacing: 0.06em; }
+.hullbar .mbar { flex: 1; width: 12px; height: auto; background: repeating-linear-gradient(0deg, transparent 0 calc(10% - 3px), var(--panel) calc(10% - 3px) 10%), rgba(var(--acc-rgb), 0.08); }
+.hullbar .mbar i { inset: auto 0 0 0; width: auto; height: var(--v); transition: height 0.15s linear; }
+.shield { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .sh-thin { fill: none; stroke: rgba(var(--soft-rgb), 0.75); stroke-width: 2; }
 .sh-tick { stroke: rgba(var(--soft-rgb), 0.75); stroke-width: 2; }
 .sh-track { fill: none; stroke: rgba(var(--acc-rgb), 0.1); }
@@ -206,7 +216,7 @@ h3 .tag { margin-left: 4px; }
 .sh-bord { fill: none; stroke: var(--ship-edge); stroke-width: 3; stroke-linejoin: round; }
 .sh-plein { fill: var(--ship); }
 
-.shield.nu { max-width: 172px; margin: 0 auto; }
+.shieldwrap:has(.nu) { padding-top: min(64%, 215px); }
 
 /* ── Carte */
 .scroll { position: relative; }
@@ -402,6 +412,9 @@ label.check small { color: var(--n1); font-size: 13px; }
 [data-bad="on"].meter, [data-bad="on"].cell { background: rgba(var(--alert-rgb), 0.3); outline: 1px solid var(--red); }
 [data-bad="on"].cell { border-left-color: var(--red); }
 [data-bad="on"].meter { outline-offset: 2px; } [data-bad="on"] .mbar { --c: var(--red); }
+.hullbar[data-bad="on"] { background: rgba(var(--alert-rgb), 0.3); outline: 1px solid var(--red); outline-offset: 2px; }
+.hullbar[data-bad="on"] > :is(b, span) { color: #fff; font-weight: 700; }
+.shield[data-bad="on"] :is(.sh-thin, .sh-tick) { stroke: var(--red); stroke-width: 3; }
 [data-bad="on"].meter > span, [data-bad="on"].meter > b, [data-bad="on"].cell span, [data-bad="on"].cell b { color: #fff; font-weight: 700; }
 .shieldwrap[data-bad="on"] .sh-ship { fill: rgba(var(--alert-rgb), 0.65); stroke: var(--alert-soft); }
 .shieldwrap[data-bad="on"] .sh-bord { stroke: var(--alert-soft); }

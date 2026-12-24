@@ -37,6 +37,6 @@ export function problemes(f: TelemetryFrame): Problemes {
 export function renderRouge(f: TelemetryFrame): void {
   const p = problemes(f), s = (b: boolean) => (b ? "on" : "");
   state("box.ship", s(p.h2 || p.qf || p.shield)); state("box.perso", s(p.hunger || p.thirst));
-  for (const [k, on] of [["flt.h2", p.h2], ["flt.qf", p.qf], ["shp.shld", p.shield], ["shp.hull", p.hull], ["shp.faces", p.hull], ["act.hunger", p.hunger],
+  for (const [k, on] of [["flt.h2", p.h2], ["flt.qf", p.qf], ["shp.ring", p.shield], ["shp.hull", p.hull], ["shp.faces", p.hull], ["act.hunger", p.hunger],
     ["act.thirst", p.thirst], ["mini.hunger.c", p.hunger], ["mini.thirst.c", p.thirst]] as const) for (const n of el(k)) if (n.dataset.bad !== s(on)) n.dataset.bad = s(on);
 }
