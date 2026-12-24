@@ -80,6 +80,11 @@ and ground locations when you zoom in. The map follows your position and switche
 **No radar and no planned route:** the game does not send this data in this version of the API. The map above is built separately,
 from the positions of the locations.
 
+**Ground vehicles: no driving telemetry yet.** At the wheel, the game only sends your seat, your role and, depending on the
+vehicle, the mode and weapons. It does not send speed, heading, hull, power or shields, so the app cannot show them.
+Observed in game on December 24, 2026 with the Auxilia and the Greycat MDC; gravlev vehicles have not been tested.
+The SDK has fields for this data, so it could come with a game update.
+
 ## 1. Enable telemetry in the game
 
 **Optional.** The app only edits `user.cfg` if you ask it to: detection only reads, and nothing is written until you click **Apply**. You can also do everything by hand (see below).
