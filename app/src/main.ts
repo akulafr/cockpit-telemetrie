@@ -200,11 +200,12 @@ function buildPanels(): void {
       </div>
       <div class="hullside half"><div>
         <div class="shipname"><b data-k="shp.name">${DASH}</b><span data-k="shp.manu"></span></div>
-        ${meter("shp.hull", "Coque")}${meter("shp.shld", "Boucliers")}
-        <div class="shipstate">
-          <div class="shieldwrap" data-k="shp.faces"><svg class="shield" id="shield-svg" viewBox="0 0 300 300" aria-label="${t("Boucliers par face")}"></svg></div>
-          <div class="cells doors">${cell("shp.lights", "Lumières")}${cell("shp.doors", "Portes")}</div>
+        ${meter("shp.shld", "Boucliers")}
+        <div class="schema" data-k="shp.schema">
+          <div class="hullbar" data-k="shp.hull"><b data-k="shp.hull.t">${DASH}</b><div class="mbar" data-k="shp.hull.b"><i></i></div><span>${t("Coque")}</span></div>
+          <div class="shieldwrap" data-k="shp.faces"><svg class="shield" id="shield-svg" data-k="shp.ring" viewBox="0 0 300 300" aria-label="${t("Boucliers par face")}"></svg></div>
         </div>
+        <div class="cells two doors">${cell("shp.lights", "Lumières")}${cell("shp.doors", "Portes")}</div>
         </div><div data-k="shp.power"><h3>${t("Énergie")}</h3>
         <div class="icos">${icons(POWER, "pwr")}${icons(ANN, "ann")}</div></div>
       </div>
@@ -302,7 +303,8 @@ function drawCompass(heading: number): void {
 // Chaque face : un anneau fin extérieur, l'arc épais du niveau (il se vide vers son centre) et un anneau fin intérieur.
 
 const C = 150; // centre du dessin (viewBox 300 x 300)
-const R_OUT = 110, R_BAR = 96, R_BAR_W = 16, R_IN = 82, R_HUB = 66, R_LABEL = 134;
+const R_OUT = 117, R_BAR = 107, R_BAR_W = 12, R_IN = 97, R_HUB = 86, R_LABEL = 136;
+const COQUE = 1.4; // agrandissement de la silhouette dans le cadran : le plus large des dessins (rayon 62) touche juste le cercle intérieur
 interface Seg { face: number; a0: number; a1: number; }
 const LAYOUTS: Record<number, Seg[]> = {
   // angles en degrés, 0 = avant (haut), sens horaire
@@ -341,7 +343,7 @@ function buildShields(n: number, kind: GroundKind | null, modele: string): void 
   if (!svg) return;
   const segs = n ? LAYOUTS[n] : [];
   // Sans bouclier : la silhouette seule, cadrée au plus près.
-  svg.setAttribute("viewBox", n ? "0 0 300 300" : "72 72 156 156"); svg.classList.toggle("nu", !n);
+  svg.setAttribute("viewBox", n ? "0 0 300 300" : "52 52 196 196"); svg.classList.toggle("nu", !n);
   const showLabel = (i: number) => n !== 1 || i === 0; // bulle : un seul chiffre
   const segHtml = segs.map((g, i) => {
     const mid = (g.a0 + g.a1) / 2;
@@ -359,8 +361,8 @@ function buildShields(n: number, kind: GroundKind | null, modele: string): void 
   const hub = `
     <circle class="sh-hub" cx="${C}" cy="${C}" r="${R_HUB}"/>
     ${letters.map(([l, a]) => { const [x, y] = pt(R_HUB, a).split(" "); return `<circle class="sh-lbg" cx="${x}" cy="${y}" r="10"/><text class="sh-letter" x="${x}" y="${y}">${l}</text>`; }).join("")}
-    <path class="sh-cross" d="M ${C} ${C - 46} V ${C + 46} M ${C - 46} ${C} H ${C + 46}"/>
-    ${silhouette(kind, modele)}`;
+    <path class="sh-cross" d="M ${C} ${C - 64} V ${C + 64} M ${C - 64} ${C} H ${C + 64}"/>
+    <g transform="translate(${C} ${C}) scale(${COQUE}) translate(${-C} ${-C})">${silhouette(kind, modele)}</g>`;
   svg.innerHTML = segHtml + hub;
   shieldLayout = n; shieldKind = kind; shieldModele = modele;
 }
@@ -465,11 +467,11 @@ function render(f: TelemetryFrame): void {
     text("shp.shld.t", ft("shields")); bar("shp.shld.b", v.shields?.level ?? null, fl("shields"));
     const faces = v.shields?.faces ?? [];
     // Sans bouclier (moto volante), la silhouette reste.
-    const schema = faces.length > 0 || !ground || !!v.annunciators;
-    show("shp.faces", schema);
+    const schema = faces.length > 0 || !ground || !!v.annunciators || v.health != null;
+    show("shp.schema", schema);
     if (schema) renderShields(faces, kind, v.class_name);
     // Au sol, un bloc que le jeu n'envoie pas est masqué au lieu de rester vide.
-    show("shp.hull", !ground || v.health != null); show("shp.shld", !ground || !!v.shields);
+    show("shp.hull", !ground || v.health != null); show("shp.shld", !!v.shields && !faces.length); // les faces disent déjà tout, sur le cadran
     show("shp.power", !ground || !!v.power || !!v.annunciators); show("shp.doors.c", !ground || !!v.doors);
     const a = v.annunciators as unknown as Record<string, string> | null;
     for (const [k] of ANN) iconState(`ann.${k}`, a?.[k] ?? "na", SYS_STATE);
