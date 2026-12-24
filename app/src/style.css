@@ -131,7 +131,7 @@ h3 .tag { margin-left: 4px; }
 /* ── Cellules */
 .cells { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin: 8px 0; }
 .cells.two { grid-template-columns: repeat(2, 1fr); }
-.cells.doors { grid-template-columns: 2fr 5fr; margin-bottom: 0; }
+.cell.doors { display: flex; align-items: baseline; gap: 12px; margin-top: 8px; }
 .cell { background: rgba(var(--acc-rgb), 0.05); border-left: 2px solid var(--line2); padding: 3px 4px 3px 7px; min-width: 0; }
 .cell span { display: block; font-size: 12px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.05em; }
 .cell b { display: block; font-size: 18px; letter-spacing: 0; font-weight: 600; line-height: 1.15; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
@@ -150,6 +150,7 @@ h3 .tag { margin-left: 4px; }
 .duo [data-panel="vaisseau"] > .inner { flex: 1; display: flex; flex-direction: column; }
 .duo .ship:not([hidden]) { flex: 1 0 auto; }
 .half { display: grid; grid-template: 1fr auto / minmax(0, 1fr); }
+
 .mbar { --v: 0%; --c: var(--gauge); height: 8px; background: rgba(var(--acc-rgb), 0.08); position: relative;
   background-image: repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), rgba(5, 9, 14, 0.9) calc(10% - 2px) 10%); }
 .mbar i { position: absolute; inset: 0 auto 0 0; width: var(--v); background: var(--c); box-shadow: 0 0 10px var(--c); transition: width 0.15s linear; }
@@ -222,7 +223,9 @@ h3 .tag { margin-left: 4px; }
 .scroll { position: relative; }
 .grid.nest, .grid.rails { grid-template-rows: max-content 1fr; align-content: stretch; }
 .duo [data-panel="vaisseau"] { grid-column: span 2; }
-.duo .ship:has(> .flight:not([hidden])) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; }
+.duo .ship:has(> .flight:not([hidden])) { display: grid; grid-template: 1fr auto / repeat(2, minmax(0, 1fr)); gap: 0 28px; }
+/* Les titres IFCS et Énergie restent à la même hauteur, même avec la ligne Portes d'un seul côté */
+.duo .ship:has(> .flight:not([hidden])) > .half { grid-row: span 2; grid-template-rows: subgrid; }
 .nest [data-panel="vaisseau"] { grid-area: 1 / 1 / auto / span 2; }
 .nest [data-panel="nav"] { grid-area: 1 / 3; }
 .nest [data-panel="perso"] { grid-area: 2 / 1; }

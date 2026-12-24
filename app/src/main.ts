@@ -122,19 +122,18 @@ let starmap: StarMap | null = null;
 
 // ───────────────────────── Construction des panneaux ─────────────────────────
 
-// Dangers extérieurs, à la fin de la rangée Énergie.
-const ANN: [string, Icon, Key][] = [["misl", "missile", "Missile en approche"], ["hit", "hit", "Impact reçu"], ["prox", "proximity", "Alerte de proximité"]];
 /** Système de la rangée Énergie → voyant du jeu. Le voyant colore les pannes ; marche ou arrêt vient de `power` (le voyant des refroidisseurs reste éteint alors qu'ils tournent). */
 const VOYANT: Record<string, string> = { weapons: "wpn", engines: "thr", shield_generators: "shld", quantum: "qdrv", sensors: "radr", coolers: "cool", powerplants: "pwr" };
-// Ordre de l'écran d'énergie du jeu, puis ce que l'API ajoute. Le rayon tracteur n'est pas dans l'API.
+// Ordre demandé par Kevin. Retirés à sa demande : émetteurs de bouclier, générateurs de gravité, missile, impact et proximité.
 const POWER: [string, Icon, Key][] = [["weapons", "weapon", "Armes"], ["engines", "thruster", "Moteurs"], ["shield_generators", "shield", "Générateurs de bouclier"],
   ["quantum", "quantum", "Moteur quantique"], ["sensors", "radar", "Radar et capteurs"], ["life_support", "life", "Support de vie"], ["coolers", "cooler", "Refroidisseurs"],
-  ["powerplants", "power", "Centrale"], ["shield_emitters", "emitter", "Émetteurs de bouclier"], ["gravity_generators", "gravity", "Générateurs de gravité"]];
+  ["powerplants", "power", "Centrale"]];
+const LUMIERES: [string, Icon, Key][] = [["lights", "light", "Lumières"]];
 const IFCS: [string, Icon, Key][] = [["ifcs_coupled", "coupled", "Mode couplé (stabilisation auto par les propulseurs)"], ["ifcs_cruise_mode", "cruise", "Croisière"], ["ifcs_g_safe", "gsafe", "G-Safe"],
   ["ifcs_esp", "esp", "ESP (aide à la visée)"], ["ifcs_speed_limiter", "limiter", "Limiteur de vitesse"], ["ifcs_proximity_assist", "proximity", "Assistance de proximité"],
   ["ifcs_gravity_compensation", "antigravity", "Compensation de gravité"], ["ifcs_stability", "stability", "Stabilité"]];
 const PANNES: Record<string, Key> = { minor_on: "Problème mineur", minor_flashing: "Problème mineur", major_on: "Problème grave", major_flashing: "Problème grave" };
-const SYS_STATE: Record<string, Key> = { ...PANNES, on: "Actif", off: "Inactif", na: "Indisponible", nominal: "Normal" };
+const SYS_STATE: Record<string, Key> = { ...PANNES, on: "Actif", off: "Inactif", na: "Indisponible" };
 /** Rangée d'icônes d'état. `prefix` : clé des éléments. */
 const icons = (list: [string, Icon, Key][], prefix: string) =>
   list.map(([k, i, l]) => `<span class="sys" role="img" aria-label="${t(l)}" data-name="${t(l)}" data-k="${prefix}.${k}">${icon(i)}</span>`).join("");
@@ -205,9 +204,9 @@ function buildPanels(): void {
           <div class="hullbar" data-k="shp.hull"><b data-k="shp.hull.t">${DASH}</b><div class="mbar" data-k="shp.hull.b"><i></i></div><span>${t("Coque")}</span></div>
           <div class="shieldwrap" data-k="shp.faces"><svg class="shield" id="shield-svg" data-k="shp.ring" viewBox="0 0 300 300" aria-label="${t("Boucliers par face")}"></svg></div>
         </div>
-        <div class="cells two doors">${cell("shp.lights", "Lumières")}${cell("shp.doors", "Portes")}</div>
         </div><div data-k="shp.power"><h3>${t("Énergie")}</h3>
-        <div class="icos">${icons(POWER, "pwr")}${icons(ANN, "ann")}</div></div>
+        <div class="icos">${icons(POWER, "pwr")}${icons(LUMIERES, "shp")}</div>
+        <div class="cell doors" data-k="shp.doors.c"><span>${t("Portes")}</span><b data-k="shp.doors">${DASH}</b></div></div>
       </div>
     </div>
     </div>
@@ -474,7 +473,6 @@ function render(f: TelemetryFrame): void {
     show("shp.hull", !ground || v.health != null); show("shp.shld", !!v.shields && !faces.length); // les faces disent déjà tout, sur le cadran
     show("shp.power", !ground || !!v.power || !!v.annunciators); show("shp.doors.c", !ground || !!v.doors);
     const a = v.annunciators as unknown as Record<string, string> | null;
-    for (const [k] of ANN) iconState(`ann.${k}`, a?.[k] ?? "na", SYS_STATE);
     const p = v.power;
     // Pas d'interrupteur quantique dans l'API : état du moteur (absent = pas de moteur quantique), et voyant, éteint en mode combat.
     const qd = v.quantum_travel?.state;
@@ -487,7 +485,7 @@ function render(f: TelemetryFrame): void {
     }
     const st = fl1?.settings as unknown as Record<string, Availability> | undefined;
     for (const [k] of IFCS) iconState(`ifcs.${k}`, st ? avail(st[k]) : "off", SYS_STATE);
-    text("shp.lights", t(v.lights_enabled ? "Allumées" : "Éteintes"));
+    iconState("shp.lights", v.lights_enabled ? "on" : "off", { on: "Allumées", off: "Éteintes" });
     text("shp.doors", v.doors ? [tr("door", v.doors.open_state), tr("lock", v.doors.lock_state).toLowerCase()].filter(Boolean).join(" · ") : DASH);
   }
 
