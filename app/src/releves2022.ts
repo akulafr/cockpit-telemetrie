@@ -1,6 +1,7 @@
 // Épaves et circuits de Stanton relevés par des joueurs en mai 2022 (Star Citizen 3.17.1).
 // Source : base de données de Star-Citizen-Navigation, © 2022 Valalol, licence MIT (texte dans LICENCES-AJOUTS.txt).
 // Ces lieux n'existent pas dans les données extraites du jeu : rien ne garantit qu'ils soient encore en place.
+// Les 32 grottes du même relevé ont été retirées : aucune ne correspond à une grotte des fichiers du jeu 5.0 (voir grottes.ts).
 // Format : astre, catégorie, nom, puis x, y, z en km depuis le centre de l'astre (même repère que scunpacked-data ;
 // microTech, tournée de 180° entre les deux sources, est déjà corrigée).
 export type OldRow = readonly [body: string, cat: "wreck" | "race", name: string, x: number, y: number, z: number];

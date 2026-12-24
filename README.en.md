@@ -65,6 +65,8 @@ and ground locations when you zoom in. The map follows your position and switche
   - **Outposts**: outposts, shelters, mines, farms (shown by default).
   - **Facilities and hidden sites**: Onyx facilities, bunkers, derelict outposts on Pyro, 25 guild halls on
     Nyx I (shown by default).
+  - **Caves**: 790 cave entrances on Stanton, Pyro and Nyx I, from the 5.0 game files (shown by default).
+    They have no name in the game: a click only gives the type (rock, sand, acidic).
   - **Wrecks and race tracks**: Stanton only, from a player survey made in **May 2022 (3.17)** and not checked
     since. Hidden by default: some may have moved or disappeared.
   - **Nyx I** (5.0): 99 areas, shown with the outposts, and 874 other sites (mines, campsites, labs…) that
@@ -83,6 +85,7 @@ and ground locations when you zoom in. The map follows your position and switche
   (works offline afterwards, updated automatically every week or with ↻).
   The Nyx I locations come from [Quantum](https://github.com/Sammmy1036/Quantum) (Sammmy1036), who extracted them from the
   game files; they are downloaded the same way and remain the property of Cloud Imperium Games.
+  The caves come from [starorg-lab](https://github.com/voidput/starorg-lab) (voidput), on the same terms.
   The wrecks and race tracks come from
   [Star-Citizen-Navigation](https://github.com/Valalol/Star-Citizen-Navigation) (Valalol, MIT license) and are included in the app.
 

@@ -65,6 +65,8 @@ et lieux au sol au zoom. La carte suit ta position et bascule toute seule sur le
   - **Avant-postes** : avant-postes, refuges, mines, fermes (affichés par défaut).
   - **Installations et sites cachés** : installations Onyx, bunkers, avant-postes abandonnés de Pyro, 25 halls de guilde
     de Nyx I (affichés par défaut).
+  - **Grottes** : 790 entrées de grotte de Stanton, Pyro et Nyx I, d'après les fichiers du jeu 5.0 (affichées par défaut).
+    Elles n'ont pas de nom en jeu : un clic indique seulement le type (rocheuse, de sable, acide).
   - **Épaves et circuits** : Stanton seulement, d'après un relevé de joueurs de **mai 2022 (3.17)**, non vérifié
     depuis. Masqués par défaut : certains ont pu bouger ou disparaître.
   - **Nyx I** (5.0) : 99 zones, affichées avec les avant-postes, et 874 autres sites (mines, campements, labos…) qui
@@ -83,6 +85,7 @@ et lieux au sol au zoom. La carte suit ta position et bascule toute seule sur le
   (fonctionne hors ligne ensuite, mise à jour automatique chaque semaine ou avec ↻).
   Les lieux de Nyx I viennent de [Quantum](https://github.com/Sammmy1036/Quantum) (Sammmy1036), qui les a relevés dans les
   fichiers du jeu ; ils sont téléchargés de la même façon et restent la propriété de Cloud Imperium Games.
+  Les grottes viennent de [starorg-lab](https://github.com/voidput/starorg-lab) (voidput), dans les mêmes conditions.
   Les épaves et circuits viennent de
   [Star-Citizen-Navigation](https://github.com/Valalol/Star-Citizen-Navigation) (Valalol, licence MIT) et sont inclus dans l'app.
 
