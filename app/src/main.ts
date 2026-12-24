@@ -145,7 +145,7 @@ function iconState(k: string, v: string, names: Record<string, Key>): void {
     n.dataset.s = v;
     n.dataset.state = names[v] ? t(names[v]) : DASH;
     if (k === "pwr.weapons" && Object.prototype.hasOwnProperty.call(PANNES, v)) {
-      n.dataset.state += " · " + t("Le jeu signale un problème du système d’armes sans en préciser la cause.");
+      n.dataset.state += " · " + t("Le jeu signale un problème du système d'armes sans en préciser la cause.");
     }
     n.setAttribute("aria-label", `${n.dataset.name} : ${n.dataset.state}`);
   }

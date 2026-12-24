@@ -11,7 +11,7 @@ export const armesHtml = (): string => `
   <div class="panel arms" data-k="arm" hidden>
     <h2>${t("Armes")} <small class="tag" data-k="arm.preset"></small></h2>
     <div class="armtop"><b data-k="arm.ready"></b><span data-k="arm.label"></span><i></i><span class="chip" data-k="arm.gimbal">${t("CARDANS BLOQUÉS")}</span><span class="chip" data-k="arm.stagger">${t("TIR ALTERNÉ")}</span></div>
-    <small data-k="arm.notice" hidden>${t("Alerte du système d’armes · cause inconnue")}</small>
+    <small class="armnotice" data-k="arm.notice" hidden>${t("Alerte du système d'armes · cause inconnue")}</small>
     <ul class="armlist" data-k="arm.list"></ul>
     <div class="cells two">
       <div class="cell" data-k="arm.decoy.c"><span>${t("Leurres")}</span><b data-k="arm.decoy"></b></div>
