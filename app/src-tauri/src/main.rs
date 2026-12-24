@@ -99,8 +99,6 @@ fn get_field_catalog() -> Vec<catalog::JsFieldDef> {
     catalog::definitions()
 }
 
-// Modified: the frame is copied, not taken, so the network relay can read it too.
-// The frontend skips frames it has already seen by their sequence number.
 /// Ouvre la page GitHub du projet dans le navigateur. Adresse fixe : la page ne peut pas en demander une autre.
 #[tauri::command]
 fn open_repo() -> Result<(), String> {
@@ -108,6 +106,8 @@ fn open_repo() -> Result<(), String> {
     std::process::Command::new(opener).arg("https://github.com/akulafr/cockpit-telemetrie").spawn().map(|_| ()).map_err(|e| e.to_string())
 }
 
+// Modified: the frame is copied, not taken, so the network relay can read it too.
+// The frontend skips frames it has already seen by their sequence number.
 #[tauri::command]
 fn get_latest_frame(state: tauri::State<'_, LatestFrame>) -> Option<JsTelemetryFrame> {
     grpc::lock_frame(state.inner()).clone()
