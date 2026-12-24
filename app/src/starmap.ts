@@ -27,7 +27,7 @@ interface Cache { at: number; ents: Ent[]; }
 export const SYSTEMS = [
   { id: "stanton", name: "Stanton", star: "#fff1c9", glow: "255, 214, 140", tint: ["#0b1c2e", "#06101a"] },
   { id: "pyro", name: "Pyro", star: "#ffb27a", glow: "255, 120, 60", tint: ["#33260a", "#110c05"] },
-  { id: "nyx", name: "Nyx", star: "#e4f0ff", glow: "170, 200, 255", tint: ["#0d1c5c", "#060a22"] },
+  { id: "nyx", name: "Nyx", star: "#e4f0ff", glow: "170, 200, 255", tint: ["#121a3c", "#080b1a"] },
 ] as const;
 type SysId = (typeof SYSTEMS)[number]["id"];
 

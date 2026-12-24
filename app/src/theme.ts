@@ -27,7 +27,7 @@ function apply(id: string): void {
 const FOND_KEY = "cockpit.fondcarte";
 const FONDS: Record<string, [string, string]> = { bleu: ["#0b1c2e", "#06101a"], rouge: ["#2a1012", "#100708"], violet: ["#1a1030", "#0a0714"], jaune: ["#211d0c", "#0d0c07"], vert: ["#0c2215", "#070e0a"] };
 /** Système, nom, et la couleur à laquelle son fond par défaut ressemble : elle n'est pas proposée en double. Puis la pastille de ce fond. */
-export const FOND_SYSTEMES: [string, string, string, string][] = [["stanton", "Stanton", "bleu", "#4fd1ff"], ["pyro", "Pyro", "jaune", "#f0b429"], ["nyx", "Nyx", "bleu", "#4a6bff"]];
+export const FOND_SYSTEMES: [string, string, string, string][] = [["stanton", "Stanton", "bleu", "#4fd1ff"], ["pyro", "Pyro", "jaune", "#f0b429"], ["nyx", "Nyx", "bleu", "#5b72c9"]];
 const fonds: Record<string, string> = {};
 /** Couleur choisie pour ce système, ou "" pour celle par défaut. */
 export const fond = (sys: string): string => fonds[sys] ?? "";
