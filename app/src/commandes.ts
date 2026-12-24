@@ -147,7 +147,7 @@ async function send(c: Cible, target: boolean): Promise<void> {
   if (r.status === "ok" && c.fixed !== undefined) { waits.delete(c.sys); toast(c, "commande acceptée. Le jeu ne donne pas l'état des ports, vérifie en jeu."); draw(); return; }
   if (r.status === "ok") { mine.accepted = true; if (mine.seen) waits.delete(c.sys); draw(); return; }
   waits.delete(c.sys);
-  if (r.status === "not_listed" || r.status === "error") void loadList();
+  if (r.status === "unknown_action" || r.status === "error") void loadList();
   // Réponse perdue mais changement vu : la commande est bien passée.
   if (r.status !== "unknown" || !mine.seen) toast(c, RESULTS[r.status] ?? RESULTS.unknown, r.detail);
   draw();
@@ -192,7 +192,7 @@ export function setupCommandes(call: Invoke | null, from: () => Source): void {
   $<HTMLInputElement>("opt-nofocus").addEventListener("change", (e) => { void setNoFocus((e.target as HTMLInputElement).checked); });
   document.addEventListener("pointerdown", (e) => {
     if (press) { cancel(); return; } // deuxième doigt : le geste n'est plus clair
-    const c = on && e.button === 0 && e.isPrimary ? cibleOf(e) : undefined;
+    const c = on && e.isTrusted && e.button === 0 && e.isPrimary ? cibleOf(e) : undefined;
     if (!c) return;
     const why = blocked(c);
     if (why) { toast(c, why); return; }
@@ -204,16 +204,18 @@ export function setupCommandes(call: Invoke | null, from: () => Source): void {
     const p = press;
     if (!p) return;
     cancel();
-    if (!on || e.pointerId !== p.id || cibleOf(document.elementFromPoint(e.clientX, e.clientY)) !== p.c) return; // relâché ailleurs : abandon voulu
+    if (!on || !e.isTrusted || e.pointerId !== p.id || cibleOf(document.elementFromPoint(e.clientX, e.clientY)) !== p.c) return; // relâché ailleurs : abandon voulu
     if (p.c.hold && !p.target && performance.now() - p.at < HOLD_MS) { toast(p.c, "rien envoyé : maintiens 1,5 s, puis relâche, pour couper"); return; }
     const why = blocked(p.c);
     if (why) { toast(p.c, why); return; }
     if (ship(frame!) !== p.ship || p.c.get(frame!.vehicle.state) === p.target) { toast(p.c, "rien envoyé : l'état a changé pendant l'appui"); return; }
     void send(p.c, p.target);
   });
-  // Boutons des portes au clavier : pas de pointeur, donc pas d'appui à suivre.
+  // Boutons des portes au clavier : pas de pointeur, donc pas d'appui à suivre. Touche maintenue : un seul envoi, sinon
+  // la répétition refermerait la porte dès qu'elle est vue ouverte.
+  document.addEventListener("keydown", (e) => { if (on && e.repeat && cibleOf(e)) e.preventDefault(); });
   document.addEventListener("click", (e) => {
-    const c = on && e.detail === 0 ? cibleOf(e) : undefined;
+    const c = on && e.isTrusted && e.detail === 0 ? cibleOf(e) : undefined;
     if (!c || c.hold) return;
     const why = blocked(c);
     if (why) toast(c, why); else void send(c, goal(c, frame!.vehicle.state));

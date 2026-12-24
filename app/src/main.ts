@@ -1481,7 +1481,7 @@ function acceptFrame(f: TelemetryFrame | null): boolean {
   return true;
 }
 
-let lastRender = 0;
+let lastRender = 0, reading = false;
 function loop(now: number): void {
   requestAnimationFrame(loop);
   if (now - lastRender >= 45) step(now); // ~20 images/s, comme le flux du jeu
@@ -1492,14 +1492,16 @@ function step(now: number): void {
   lastRender = now;
   if (mode === "demo") { render(demoFrame(now / 1000, demoScene)); return; }
   if (mode === "relay") { relayTick(); return; }
-  if (mode !== "connected") return;
+  // Une lecture à la fois : une réponse en retard ne doit pas remplacer une trame plus récente.
+  if (mode !== "connected" || reading) return;
+  reading = true;
   invoke<TelemetryFrame | null>("get_latest_frame").then((f) => {
     const fresh = acceptFrame(f);
     if (fresh) setStatus("ok", "Connecté · {0}", settings.address);
     else if (performance.now() - lastFrameAt > STALE_MS) {
       setStatus("stale", lastFrameAt ? "Aucune donnée récente (menu ou chargement ?)" : "Connecté · en attente des données du jeu");
     }
-  }).catch(() => {});
+  }).catch(() => {}).finally(() => { reading = false; });
 }
 
 /** Boutons de langue : ils proposent l'autre langue, écrite dans cette langue. */

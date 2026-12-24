@@ -8,6 +8,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use serde::{Deserialize, Serialize};
 
+use tonic::Code;
+
 use sc_telemetry_client::{list_triggerable_actions, trigger_game_action, ClientError, Link};
 
 /// Interrupteur « Commandes », éteint à chaque lancement de l'app.
@@ -102,7 +104,7 @@ pub async fn available(link: &Link) -> Result<Vec<System>, ClientError> {
 
 #[derive(Debug, Serialize)]
 pub struct Report {
-    /// "ok", un refus du jeu ("map_inactive", "filtered"…), ou "disabled", "not_connected", "not_listed", "error", "unknown".
+    /// "ok", un refus du jeu ("map_inactive", "filtered"…), ou "disabled", "not_connected", "error", "unknown".
     pub status: String,
     pub detail: Option<String>,
 }
@@ -114,24 +116,19 @@ impl Report {
 }
 
 /// Envoie une commande, une seule fois. `link` : None tant que le jeu n'envoie pas de trames.
+///
+/// La liste du jeu n'est pas redemandée ici : pendant cette attente, le joueur pourrait changer de véhicule et la commande
+/// partirait vers le mauvais. La page l'a déjà lue, et le jeu refuse lui-même une action qu'il ne connaît pas.
 pub async fn send(enabled: &Enabled, link: Option<Link>, command: Command) -> Report {
     if !enabled.get() {
         return Report::new("disabled", None);
     }
     let Some(link) = link else { return Report::new("not_connected", None) };
-    let action = command.action();
-    match list_triggerable_actions(&link).await {
-        Err(e) => return Report::new("error", Some(e.to_string())),
-        Ok(list) if !list.iter().any(|a| a.action_name == action) => return Report::new("not_listed", None),
-        Ok(_) => {}
-    }
-    // Éteint pendant la question précédente : rien ne part.
-    if !enabled.get() {
-        return Report::new("disabled", None);
-    }
-    match trigger_game_action(&link, action, None).await {
+    match trigger_game_action(&link, command.action(), None).await {
         Ok(status) => Report::new(&status.as_str_name().trim_start_matches("TRIGGER_GAME_ACTION_STATUS_").to_ascii_lowercase(), None),
         Err(e @ ClientError::Unauthenticated { .. }) => Report::new("error", Some(e.to_string())),
+        // Commandes éteintes dans le jeu : refus certain.
+        Err(ClientError::Rpc(s)) if matches!(s.code(), Code::PermissionDenied | Code::FailedPrecondition | Code::Unimplemented) => Report::new("error", Some(s.to_string())),
         // Réponse perdue ou trop tardive : le jeu a peut-être exécuté la commande.
         Err(e) => Report::new("unknown", Some(e.to_string())),
     }
@@ -143,7 +140,6 @@ mod tests {
     use sc_telemetry_client::connect;
     use sc_telemetry_mock::MockServer;
     use sc_telemetry_proto::v1::TriggerGameActionStatus as Status;
-    use tonic::Code;
 
     const LIGHTS: [(&str, &str); 2] = [("v_lights_on", "lights_controller"), ("v_lights_off", "lights_controller")];
 
@@ -183,10 +179,10 @@ mod tests {
 
     #[tokio::test]
     async fn no_substitute_when_the_action_is_missing() {
-        let mock = MockServer::builder().actions([("v_lights_off", "lights_controller"), ("v_lights", "lights_controller")]).start().await;
-        assert_eq!(run(&on(), &mock, LIGHTS_ON).await, ("not_listed".into(), vec![]));
-        let mock = MockServer::builder().fail_list_actions(Code::Unavailable, "éteint").start().await;
-        assert_eq!(run(&on(), &mock, LIGHTS_ON).await, ("error".into(), vec![]));
+        let mock = MockServer::builder().actions([("v_lights", "x")]).trigger_status(Status::UnknownAction).start().await;
+        assert_eq!(run(&on(), &mock, LIGHTS_ON).await, ("unknown_action".into(), vec!["v_lights_on".into()]));
+        let mock = MockServer::builder().actions(LIGHTS).fail_trigger(Code::PermissionDenied, "éteint").start().await;
+        assert_eq!(run(&on(), &mock, LIGHTS_ON).await, ("error".into(), vec!["v_lights_on".into()]));
     }
 
     #[tokio::test]
