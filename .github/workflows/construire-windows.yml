@@ -1,9 +1,9 @@
-# Compile Cockpit-telemetrie.exe sur un serveur Windows de GitHub.
+# Compile l'app STARPIT télémétrie sur un serveur Windows de GitHub.
 # L'exe est toujours livré avec les textes de licence (dossier licences), comme le demande la licence du SDK.
 # - Chaque envoi sur main : exe et licences en artefact (onglet Actions, gardé 90 jours).
-# - Chaque Release publiée sur GitHub (Releases > Draft a new release, tag ex. v1.2.0) :
+# - Chaque Release publiée sur GitHub (Releases > Draft a new release, tag ex. v0.2.0) :
 #   deux zips (exe et licences) sont joints automatiquement à la Release :
-#   - Cockpit-telemetrie-v1.2.0.zip, à télécharger : l'exe porte la version dans son nom ;
+#   - STARPIT-telemetrie-v1.0.0.zip, à télécharger : l'exe porte la version dans son nom ;
 #   - Cockpit-telemetrie.zip, pour la mise à jour automatique : noms fixes, exigés par les apps déjà installées.
 name: Construire l'app Windows
 
@@ -83,7 +83,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force paquet/licences | Out-Null
           $version = (Get-Content app/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
-          $nom = "Cockpit-telemetrie-v$version"
+          $nom = "STARPIT-telemetrie-v$version"
           "NOM=$nom" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
           Copy-Item app/src-tauri/target/x86_64-pc-windows-msvc/release/cockpit-telemetrie.exe "paquet/$nom.exe"
           # .txt ajouté pour que ces deux fichiers s'ouvrent d'un double-clic sous Windows
@@ -133,7 +133,7 @@ jobs:
           Pop-Location
           Copy-Item "$env:RUNNER_TEMP/nouveau.exe" maj/Cockpit-telemetrie.exe -Force
           Compress-Archive -Path maj/* -DestinationPath "$env:RUNNER_TEMP/essai.zip" -Force
-          node app/essai-maj.mjs "$env:RUNNER_TEMP/ancien.exe" "$env:RUNNER_TEMP/nouveau.exe" "$env:RUNNER_TEMP/essai.zip" $env:NOM.Replace("Cockpit-telemetrie-v", "")
+          node app/essai-maj.mjs "$env:RUNNER_TEMP/ancien.exe" "$env:RUNNER_TEMP/nouveau.exe" "$env:RUNNER_TEMP/essai.zip" $env:NOM.Replace("STARPIT-telemetrie-v", "")
 
   publier:
     needs: windows
@@ -149,4 +149,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name }}
-        run: gh release upload "$TAG" "Cockpit-telemetrie-$TAG.zip" Cockpit-telemetrie.zip --clobber --repo "$GITHUB_REPOSITORY"
+        run: gh release upload "$TAG" "STARPIT-telemetrie-$TAG.zip" Cockpit-telemetrie.zip --clobber --repo "$GITHUB_REPOSITORY"

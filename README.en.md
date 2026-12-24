@@ -1,9 +1,9 @@
-# Cockpit Telemetry
+# STARPIT Telemetry
 
 [Français](README.md) · **English**
 
 A Windows dashboard that shows live information about your ship and character in Star Citizen.
-It reads the game's local telemetry service on your PC, and can also be displayed on a phone or tablet
+Clicking its indicators controls the ship, if you allow it in the game. It reads the game's local telemetry service on your PC, and can also be displayed on a phone or tablet
 on the same network. Free and non-commercial. The app is available in English and French.
 
 ![Full view](docs/captures/en/bureau.png)
@@ -11,8 +11,8 @@ on the same network. Free and non-commercial. The app is available in English an
 <sub>Screenshots taken with fictional data, without the game.</sub>
 
 **Unofficial tool, not affiliated with Cloud Imperium Games.** It is based on the Telemetry Viewer from the
-Star Citizen SDK 5.0.4. **Read-only**: the commands that send actions to the game have been removed
-from the program, so it cannot trigger anything.
+Star Citizen SDK 5.0.4. The app acts on the game only when you click, with
+commands provided by this service. It never triggers anything by itself.
 
 > This project is unofficial and independent. It is neither endorsed nor supported by Roberts Space Industries
 > or Cloud Imperium Games.
@@ -27,6 +27,8 @@ from the program, so it cannot trigger anything.
    - phone or tablet: scan the QR code. See [Sharing to a phone or tablet](#sharing-to-a-phone-or-tablet-local-network);
    - another PC: open the app there, click "Gaming PC found" and type the code. See [On a second PC](#on-a-second-pc).
 
+4. **To control the ship by clicking** (optional), turn on "Game Telemetry Actions" in the game. See [Controlling the ship](#controlling-the-ship).
+
 To see the interface without the game: **Demo mode**, on the connection screen.
 
 ## What it shows
@@ -36,7 +38,7 @@ To see the interface without the game: **Demo mode**, on the connection screen.
 | Ship | Flight (shown at the controls): speed, heading (compass), altitude, radar altitude, vertical speed, G, atmo density, landing gear, hydrogen, quantum fuel, boost, master mode, IFCS. Status: name, manufacturer, hull, shields by face around the ship's silhouette, system power (on, off, orange or red when there is a problem), lights, doors, wings or arms open or closed. Power, lights and IFCS are icons: their name and state show on hover, or on tap on a phone |
 | Navigation | Position (system › planet › location), armistice zone, jurisdiction, quantum travel (destination, time, distance, progress, spool, calibration), tracked mission |
 | Character | Name, CrimeStat, aUEC balance, health, oxygen, hunger, thirst, temperature, heart rate, gravity, pressure, radiation, atmosphere, seat and role. At the controls of a ship, reduced to temperature, hunger and thirst |
-| Weapons | Shown at the controls: weapons ready to fire, state of each weapon, decoys and noise |
+| Weapons | Shown at the controls: weapons ready to fire, name and state of each weapon, decoys and noise |
 | Map | Stanton, Pyro and Nyx, with your approximate position and quantum route |
 
 <table><tr>
@@ -49,6 +51,24 @@ To see the interface without the game: **Demo mode**, on the connection screen.
 
 **Colours:** the **Options** menu (gear) offers five themes: blue, red, purple, yellow and green. Alerts are red, or blue in the red theme.
 The map background is a separate setting for each system (Stanton, Pyro, Nyx). Your choices are kept on each device.
+
+### Controlling the ship
+
+<img src="docs/captures/en/commandes.png" alt="Clickable indicators and door buttons" width="520">
+
+In the app on the gaming PC, clicking an indicator acts in the game: lights, weapons, engines, shields, power plant, quantum drive,
+landing gear, SCM / NAV mode and flight aids (IFCS). Next to the doors, buttons open and close the doors, lock the ship,
+and lock or unlock the weapon ports. A tooltip says what the click will do.
+
+- **Turn it on in the game**: Options > Comms, "Game Telemetry Actions", or the "Enable commands" box in the app's
+  [game setup](#1-enable-telemetry-in-the-game).
+- **Power plant**: a click shuts down or powers **the whole ship**, even in flight. The game has no command for the power plant alone.
+- **Quantum drive**: a click engages or disengages it. The jump itself is still started with the game's key.
+- **To stop controlling anything**: **Options** menu, untick "Make the indicators clickable".
+- Nothing is sent if the game data is late or the state is unknown, and the app never sends a command again by itself.
+- The phone and the second PC remain read-only.
+
+**Confirmed in the game:** the lights. The other commands have not all been confirmed in the game yet.
 
 **Alerts:** a frame turns red when something runs low: fuel, shields, food or water. A low hull turns its bar and the silhouette red.
 The thresholds can be set in **Options**.
@@ -93,6 +113,11 @@ and ground locations when you zoom in. The map follows your position and switche
 - **Out of view**: a "YOU" arrow at the edge of the map shows your direction and distance; clicking it centers on you.
 - **Buttons**: **Follow** centers on you again, **System** shows the whole system, **Places ▾** filters ground locations,
   **⛶** makes the map fill the window.
+- **Your exact position in space**: type `/showlocation` in the game chat, then click **⌖ My position** (app on the gaming PC).
+  The map marks your position, and a location's card gives the distance and the height difference. The app reads the clipboard only on that click
+  and keeps only these coordinates. The position does not follow the ship: do it again to update it. Distances to ground locations
+  are not computed. Checked against a real position in Nyx, and against
+  the one published by Quantum for Pyro. Not yet checked in Stanton.
 - **Data**: positions extracted from the game files by the community
   ([scunpacked-data](https://github.com/StarCitizenWiki/scunpacked-data), Star Citizen Wiki). They are
   **not included** in this repository: the app downloads them the first time the map is shown, then keeps them in a cache
@@ -101,6 +126,8 @@ and ground locations when you zoom in. The map follows your position and switche
   game files; they are downloaded the same way and remain the property of Cloud Imperium Games.
   The wrecks and race tracks come from
   [Star-Citizen-Navigation](https://github.com/Valalol/Star-Citizen-Navigation) (Valalol, MIT license) and are included in the app.
+  Weapon names (4.10.3 equipment) also come from scunpacked-data, are included in the app and remain the property of
+  Cloud Imperium Games.
 
 ![On foot on Daymar, with ground locations, the Places menu and the Nearby list](docs/captures/en/lieux.png)
 
@@ -152,31 +179,30 @@ Start the game, then copy the passphrase from **Options > Comms, FOIP, VR & Head
 ## 2. Get the exe
 
 **Easiest way:** the [Releases](https://github.com/akulafr/cockpit-telemetrie/releases) page, latest version.
-Download the zip with the version in its name (e.g. `Cockpit-telemetrie-v1.4.3.zip`) and
+Download the zip with the version in its name (e.g. `STARPIT-telemetrie-v1.0.0.zip`) and
 extract it: it contains the exe and the license texts. The exe runs on its own, with no installation. It uses WebView2, already included in Windows 11.
 
-**Automatic updates** (from 1.3.0): at each launch, the app checks for a newer Release. If there is one, it downloads
+**Automatic updates**: at each launch, the app checks for a newer Release. If there is one, it downloads
 the zip, verifies its checksum, replaces the exe and the license texts in its folder, then restarts by itself. If you have already
 started using it, it offers to restart instead of doing it on its own.
-The window title shows the current version (e.g. "Cockpit Telemetry v1.3.1").
+The window title shows the current version (e.g. "STARPIT Telemetry v1.0.0").
 Offline, or if GitHub does not respond, it starts normally and tries again next time.
 To turn this off: on the connection screen, untick "Update the app automatically at launch". The app must be in a
-folder you can write to (Desktop, Documents, etc.), not in `Program Files`. Versions 1.1.0 and 1.2.0 do not have this feature:
-you have to download the next one by hand.
+folder you can write to (Desktop, Documents, etc.), not in `Program Files`.
 
-**Name of the exe** (from 1.4.0): the exe you download carries its version, e.g. `Cockpit-telemetrie-v1.4.0.exe`. At each automatic
+**Name of the exe**: the exe you download carries its version, e.g. `STARPIT-telemetrie-v1.0.0.exe`. At each automatic
 update the number follows the new version: a shortcut to the old name has to be redone, and Windows may ask again for firewall
-permission for sharing. To avoid this, rename the exe without a number (e.g. `Cockpit-telemetrie.exe`): the app then keeps its name.
+permission for sharing. To avoid this, rename the exe without a number (e.g. `STARPIT.exe`): the app then keeps its name.
 The other file in the Release, `Cockpit-telemetrie.zip`, is for the automatic update (same app, no number in the name).
 
 **The version being tested, with nothing to install:** the
 [Actions](https://github.com/akulafr/cockpit-telemetrie/actions/workflows/construire-windows.yml) tab, latest successful run
-of "Construire l'app Windows", artifact `Cockpit-telemetrie-v…` (a zip with the exe and the licenses, kept for 90 days).
+of "Construire l'app Windows", artifact `STARPIT-telemetrie-v…` (a zip with the exe and the licenses, kept for 90 days).
 You need to be signed in to GitHub to download it.
 
 **Build it on your PC:** double-click `CONSTRUIRE.bat`. The script (in French) installs what is missing
 (Visual Studio C++ tools, Rust, Node.js, protoc), then builds. The first time, allow 20 to 40 minutes
-and several GB because of the Visual Studio tools. At the end, `Cockpit-telemetrie-v….exe` appears at the root
+and several GB because of the Visual Studio tools. At the end, `STARPIT-telemetrie-v….exe` appears at the root
 of the folder.
 
 Windows SmartScreen may warn that the exe is not signed: "More info" > "Run anyway".
@@ -200,7 +226,7 @@ Windows SmartScreen may warn that the exe is not signed: "More info" > "Run anyw
   French, English otherwise. The **Options** menu (gear) switches language, and the choice is remembered separately on each device.
   Location names and texts sent by the game (missions, seats) stay in the game's language.
 - **Demo mode** (connection screen): fictional data, to see the interface without the game.
-- Another port, or another PC without using [sharing](#on-a-second-pc) (advanced): `Cockpit-telemetrie.exe --endpoint 192.168.1.20:2942`. For another PC, first enable
+- Another port, or another PC without using [sharing](#on-a-second-pc) (advanced): `STARPIT-telemetrie-v1.0.0.exe --endpoint 192.168.1.20:2942`. For another PC, first enable
   **Local Services Access > External** in the game. The connection is not encrypted: keep it to your local network.
 
 ## Sharing to a phone or tablet (local network)
@@ -216,12 +242,12 @@ Click **Share** in the top bar, then tick "Share on the local network".
 - If the QR code does not respond, click another address in the list (VPN or virtual network adapter).
 - After 8 wrong codes, a device is blocked for one minute.
 - **New** changes the code: devices already connected will have to enter the new one.
-- Read-only: the page cannot send anything to the game. The PC must keep the app open.
+- Read-only: the shared page cannot send anything to the game. The PC must keep the app open.
 - The page is not encrypted: the code only stops other devices on the network from reading it.
 
 ### On a second PC
 
-From 1.4.0 on, the app on another PC finds the gaming PC by itself. Both PCs need that version and must be on the same network.
+The app on another PC finds the gaming PC by itself. Both PCs need the app and must be on the same network.
 
 1. **On the gaming PC**, open the app, click **Share** and tick "Share on the local network". If Windows asks, allow the app
    on **private networks**. Keep the app open: the window shows the **6-digit access code**.
@@ -240,7 +266,7 @@ From 1.4.0 on, the app on another PC finds the gaming PC by itself. Both PCs nee
 If the code was changed with **New**, it asks for the code again.
 
 **The gaming PC does not show up?**
-- Check that the app is open there, in version 1.4.0 or later, with sharing on, and that both PCs are on the same network.
+- Check that the app is open there, with sharing on, and that both PCs are on the same network.
 - A firewall, a VPN or a guest Wi-Fi can block the search (UDP port 8420). Click "Not showing up? Enter its address" and
   type the one shown under **Share**, for example `192.168.1.20:8420`.
 
@@ -255,7 +281,7 @@ described in the documentation: it is off by default, and turning it on is your 
 
 Relay API (for future use): `GET /api/v1/info` and `GET /api/v1/frame`, with the
 `x-code` header. Every route under `/api/v1` goes through the same code check. `info` reports `"actions": false`:
-no action is available at this time.
+no action is possible over the network.
 
 ## Your data
 
@@ -269,7 +295,7 @@ This project uses the Star Citizen SDK, under the *Star Citizen Developer Terms*
 the license texts are also in the app (connection screen > "Licenses and notices");
 free and non-commercial use only, to be presented as unofficial. The SDK crates (`crates/`)
 are unchanged, except for the added `crates/sc-telemetry-mock/examples/serve_demo.rs` (fake test server).
-The app (`app/`) comes from the Telemetry Viewer: the Rust side is modified (actions removed, messages in French and English,
+The app (`app/`) comes from the Telemetry Viewer: the Rust side is modified (actions limited to a closed list, on the player's click, position read on click, messages in French and English,
 window memory, local network relay), and the interface is entirely new.
 
 ## For developers

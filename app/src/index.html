@@ -7,14 +7,14 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Cockpit" />
-  <title>Cockpit télémétrie</title>
+  <meta name="apple-mobile-web-app-title" content="STARPIT" />
+  <title>STARPIT télémétrie</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Cpath d=%27M8 1l6 6v8H2V7z%27 fill=%27%234fd1ff%27/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
   <header class="topbar">
-    <div class="brand">COCKPIT <span>télémétrie</span></div>
+    <div class="brand">STARPIT <span>télémétrie</span></div>
     <div class="status"><i id="st-dot" class="dot off"></i><span id="st-text">Déconnecté</span></div>
     <div class="topinfo" id="top-game">—</div>
     <div class="topinfo" id="top-perf"></div>
@@ -43,6 +43,8 @@
     </div>
   </div>
 
+  <div id="cmd-toast" role="status" hidden></div>
+
   <div id="opt" class="overlay" hidden>
     <div class="card">
       <h1>Options</h1>
@@ -56,6 +58,9 @@
       <div id="opt-game" hidden><h3>Configuration du jeu</h3>
         <p class="hint">Activer la télémétrie, la phrase de passe et les FPS dans <code>user.cfg</code>. Rien n'est modifié sans ton clic sur « Appliquer ».</p>
         <div class="row"><button type="button" id="btn-game" class="ghost">Configurer le jeu…</button></div></div>
+      <div id="opt-commandes" hidden><h3>Commandes</h3>
+        <p class="hint">Un clic sur un voyant agit dans le jeu : lumières, armes, moteurs, boucliers, centrale (tout le vaisseau), moteur quantique, portes, train, mode SCM / NAV et aides au pilotage. À activer aussi dans le jeu : Options &gt; Comms, « Game Telemetry Actions ».</p>
+        <label class="check"><input type="checkbox" id="opt-cmd" /> <span>Rendre les voyants cliquables</span></label></div>
       <div class="about">
         <p class="hint">Outil non officiel · non affilié à Cloud Imperium Games</p>
         <a id="opt-repo" href="https://github.com/akulafr/cockpit-telemetrie" target="_blank" rel="noopener">github.com/akulafr/cockpit-telemetrie</a></div>
@@ -66,7 +71,7 @@
   <div id="login" class="overlay">
     <form id="login-form" class="card">
       <h1>Connexion au jeu</h1>
-      <p class="hint unoff">Outil non officiel, non affilié à Cloud Imperium Games. Lecture seule : aucune action n'est envoyée au jeu.</p>
+      <p class="hint unoff">Outil non officiel, non affilié à Cloud Imperium Games. L'app n'agit sur le jeu que si tu actives les commandes, et seulement à ton clic.</p>
       <p class="hint">Le plus simple : <b>Configurer le jeu automatiquement</b> ci-dessous. Sinon, active la télémétrie dans <code>user.cfg</code>
         (<code>server.game.telemetry.enabled = 1</code>), lance le jeu, puis copie la phrase de passe dans
         <b>Options &gt; Comms, FOIP, VR &amp; Head Tracking</b>.</p>
@@ -140,6 +145,8 @@
         <small>(plus besoin de la copier depuis le jeu)</small></label>
       <label class="check"><input id="g-debug" type="checkbox" /> Statistiques FPS et ping
         <small>(server.game.telemetry.debug.displayinfo = 1)</small></label>
+      <label class="check"><input id="g-actions" type="checkbox" /> Autoriser les commandes, pour les voyants cliquables
+        <small>(server.game.telemetry.trigger.actions.enabled = 1)</small></label>
       <div id="g-error" class="error"></div>
       <div id="g-ok" class="okmsg"></div>
       <div class="row">

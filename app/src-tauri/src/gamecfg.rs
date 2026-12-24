@@ -18,6 +18,7 @@ pub const KEYS: &[&str] = &[
     "server.game.telemetry.enabled",
     "server.game.telemetry.passphrase",
     "server.game.telemetry.debug.displayinfo",
+    "server.game.telemetry.trigger.actions.enabled",
 ];
 
 #[derive(Serialize)]
