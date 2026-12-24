@@ -123,9 +123,9 @@ To turn this off: on the connection screen, untick "Update the app automatically
 folder you can write to (Desktop, Documents, etc.), not in `Program Files`. Versions 1.1.0 and 1.2.0 do not have this feature:
 you have to download the next one by hand.
 
-**Name of the exe** (from 1.4.0): the exe you download carries its version, e.g. `Cockpit-telemetrie-v1.4.0.exe`. At the first automatic
-update that number would be wrong: the app removes it, the exe becomes `Cockpit-telemetrie.exe`, and its name no longer changes.
-Create your shortcut after that update, or remove the number yourself. Windows may ask for firewall permission again that one time.
+**Name of the exe** (from 1.4.0): the exe you download carries its version, e.g. `Cockpit-telemetrie-v1.4.0.exe`. At each automatic
+update the number follows the new version: a shortcut to the old name has to be redone, and Windows may ask again for firewall
+permission for sharing. To avoid this, rename the exe without a number (e.g. `Cockpit-telemetrie.exe`): the app then keeps its name.
 The other file in the Release, `Cockpit-telemetrie.zip`, is for the automatic update (same app, no number in the name).
 
 **The version being tested, with nothing to install:** the

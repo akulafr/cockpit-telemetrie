@@ -77,11 +77,11 @@ await scenario("Release plus ancienne", release("v1.0.0"), unchanged(true));
 await scenario("Release sans zip (compilation en cours)", release("v99.0.0", zipSha, "autre.txt"), unchanged(true));
 await scenario("Téléchargement abîmé", release("v99.0.0", "0".repeat(64)), unchanged(true));
 await scenario("Nouvelle version", release("v99.0.0"), updated);
-/** Exe téléchargé, avec sa version dans le nom : le numéro devenu faux est retiré et la nouvelle app démarre sous ce nom. */
+/** Exe téléchargé, avec sa version dans le nom : le numéro suit la version et la nouvelle app démarre sous ce nom. */
 const renamed = async (exe, dir) => {
-  IMAGE = "Cockpit-telemetrie.exe";
+  IMAGE = "Cockpit-telemetrie-v99.0.0.exe";
   await updated(join(dir, IMAGE), dir);
-  expect("l'exe au nom périmé a disparu", !existsSync(exe) && readdirSync(dir).sort().join() === "Cockpit-telemetrie.exe,licences");
+  expect("l'exe au nom périmé a disparu", !existsSync(exe) && readdirSync(dir).sort().join() === `${IMAGE},licences`);
 };
 await scenario("Nouvelle version, exe avec sa version dans le nom", release("v99.0.0"), renamed, `Cockpit-telemetrie-v${OLD_VERSION}.exe`);
 await scenario("Release mal numérotée (99.0.1 contenant la 99.0.0)", release("v99.0.1"), updated);
