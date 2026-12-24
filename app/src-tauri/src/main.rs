@@ -4,7 +4,7 @@
 //
 // SPDX-License-Identifier: LicenseRef-StarCitizen-Developer-Terms
 //
-// Modified: the only game actions are those of actions.rs, sent on a player's click and off by default.
+// Modified: the only game actions are those of actions.rs, sent on a player's click.
 
 mod actions;
 mod catalog;

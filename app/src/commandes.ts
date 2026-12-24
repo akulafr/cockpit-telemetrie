@@ -1,6 +1,6 @@
 // Voyants cliquables : un clic envoie au jeu la commande du voyant.
 //
-// Règles : éteint tant que le joueur ne l'a pas demandé dans les Options, app Windows seulement (jamais par le partage),
+// Règles : actif sauf si le joueur le décoche dans les Options, app Windows seulement (jamais par le partage),
 // un envoi par geste, aucun nouvel essai. Le sens est fixé à l'appui et l'état affiché vient toujours du jeu. Rien ici
 // n'envoie de commande depuis une trame. Un clic sans effet dit pourquoi.
 
@@ -169,7 +169,7 @@ export function commandesStop(): void { press = null; frame = null; waits.clear(
 
 async function setOn(v: boolean): Promise<void> {
   press = null; on = v; waits.clear();
-  store(KEY, { on });
+  store(KEY, { off: !on });
   $<HTMLInputElement>("opt-cmd").checked = on; $<HTMLInputElement>("opt-nofocus").disabled = !on;
   if (!v) { $("cmd-toast").hidden = true; if (noFocus) await setNoFocus(false); }
   await invoke!("commands_enable", { on: v });
@@ -228,7 +228,7 @@ export function setupCommandes(call: Invoke | null, from: () => Source): void {
     }
     if (source() === "game" && frame && !listed?.size && now - listAt >= LIST_MS) void loadList();
   }, 250);
-  void setOn(stored(KEY).on === true);
+  void setOn(stored(KEY).off !== true); // cliquables sauf si le joueur a décoché la case
 }
 /** Après un changement de langue : les panneaux sont neufs. */
 export function drawCommandes(): void { if (invoke) { $("cmd-toast").hidden = true; draw(); } }

@@ -12,7 +12,7 @@ use tonic::Code;
 
 use sc_telemetry_client::{list_triggerable_actions, trigger_game_action, ClientError, Link};
 
-/// Interrupteur « Commandes », éteint à chaque lancement de l'app.
+/// Interrupteur « Commandes », éteint au lancement du programme, puis réglé par la page selon les Options.
 #[derive(Default)]
 pub struct Enabled(AtomicBool);
 
