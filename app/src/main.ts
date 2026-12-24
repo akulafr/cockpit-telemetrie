@@ -450,7 +450,7 @@ function render(f: TelemetryFrame): void {
     if (has("vol")) {
       // Absent quand le vaisseau n'a pas la fonction : la puce n'apparaît alors pas.
       for (const [k, name, s] of [["flt.vtol", "VTOL", fl1.state.vtol], ["flt.transfo", "Transformation", fl1.state.transformation]] as const) {
-        show(k, !!s && s !== "unspecified");
+        show(k, !!s && s !== "unspecified" && !(k === "flt.transfo" && pli)); // déjà dit par le voyant des ailes
         text(k, `${t(name)} : ${s === "deployed" ? t("OUI") : s === "retracted" ? t("NON") : "…"}`); state(k, s === "deployed" ? "on" : s === "retracted" ? "off" : "warn");
       }
       show("flt.night", fl1.settings.flight_light_amplification || f.turret.light_amplification);
