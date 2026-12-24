@@ -246,7 +246,6 @@
 
   "Commandes": "Commands", "Rendre les voyants cliquables": "Make the indicators clickable",
   "Un clic sur un voyant agit dans le jeu : lumières, armes, moteurs, boucliers, portes, train, mode SCM / NAV et aides au pilotage. À activer aussi dans le jeu : Options > Comms, « Game Telemetry Actions ».": "Clicking an indicator acts in the game: lights, weapons, engines, shields, doors, landing gear, SCM / NAV mode and flight aids. Also turn on in the game: Options > Comms, “Game Telemetry Actions”.",
-  "Essayer sans prendre la main au jeu (la saisie de texte ne marche plus dans l'app)": "Try without taking focus from the game (typing no longer works in the app)",
   "Autoriser les commandes, pour les voyants cliquables": "Enable commands for clickable indicators", "(server.game.telemetry.trigger.actions.enabled = 1)": "(server.game.telemetry.trigger.actions.enabled = 1)",
   "Ports d'armes": "Weapon ports", "état non donné par le jeu": "state not given by the game", "verrouiller": "lock", "déverrouiller": "unlock",
   "commande acceptée. Le jeu ne donne pas l'état des ports, vérifie en jeu.": "command accepted. The game does not give the state of the ports, check in game.",

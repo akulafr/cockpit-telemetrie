@@ -59,7 +59,7 @@ const RESULTS: Record<string, Key> = {
 
 let invoke: Invoke | null = null;
 let source: () => Source = () => "none";
-let on = false, noFocus = false;
+let on = false;
 let frame: TelemetryFrame | null = null, frameAt = 0;
 /** Systèmes que le jeu accepte de commander ; null tant qu'il n'a pas répondu. */
 let listed: Set<string> | null = null, listAt = -LIST_MS, listRun = 0;
@@ -170,15 +170,11 @@ export function commandesStop(): void { press = null; frame = null; waits.clear(
 async function setOn(v: boolean): Promise<void> {
   press = null; on = v; waits.clear();
   store(KEY, { off: !on });
-  $<HTMLInputElement>("opt-cmd").checked = on; $<HTMLInputElement>("opt-nofocus").disabled = !on;
-  if (!v) { $("cmd-toast").hidden = true; if (noFocus) await setNoFocus(false); }
+  $<HTMLInputElement>("opt-cmd").checked = on;
+  if (!v) $("cmd-toast").hidden = true;
   await invoke!("commands_enable", { on: v });
   listed = null; listRun++; listAt = -LIST_MS;
   draw();
-}
-async function setNoFocus(v: boolean): Promise<void> {
-  noFocus = await invoke!("window_no_focus", { on: v }).then(() => v, () => false);
-  $<HTMLInputElement>("opt-nofocus").checked = noFocus;
 }
 
 /** `call` : null hors de l'app Windows, où rien de tout cela n'existe. */
@@ -187,7 +183,6 @@ export function setupCommandes(call: Invoke | null, from: () => Source): void {
   invoke = call; source = from;
   $("opt-commandes").hidden = false;
   $<HTMLInputElement>("opt-cmd").addEventListener("change", (e) => { void setOn((e.target as HTMLInputElement).checked); });
-  $<HTMLInputElement>("opt-nofocus").addEventListener("change", (e) => { void setNoFocus((e.target as HTMLInputElement).checked); });
   document.addEventListener("pointerdown", (e) => {
     if (press) { cancel(); return; } // deuxième doigt : le geste n'est plus clair
     const c = on && e.isTrusted && e.button === 0 && e.isPrimary ? cibleOf(e) : undefined;
