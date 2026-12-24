@@ -51,10 +51,11 @@ and ground locations when you zoom in. The map follows your position and switche
   once you get close.
 - **Ground locations**: zoom in on a planet or moon. The **Places ▾** menu chooses what is shown:
   - **Outposts**: outposts, shelters, mines, farms (shown by default).
-  - **Facilities and hidden sites**: Onyx facilities, bunkers, derelict outposts on Pyro (shown by default).
+  - **Facilities and hidden sites**: Onyx facilities, bunkers, derelict outposts on Pyro, 25 guild halls on
+    Nyx I (shown by default).
   - **Wrecks and race tracks**: Stanton only, from a player survey made in **May 2022 (3.17)** and not checked
     since. Hidden by default: some may have moved or disappeared.
-  - **Nyx I** (5.0): 99 areas, shown with the outposts, and 899 sites (mines, campsites, labs…) that
+  - **Nyx I** (5.0): 99 areas, shown with the outposts, and 874 other sites (mines, campsites, labs…) that
     appear when you zoom in close on an area. A second click on the planet takes you down to its surface.
 - **Look of planets and moons**: the textures are computed by the app, with colors inspired by the game and invented
   terrain. A coastline or crater drawn on the map does not match anything in the game.

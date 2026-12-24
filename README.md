@@ -51,10 +51,11 @@ et lieux au sol au zoom. La carte suit ta position et bascule toute seule sur le
   dès qu'on s'approche.
 - **Lieux au sol** : zoome sur une planète ou une lune. Le menu **Lieux ▾** choisit ce qui s'affiche :
   - **Avant-postes** : avant-postes, refuges, mines, fermes (affichés par défaut).
-  - **Installations et sites cachés** : installations Onyx, bunkers, avant-postes abandonnés de Pyro (affichés par défaut).
+  - **Installations et sites cachés** : installations Onyx, bunkers, avant-postes abandonnés de Pyro, 25 halls de guilde
+    de Nyx I (affichés par défaut).
   - **Épaves et circuits** : Stanton seulement, d'après un relevé de joueurs de **mai 2022 (3.17)**, non vérifié
     depuis. Masqués par défaut : certains ont pu bouger ou disparaître.
-  - **Nyx I** (5.0) : 99 zones, affichées avec les avant-postes, et 899 sites (mines, campements, labos…) qui
+  - **Nyx I** (5.0) : 99 zones, affichées avec les avant-postes, et 874 autres sites (mines, campements, labos…) qui
     apparaissent en zoomant fort sur une zone. Un deuxième clic sur la planète descend à sa surface.
 - **Aspect des planètes et des lunes** : les textures sont calculées par l'app, avec des couleurs inspirées du jeu et un
   relief inventé. Une côte ou un cratère dessiné sur la carte ne correspond à rien en jeu.
