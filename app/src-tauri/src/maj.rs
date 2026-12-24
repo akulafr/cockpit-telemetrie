@@ -123,18 +123,18 @@ fn with_suffix(exe: &Path, suffix: &str) -> PathBuf {
     PathBuf::from(name)
 }
 
-/// Emplacement de l'exe après la mise à jour. Un exe téléchargé s'appelle « …-v1.4.0.exe » : ce numéro deviendrait faux,
-/// il est donc retiré. Le nom ne change plus ensuite, ce qui garde les raccourcis et l'autorisation du pare-feu.
-fn updated_path(exe: &Path, current: &Version) -> PathBuf {
+/// Emplacement de l'exe après la mise à jour. Un exe téléchargé s'appelle « …-v1.4.0.exe » : ce numéro suit la version.
+/// Un nom sans numéro ne change pas, ce qui garde les raccourcis et l'autorisation du pare-feu.
+fn updated_path(exe: &Path, current: &Version, new: &str) -> PathBuf {
     let name = exe.file_name().and_then(|n| n.to_str()).unwrap_or_default();
-    let target = exe.with_file_name(name.replacen(&format!("-v{current}"), "", 1));
+    let target = exe.with_file_name(name.replacen(&format!("-v{current}"), &format!("-v{new}"), 1));
     // Un autre fichier porte déjà ce nom : on ne l'écrase pas.
     if target == exe || target.exists() { exe.to_owned() } else { target }
 }
 
 /// Remplace `exe` par celui du zip et met à jour les licences à côté. En cas d'échec, l'exe actuel reste en place.
 /// Renvoie l'emplacement du nouvel exe.
-pub fn install(zip_data: &[u8], exe: &Path, current: &Version) -> Result<PathBuf, String> {
+pub fn install(zip_data: &[u8], exe: &Path, current: &Version, new: &str) -> Result<PathBuf, String> {
     let unreadable = |e: &dyn std::fmt::Display| tr(format!("zip illisible ({e})"), format!("unreadable zip ({e})"));
     let dir = exe.parent().ok_or_else(|| tr("dossier de l'app introuvable", "app folder not found"))?;
     let mut zip = zip::ZipArchive::new(Cursor::new(zip_data)).map_err(|e| unreadable(&e))?;
@@ -174,7 +174,7 @@ pub fn install(zip_data: &[u8], exe: &Path, current: &Version) -> Result<PathBuf
         fs::write(lic_dir.join(name), data).map_err(refused)?;
     }
 
-    let target = updated_path(exe, current);
+    let target = updated_path(exe, current, new);
     let fresh = with_suffix(&target, ".nouveau");
     let old = with_suffix(&target, ".ancien"); // d'après le nouveau nom : c'est le nouvel exe qui le supprimera
     let swap = fs::write(&fresh, new_exe).and_then(|()| fs::rename(exe, &old)).and_then(|()| {
@@ -255,7 +255,7 @@ mod tests {
         let exe = dir.join("Mon cockpit.exe"); // l'utilisateur a pu renommer l'exe
         fs::write(&exe, b"MZ ancien").unwrap();
         let zip = make_zip(&[(EXE_NAME, b"MZ nouveau"), ("licences/LICENSE.txt", b"L"), ("licences/../pirate.txt", b"X")]);
-        assert_eq!(install(&zip, &exe, &Version::new(1, 3, 1)).unwrap(), exe);
+        assert_eq!(install(&zip, &exe, &Version::new(1, 3, 1), "1.4.0").unwrap(), exe);
         assert_eq!(fs::read(&exe).unwrap(), b"MZ nouveau");
         assert_eq!(fs::read(dir.join("licences/LICENSE.txt")).unwrap(), b"L");
         assert!(!dir.join("pirate.txt").exists());
@@ -265,23 +265,23 @@ mod tests {
     }
 
     #[test]
-    fn outdated_number_leaves_the_name() {
+    fn number_in_the_name_follows_the_version() {
         let dir = temp_dir("nom");
         let cur = Version::parse("1.4.0-essai.1").unwrap();
         let exe = dir.join("Cockpit-telemetrie-v1.4.0-essai.1.exe");
-        let plain = dir.join(EXE_NAME);
+        let next = dir.join("Cockpit-telemetrie-v1.4.0.exe");
         fs::write(&exe, b"MZ ancien").unwrap();
         let zip = make_zip(&[(EXE_NAME, b"MZ nouveau"), ("licences/LICENSE.txt", b"L")]);
-        assert_eq!(install(&zip, &exe, &cur).unwrap(), plain);
-        assert_eq!(fs::read(&plain).unwrap(), b"MZ nouveau");
-        cleanup(&plain);
+        assert_eq!(install(&zip, &exe, &cur, "1.4.0").unwrap(), next);
+        assert_eq!(fs::read(&next).unwrap(), b"MZ nouveau");
+        cleanup(&next);
         assert_eq!(fs::read_dir(&dir).unwrap().count(), 2);
 
-        // Le nom sans numéro est déjà pris (une autre copie de l'app) : elle reste intacte.
+        // Le nouveau nom est déjà pris (une autre copie de l'app) : elle reste intacte.
         fs::write(&exe, b"MZ ancien").unwrap();
-        fs::write(&plain, b"MZ autre").unwrap();
-        assert_eq!(install(&zip, &exe, &cur).unwrap(), exe);
-        assert_eq!(fs::read(&plain).unwrap(), b"MZ autre");
+        fs::write(&next, b"MZ autre").unwrap();
+        assert_eq!(install(&zip, &exe, &cur, "1.4.0").unwrap(), exe);
+        assert_eq!(fs::read(&next).unwrap(), b"MZ autre");
         assert_eq!(fs::read(&exe).unwrap(), b"MZ nouveau");
         fs::remove_dir_all(dir).unwrap();
     }
@@ -297,7 +297,7 @@ mod tests {
             make_zip(&[(EXE_NAME, b"<html>"), ("licences/LICENSE.txt", b"L")]),
             make_zip(&[(EXE_NAME, b"MZ nouveau")]),
         ] {
-            assert!(install(&bad, &exe, &Version::new(1, 3, 1)).is_err());
+            assert!(install(&bad, &exe, &Version::new(1, 3, 1), "1.4.0").is_err());
         }
         assert_eq!(fs::read(&exe).unwrap(), b"MZ ancien");
         assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);

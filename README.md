@@ -124,9 +124,9 @@ Pour désactiver : écran de connexion, décoche « Mettre l'app à jour automat
 dossier où tu peux écrire (Bureau, Documents, etc.), pas dans `Program Files`. Les versions 1.1.0 et 1.2.0 n'ont pas cette fonction :
 il faut télécharger la suivante à la main.
 
-**Nom de l'exe** (à partir de la 1.4.0) : l'exe téléchargé porte sa version, ex. `Cockpit-telemetrie-v1.4.0.exe`. À la première mise à jour
-automatique, ce numéro serait faux : l'app le retire et l'exe s'appelle `Cockpit-telemetrie.exe`, puis ne change plus de nom.
-Crée ton raccourci après cette mise à jour, ou retire toi-même le numéro. Windows peut redemander l'autorisation du pare-feu cette fois-là.
+**Nom de l'exe** (à partir de la 1.4.0) : l'exe téléchargé porte sa version, ex. `Cockpit-telemetrie-v1.4.0.exe`. À chaque mise à jour
+automatique, le numéro suit la nouvelle version : un raccourci vers l'ancien nom est à refaire, et Windows peut redemander l'autorisation
+du pare-feu pour le partage. Pour l'éviter, renomme l'exe sans numéro (ex. `Cockpit-telemetrie.exe`) : l'app ne change alors plus son nom.
 L'autre fichier de la Release, `Cockpit-telemetrie.zip`, sert à la mise à jour automatique (même app, sans numéro dans le nom).
 
 **La version en cours de test, sans rien installer :** onglet

@@ -200,7 +200,7 @@ async fn maj_install(app: tauri::AppHandle, pending: tauri::State<'_, maj::Pendi
     let data = maj::download(&update).await?;
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let (from, current) = (exe.clone(), app.package_info().version.clone());
-    let target = tokio::task::spawn_blocking(move || maj::install(&data, &from, &current)).await.map_err(|e| e.to_string())??;
+    let target = tokio::task::spawn_blocking(move || maj::install(&data, &from, &current, &update.version)).await.map_err(|e| e.to_string())??;
     *renamed.0.lock().unwrap_or_else(|e| e.into_inner()) = (target != exe).then_some(target);
     Ok(())
 }
