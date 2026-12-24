@@ -1,9 +1,9 @@
-# Cockpit télémétrie
+# STARPIT télémétrie
 
 **Français** · [English](README.en.md)
 
 Tableau de bord Windows qui affiche en direct les infos de ton vaisseau et de ton personnage dans Star Citizen.
-Il lit le service de télémétrie local du jeu, sur ton PC, et peut aussi s'afficher sur un téléphone ou une
+Un clic sur ses voyants commande le vaisseau, si tu l'autorises dans le jeu. L'app lit le service de télémétrie local du jeu, sur ton PC, et peut aussi s'afficher sur un téléphone ou une
 tablette du même réseau. Gratuit et non commercial.
 
 ![Vue complète](docs/captures/bureau.png)
@@ -11,8 +11,8 @@ tablette du même réseau. Gratuit et non commercial.
 <sub>Captures faites avec des données fictives, sans le jeu.</sub>
 
 **Outil non officiel, non affilié à Cloud Imperium Games.** Il est basé sur le Telemetry Viewer du
-Star Citizen SDK 5.0.4. **Lecture seule** : les commandes qui envoient des actions au jeu ont été retirées
-du programme, il ne peut rien déclencher.
+Star Citizen SDK 5.0.4. L'app n'agit sur le jeu que sur ton clic, avec
+des commandes prévues par ce service. Elle ne déclenche jamais rien toute seule.
 
 > This project is unofficial and independent. It is neither endorsed nor supported by Roberts Space Industries
 > or Cloud Imperium Games.
@@ -27,6 +27,8 @@ du programme, il ne peut rien déclencher.
    - téléphone ou tablette : scanne le QR code. Voir [Partage sur téléphone / tablette](#partage-sur-téléphone--tablette-réseau-local) ;
    - autre PC : ouvre l'app dessus, clique sur « PC de jeu trouvé » et tape le code. Voir [Sur un second PC](#sur-un-second-pc).
 
+4. **Pour commander le vaisseau en cliquant** (facultatif), active « Game Telemetry Actions » dans le jeu. Voir [Commander le vaisseau](#commander-le-vaisseau).
+
 Pour voir l'interface sans le jeu : **Mode démo**, sur l'écran de connexion.
 
 ## Ce qui s'affiche
@@ -36,7 +38,7 @@ Pour voir l'interface sans le jeu : **Mode démo**, sur l'écran de connexion.
 | Vaisseau | Vol (affiché aux commandes) : vitesse, cap (boussole), altitude, altitude radar, vitesse verticale, G, densité atmo, train, hydrogène, carburant quantique, boost, mode maître, IFCS. État : nom, constructeur, coque, boucliers par face autour de la silhouette du vaisseau, énergie des systèmes (allumé, éteint, en orange ou rouge en cas de problème), lumières, portes, ailes ou bras ouverts ou fermés. Énergie, lumières et IFCS sont des icônes : leur nom et leur état s'affichent au survol, ou au toucher sur téléphone |
 | Navigation | Position (système › planète › lieu), zone d'armistice, juridiction, saut quantique (destination, temps, distance, progression, spool, calibration), mission suivie |
 | Personnage | Nom, CrimeStat, solde aUEC, santé, oxygène, faim, soif, température, rythme cardiaque, gravité, pression, radiations, atmosphère, siège et rôle. Aux commandes d'un vaisseau, réduit à la température, la faim et la soif |
-| Armes | Affiché aux commandes : armes prêtes au tir, état de chaque arme, leurres et brouillage |
+| Armes | Affiché aux commandes : armes prêtes au tir, nom et état de chaque arme, leurres et brouillage |
 | Carte | Stanton, Pyro et Nyx, avec ta position approximative et ta trajectoire quantique |
 
 <table><tr>
@@ -49,6 +51,24 @@ Pour voir l'interface sans le jeu : **Mode démo**, sur l'écran de connexion.
 
 **Couleurs :** le menu **Options** (engrenage) propose cinq thèmes : bleu, rouge, violet, jaune et vert. Les alertes sont en rouge, ou en bleu dans le thème rouge.
 Le fond de la carte se choisit à part, pour chaque système (Stanton, Pyro, Nyx). Les choix sont gardés sur chaque appareil.
+
+### Commander le vaisseau
+
+<img src="docs/captures/commandes.png" alt="Voyants cliquables et boutons des portes" width="520">
+
+Dans l'app du PC de jeu, un clic sur un voyant agit dans le jeu : lumières, armes, moteurs, boucliers, centrale, moteur quantique,
+train, mode SCM / NAV et aides au pilotage (IFCS). À droite des portes, des boutons ouvrent et ferment les portes, verrouillent le vaisseau,
+et verrouillent ou déverrouillent les ports d'armes. Une bulle dit ce que fera le clic.
+
+- **À activer dans le jeu** : Options > Comms, « Game Telemetry Actions », ou la case « Autoriser les commandes » dans la
+  [configuration du jeu](#1-activer-la-télémétrie-dans-le-jeu) de l'app.
+- **Centrale** : un clic coupe ou rallume **tout le vaisseau**, même en vol. Le jeu n'a pas de commande pour la centrale seule.
+- **Moteur quantique** : un clic l'engage ou le désengage. Le saut se lance toujours avec la touche du jeu.
+- **Pour ne plus rien commander** : menu **Options**, décoche « Rendre les voyants cliquables ».
+- Rien ne part si les données du jeu sont en retard ou si l'état est inconnu, et l'app ne renvoie jamais une commande d'elle-même.
+- Le téléphone et le second PC restent en lecture seule.
+
+**Confirmé en jeu :** les lumières. Les autres commandes n'ont pas encore été toutes confirmées en jeu.
 
 **Alertes :** un cadre passe en rouge quand quelque chose manque : carburant, boucliers, faim ou soif. Une coque basse met en rouge sa barre et la silhouette.
 Les seuils se règlent dans **Options**.
@@ -93,6 +113,10 @@ et lieux au sol au zoom. La carte suit ta position et bascule toute seule sur le
 - **Hors du cadre** : une flèche « TOI » au bord de la carte indique ta direction et la distance ; un clic dessus te recentre.
 - **Boutons** : **Suivre** recentre sur toi, **Système** montre tout le système, **Lieux ▾** filtre les lieux au sol,
   **⛶** met la carte sur toute la fenêtre.
+- **Ta position exacte dans l'espace** : tape `/showlocation` dans le chat du jeu, puis clique sur **⌖ Ma position** (app du PC de jeu).
+  La carte marque ta position, et la fiche d'un lieu donne la distance et la différence de hauteur. L'app ne lit le presse-papiers qu'à ce clic
+  et ne garde que ces coordonnées. La position ne suit pas le vaisseau : recommence pour la mettre à jour. Les distances vers les lieux au sol
+  ne sont pas calculées. Vérifié avec une position réelle dans Nyx, pas encore dans Stanton ni Pyro.
 - **Données** : positions extraites des fichiers du jeu par la communauté
   ([scunpacked-data](https://github.com/StarCitizenWiki/scunpacked-data), Star Citizen Wiki). Elles ne sont
   **pas incluses** dans ce dépôt : l'app les télécharge au premier affichage de la carte, puis les garde en cache
@@ -154,31 +178,30 @@ Lance le jeu, puis copie la phrase de passe dans **Options > Comms, FOIP, VR & H
 ## 2. Obtenir l'exe
 
 **Le plus simple :** page [Releases](https://github.com/akulafr/cockpit-telemetrie/releases), dernière version.
-Télécharge le zip dont le nom contient la version (ex. `Cockpit-telemetrie-v0.4.3.zip`) et
+Télécharge le zip dont le nom contient la version (ex. `STARPIT-telemetrie-v1.0.0.zip`) et
 extrais-le : il contient l'exe et les textes de licence. L'exe fonctionne seul, sans installation. Il utilise WebView2, déjà présent dans Windows 11.
 
-**Mises à jour automatiques** (à partir de la 0.3.0) : à chaque lancement, l'app regarde s'il existe une Release plus
+**Mises à jour automatiques** : à chaque lancement, l'app regarde s'il existe une Release plus
 récente. Si oui, elle télécharge le zip, vérifie son empreinte, remplace l'exe et les textes de licence dans son dossier,
 puis redémarre toute seule. Si tu as déjà commencé à t'en servir, elle te propose de redémarrer au lieu de le faire d'office.
-Le titre de la fenêtre indique la version en cours (ex. « Cockpit télémétrie v0.3.1 »).
+Le titre de la fenêtre indique la version en cours (ex. « STARPIT télémétrie v1.0.0 »).
 Hors ligne, ou si GitHub ne répond pas, elle se lance normalement et réessaie la fois suivante.
 Pour désactiver : écran de connexion, décoche « Mettre l'app à jour automatiquement au lancement ». L'app doit être dans un
-dossier où tu peux écrire (Bureau, Documents, etc.), pas dans `Program Files`. Les versions 0.1.0 et 0.2.0 n'ont pas cette fonction :
-il faut télécharger la suivante à la main.
+dossier où tu peux écrire (Bureau, Documents, etc.), pas dans `Program Files`.
 
-**Nom de l'exe** (à partir de la 0.4.0) : l'exe téléchargé porte sa version, ex. `Cockpit-telemetrie-v0.4.0.exe`. À chaque mise à jour
+**Nom de l'exe** : l'exe téléchargé porte sa version, ex. `STARPIT-telemetrie-v1.0.0.exe`. À chaque mise à jour
 automatique, le numéro suit la nouvelle version : un raccourci vers l'ancien nom est à refaire, et Windows peut redemander l'autorisation
-du pare-feu pour le partage. Pour l'éviter, renomme l'exe sans numéro (ex. `Cockpit-telemetrie.exe`) : l'app ne change alors plus son nom.
+du pare-feu pour le partage. Pour l'éviter, renomme l'exe sans numéro (ex. `STARPIT.exe`) : l'app ne change alors plus son nom.
 L'autre fichier de la Release, `Cockpit-telemetrie.zip`, sert à la mise à jour automatique (même app, sans numéro dans le nom).
 
 **La version en cours de test, sans rien installer :** onglet
 [Actions](https://github.com/akulafr/cockpit-telemetrie/actions/workflows/construire-windows.yml), dernière exécution
-réussie de « Construire l'app Windows », artefact `Cockpit-telemetrie-v…` (un zip qui contient l'exe et les licences, gardé 90 jours).
+réussie de « Construire l'app Windows », artefact `STARPIT-telemetrie-v…` (un zip qui contient l'exe et les licences, gardé 90 jours).
 Il faut être connecté à GitHub pour le télécharger.
 
 **Compiler sur ton PC :** double-clique sur `CONSTRUIRE.bat`. Le script installe ce qui manque
 (outils C++ de Visual Studio, Rust, Node.js, protoc), puis compile. La première fois, compte 20 à 40 min
-et plusieurs Go à cause des outils Visual Studio. À la fin, `Cockpit-telemetrie-v….exe` apparaît à la racine
+et plusieurs Go à cause des outils Visual Studio. À la fin, `STARPIT-telemetrie-v….exe` apparaît à la racine
 du dossier.
 
 Windows SmartScreen peut avertir que l'exe n'est pas signé : « Informations complémentaires » >
@@ -203,7 +226,7 @@ Windows SmartScreen peut avertir que l'exe n'est pas signé : « Informations co
   français, anglais sinon. Le menu **Options** (engrenage) change de langue et le choix est mémorisé, séparément sur chaque appareil.
   Les noms de lieux et les textes envoyés par le jeu (missions, sièges) restent dans la langue du jeu.
 - **Mode démo** (écran de connexion) : données fictives, pour voir l'interface sans le jeu.
-- Autre port, ou autre PC sans passer par le [partage](#sur-un-second-pc) (avancé) : `Cockpit-telemetrie.exe --endpoint 192.168.1.20:2942`. Pour un autre PC, active d'abord
+- Autre port, ou autre PC sans passer par le [partage](#sur-un-second-pc) (avancé) : `STARPIT-telemetrie-v1.0.0.exe --endpoint 192.168.1.20:2942`. Pour un autre PC, active d'abord
   **Local Services Access > External** dans le jeu. La connexion n'est pas chiffrée : à réserver à ton réseau local.
 
 ## Partage sur téléphone / tablette (réseau local)
@@ -219,12 +242,12 @@ Bouton **Partage** dans la barre du haut, puis coche « Partager sur le réseau 
 - Si le QR code ne répond pas, clique sur une autre adresse de la liste (VPN ou carte réseau virtuelle).
 - Après 8 codes faux, un appareil est bloqué une minute.
 - **Nouveau** change le code : les appareils déjà connectés devront saisir le nouveau.
-- Lecture seule : la page ne peut rien envoyer au jeu. Le PC doit garder l'app ouverte.
+- Lecture seule : la page partagée ne peut rien envoyer au jeu. Le PC doit garder l'app ouverte.
 - La page n'est pas chiffrée : le code empêche seulement les autres appareils du réseau de la lire.
 
 ### Sur un second PC
 
-À partir de la 0.4.0, l'app d'un autre PC trouve toute seule celle du PC de jeu. Il faut cette version sur les deux PC, reliés au même réseau.
+L'app d'un autre PC trouve toute seule celle du PC de jeu. Il faut l'app sur les deux PC, reliés au même réseau.
 
 1. **Sur le PC de jeu**, ouvre l'app, clique sur **Partage** et coche « Partager sur le réseau local ». Si Windows le demande, autorise l'app
    sur les **réseaux privés**. Laisse l'app ouverte : la fenêtre affiche le **code d'accès à 6 chiffres**.
@@ -243,7 +266,7 @@ Bouton **Partage** dans la barre du haut, puis coche « Partager sur le réseau 
 Si le code a été changé avec **Nouveau**, il redemande le code.
 
 **Le PC de jeu n'apparaît pas ?**
-- Vérifie que l'app y est ouverte, en 0.4.0 ou plus, avec le partage actif, et que les deux PC sont sur le même réseau.
+- Vérifie que l'app y est ouverte, avec le partage actif, et que les deux PC sont sur le même réseau.
 - Un pare-feu, un VPN ou un Wi-Fi « invité » peut bloquer la recherche (port UDP 8420). Clique sur « Il n'apparaît pas ? Entrer son adresse » et
   tape celle affichée dans **Partage**, par exemple `192.168.1.20:8420`.
 
@@ -258,7 +281,7 @@ prévu par la documentation : il est désactivé par défaut, et c'est à toi de
 
 API du relais (pour une évolution future) : `GET /api/v1/info` et `GET /api/v1/frame`, avec l'en-tête
 `x-code`. Toute route sous `/api/v1` passe par la même vérification du code. `info` annonce `"actions": false` :
-aucune action n'est disponible à ce jour.
+aucune action n'est possible par le réseau.
 
 ## Tes données
 
@@ -272,7 +295,7 @@ Ce projet reprend le Star Citizen SDK, sous la licence *Star Citizen Developer T
 les textes de licence sont aussi dans l'app (écran de connexion > « Licences et mentions ») ;
 usage gratuit et non commercial uniquement, à présenter comme non officiel. Les crates du SDK (`crates/`)
 sont inchangées, sauf l'ajout de `crates/sc-telemetry-mock/examples/serve_demo.rs` (faux serveur de test).
-L'app (`app/`) vient du Telemetry Viewer : le côté Rust est modifié (actions retirées, messages en français et en anglais,
+L'app (`app/`) vient du Telemetry Viewer : le côté Rust est modifié (actions limitées à une liste fermée, sur clic du joueur, lecture de la position au clic, messages en français et en anglais,
 mémoire de la fenêtre, relais réseau local), et l'interface est entièrement nouvelle.
 
 ## Mettre à jour après un patch du jeu
@@ -286,7 +309,7 @@ le dossier `crates/` par le sien, puis reconstruis.
 - Chaque envoi de code sur `main` compile l'exe (environ 3 min avec le cache, 11 min sans) et le garde 90 jours en artefact, avec les licences. Une modification
   limitée à la documentation ne lance rien. Pour relancer à la main : onglet **Actions** > **Run workflow**.
 - Pour une nouvelle version : change le numéro dans `app/src-tauri/tauri.conf.json` (et `Cargo.toml`, `package.json`), puis
-  **Releases** > **Draft a new release**, crée le tag du même numéro (ex. `v0.3.0`) et publie. Si les deux diffèrent, la compilation s'arrête.
+  **Releases** > **Draft a new release**, crée le tag du même numéro (ex. `v1.0.0`) et publie. Si les deux diffèrent, la compilation s'arrête.
   Deux zips (exe et licences) y sont joints à la fin de la compilation : celui à télécharger, avec la version dans son nom, et
   `Cockpit-telemetrie.zip` pour la mise à jour automatique. Ne renomme ni ce dernier ni l'exe qu'il contient : les apps installées les cherchent sous ces noms.
 - **Publier une Release l'envoie à tous les utilisateurs** à leur prochain lancement, dès que le zip est joint. Pour un essai,
@@ -303,5 +326,5 @@ Tout texte affiché passe par `t("…")`. `npm run build` échoue si une traduct
 
 ```
 cargo run -p sc-telemetry-mock --example serve_demo     # affiche MOCK_ADDR=127.0.0.1:xxxxx
-Cockpit-telemetrie.exe --endpoint 127.0.0.1:xxxxx        # phrase de passe : demo-pass
+STARPIT-telemetrie-v1.0.0.exe --endpoint 127.0.0.1:xxxxx        # phrase de passe : demo-pass
 ```
