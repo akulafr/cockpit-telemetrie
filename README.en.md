@@ -45,16 +45,17 @@ and ground locations when you zoom in. The map follows your position and switche
   recognizes (station or city: accurate; planet or moon: on the body itself, marked "≈").
 - **During quantum travel**, the route is drawn from the departure point to the destination, and your position is estimated
   from the remaining distance. If the departure point is unknown, a circle shows the possible positions.
-- **On foot**, the view moves closer to the planet or moon, and a "Nearby" mini-map shows the 5 closest ground locations
+- **On foot or in a ground vehicle**, the view moves closer to the planet or moon, and a "Nearby" mini-map shows the 5 closest ground locations
   (direction and distance). It is not an interior map: the game does not send its minimap.
 - **Zoom**: mouse wheel, **+ / −** buttons, + and − keys, double-click, or pinch. Planets and moons are to scale
   once you get close.
 - **Ground locations**: zoom in on a planet or moon. The **Places ▾** menu chooses what is shown:
   - **Outposts**: outposts, shelters, mines, farms (shown by default).
-  - **Facilities and hidden sites**: Onyx facilities, bunkers, derelict outposts on Pyro (shown by default).
+  - **Facilities and hidden sites**: Onyx facilities, bunkers, derelict outposts on Pyro, 25 guild halls on
+    Nyx I (shown by default).
   - **Wrecks and race tracks**: Stanton only, from a player survey made in **May 2022 (3.17)** and not checked
     since. Hidden by default: some may have moved or disappeared.
-  - **Nyx I** (5.0): 99 areas, shown with the outposts, and 899 sites (mines, campsites, labs…) that
+  - **Nyx I** (5.0): 99 areas, shown with the outposts, and 874 other sites (mines, campsites, labs…) that
     appear when you zoom in close on an area. A second click on the planet takes you down to its surface.
 - **Look of planets and moons**: the textures are computed by the app, with colors inspired by the game and invented
   terrain. A coastline or crater drawn on the map does not match anything in the game.
@@ -116,7 +117,7 @@ Start the game, then copy the passphrase from **Options > Comms, FOIP, VR & Head
 ## 2. Get the exe
 
 **Easiest way:** the [Releases](https://github.com/akulafr/cockpit-telemetrie/releases) page, latest version.
-Download `Cockpit-telemetrie.zip` and
+Download the zip with the version in its name (e.g. `Cockpit-telemetrie-v1.4.0.zip`) and
 extract it: it contains the exe and the license texts. The exe runs on its own, with no installation. It uses WebView2, already included in Windows 11.
 
 **Automatic updates** (from 1.3.0): at each launch, the app checks for a newer Release. If there is one, it downloads
@@ -128,14 +129,19 @@ To turn this off: on the connection screen, untick "Update the app automatically
 folder you can write to (Desktop, Documents, etc.), not in `Program Files`. Versions 1.1.0 and 1.2.0 do not have this feature:
 you have to download the next one by hand.
 
+**Name of the exe** (from 1.4.0): the exe you download carries its version, e.g. `Cockpit-telemetrie-v1.4.0.exe`. At each automatic
+update the number follows the new version: a shortcut to the old name has to be redone, and Windows may ask again for firewall
+permission for sharing. To avoid this, rename the exe without a number (e.g. `Cockpit-telemetrie.exe`): the app then keeps its name.
+The other file in the Release, `Cockpit-telemetrie.zip`, is for the automatic update (same app, no number in the name).
+
 **The version being tested, with nothing to install:** the
 [Actions](https://github.com/akulafr/cockpit-telemetrie/actions/workflows/construire-windows.yml) tab, latest successful run
-of "Construire l'app Windows", artifact `Cockpit-telemetrie` (a zip with the exe and the licenses, kept for 90 days).
+of "Construire l'app Windows", artifact `Cockpit-telemetrie-v…` (a zip with the exe and the licenses, kept for 90 days).
 You need to be signed in to GitHub to download it.
 
 **Build it on your PC:** double-click `CONSTRUIRE.bat`. The script (in French) installs what is missing
 (Visual Studio C++ tools, Rust, Node.js, protoc), then builds. The first time, allow 20 to 40 minutes
-and several GB because of the Visual Studio tools. At the end, `Cockpit-telemetrie.exe` appears at the root
+and several GB because of the Visual Studio tools. At the end, `Cockpit-telemetrie-v….exe` appears at the root
 of the folder.
 
 Windows SmartScreen may warn that the exe is not signed: "More info" > "Run anyway".
@@ -151,6 +157,9 @@ Windows SmartScreen may warn that the exe is not signed: "More info" > "Run anyw
   without scrolling. `Ctrl + wheel` or `Ctrl +` / `Ctrl −` to adjust by hand, `Ctrl 0` to go back to auto.
 - **Auto** (on by default): on foot, Ship is hidden; it comes back when you board a ship
   (the game only sends the vehicle you control: as a passenger, it may stay hidden). Dotted = hidden automatically.
+- **Ground vehicles** (rovers, tanks, gravlevs): the vehicle is recognized from its seat and its symbol and name are shown under Character,
+  without the exact variant (“Anvil HM6” for Ballista, Centurion, Spartan and Auxilia). If the game also sends its status, a Vehicle panel shows the data received. Checked in game
+  on December 24, 2026 (Auxilia and MDC): it does not send it, so no speed, heading, hull or shields.
 - **Ship / Nav / Char / Map**: hide or show a panel by hand (takes priority over Auto). The map takes the freed space.
 - **Language**: English or French. The app follows the Windows language (the phone's language on the shared page): French if it is
   French, English otherwise. The **EN** / **FR** button at the top switches language, and the choice is remembered separately on each device.
@@ -174,6 +183,20 @@ Click **Share** in the top bar, then tick "Share on the local network".
 - **New** changes the code: devices already connected will have to enter the new one.
 - Read-only: the page cannot send anything to the game. The PC must keep the app open.
 - The page is not encrypted: the code only stops other devices on the network from reading it.
+
+### On a second PC
+
+From 1.4.0 on, the app on another PC finds the gaming PC by itself. Both PCs need that version.
+
+1. On the gaming PC, turn on **Share** (above).
+2. On the other PC, open the app: the connection screen shows "Gaming PC found". Click it and type the 6-digit code.
+3. On later launches it reconnects by itself (if "Remember" is ticked), even if the gaming PC's address has changed.
+
+- Nothing to set in the game, and no passphrase to copy to the second PC.
+- Not showing up? A firewall, a VPN or a guest Wi-Fi can block the search: click "Enter its address" and type
+  the one shown under **Share**. The search uses UDP port 8420.
+- While sharing is on, the gaming PC gives its Windows name to devices on the network that look for it, never the code or the telemetry.
+  With sharing off, it does not answer.
 
 **Please note:** the SDK license asks you to keep telemetry on the player's device and its local
 peripherals, unless the documentation expressly provides for a transfer. This relay is not a mode

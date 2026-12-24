@@ -1,6 +1,6 @@
 // Essai de bout en bout de la mise à jour automatique, sous Windows, avec le vrai exe et une fausse page de Release.
 // Lancé par GitHub Actions (« Run workflow », case « Essayer la mise à jour automatique »).
-// Usage : node essai-maj.mjs <ancien exe> <exe 99.0.0> <zip contenant l'exe 99.0.0>
+// Usage : node essai-maj.mjs <ancien exe> <exe 99.0.0> <zip contenant l'exe 99.0.0> <version de l'ancien exe>
 // Les deux exe doivent être compilés avec COCKPIT_MAJ_API=http://127.0.0.1:8499/latest.
 import { createServer } from "node:http";
 import { createHash } from "node:crypto";
@@ -9,7 +9,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const [oldExe, newExe, zipPath] = process.argv.slice(2);
+const [oldExe, newExe, zipPath, OLD_VERSION] = process.argv.slice(2);
 const PORT = 8499;
 const sha = (f) => createHash("sha256").update(readFileSync(f)).digest("hex");
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -25,7 +25,7 @@ const server = createServer((req, res) => {
 const release = (tag, digest = zipSha, name = "Cockpit-telemetrie.zip") =>
   ({ tag_name: tag, assets: [{ name, browser_download_url: `http://127.0.0.1:${PORT}/zip`, digest: `sha256:${digest}` }] });
 
-const IMAGE = "cockpit-essai.exe";
+let IMAGE = "cockpit-essai.exe";
 const running = () => execFileSync("tasklist", ["/FI", `IMAGENAME eq ${IMAGE}`, "/FO", "CSV", "/NH"], { encoding: "utf8" })
   .split("\n").filter((l) => l.includes(IMAGE)).length;
 /** Titre de la fenêtre, lu par Windows (dernière colonne de tasklist /V). */
@@ -39,7 +39,8 @@ async function until(test, ms) {
 let failed = 0;
 function expect(what, ok) { console.log(`  ${ok ? "OK   " : "ÉCHEC"} ${what}`); if (!ok) failed++; }
 
-async function scenario(title, response, check) {
+async function scenario(title, response, check, image = "cockpit-essai.exe") {
+  IMAGE = image;
   console.log(title);
   answer = response; checks = 0; downloads = 0;
   const dir = mkdtempSync(join(tmpdir(), "cockpit-essai-"));
@@ -47,14 +48,14 @@ async function scenario(title, response, check) {
   copyFileSync(oldExe, exe);
   spawn(exe, [], { detached: true, stdio: "ignore" }).unref();
   await check(exe, dir);
-  try { execFileSync("taskkill", ["/F", "/T", "/IM", IMAGE], { stdio: "ignore" }); } catch { /* déjà fermée */ }
+  for (const im of new Set([image, IMAGE])) try { execFileSync("taskkill", ["/F", "/T", "/IM", im], { stdio: "ignore" }); } catch { /* déjà fermée */ }
   await until(() => running() === 0, 10000);
 }
 const unchanged = (asked) => async (exe, dir) => {
   if (asked) expect("l'app a interrogé la page des Releases", await until(() => checks > 0, 30000));
   await wait(asked ? 6000 : 12000);
   if (!asked) console.log(`  titre : ${title()}`);
-  expect("le titre de la fenêtre donne la version", / v\d+\.\d+\.\d+$/.test(title()) && !title().endsWith("v99.0.0"));
+  expect("le titre de la fenêtre donne la version", / v\d+\.\d+\.\d+(-[\w.]+)?$/.test(title()) && !title().endsWith("v99.0.0"));
   expect("l'app reste ouverte", running() === 1);
   expect("l'exe n'a pas changé, aucun fichier en trop", sha(exe) === oldSha && readdirSync(dir).length === 1);
 };
@@ -76,6 +77,13 @@ await scenario("Release plus ancienne", release("v1.0.0"), unchanged(true));
 await scenario("Release sans zip (compilation en cours)", release("v99.0.0", zipSha, "autre.txt"), unchanged(true));
 await scenario("Téléchargement abîmé", release("v99.0.0", "0".repeat(64)), unchanged(true));
 await scenario("Nouvelle version", release("v99.0.0"), updated);
+/** Exe téléchargé, avec sa version dans le nom : le numéro suit la version et la nouvelle app démarre sous ce nom. */
+const renamed = async (exe, dir) => {
+  IMAGE = "Cockpit-telemetrie-v99.0.0.exe";
+  await updated(join(dir, IMAGE), dir);
+  expect("l'exe au nom périmé a disparu", !existsSync(exe) && readdirSync(dir).sort().join() === `${IMAGE},licences`);
+};
+await scenario("Nouvelle version, exe avec sa version dans le nom", release("v99.0.0"), renamed, `Cockpit-telemetrie-v${OLD_VERSION}.exe`);
 await scenario("Release mal numérotée (99.0.1 contenant la 99.0.0)", release("v99.0.1"), updated);
 
 server.closeAllConnections(); server.close();

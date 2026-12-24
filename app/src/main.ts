@@ -10,6 +10,7 @@ import { demoFrame } from "./demo";
 import qrcode from "qrcode-generator";
 import { StarMap } from "./starmap";
 import { icon, type Icon } from "./icons";
+import { groundSeat, isGroundType, type GroundKind } from "./vehicles";
 import { collectPage, lang, locale, percent, say, sayRaw, setLang, t, translatePage, type Key } from "./i18n";
 
 // ───────────────────────── Pont natif (Tauri) ─────────────────────────
@@ -183,13 +184,13 @@ function setupIconTips(): void {
 }
 
 const meter = (k: string, label: Key) =>
-  `<div class="meter"><span>${t(label)}</span><div class="mbar" data-k="${k}.b"><i></i></div><b data-k="${k}.t">${DASH}</b></div>`;
-const cell = (k: string, label: Key) => `<div class="cell"><span>${t(label)}</span><b data-k="${k}">${DASH}</b></div>`;
+  `<div class="meter" data-k="${k}"><span>${t(label)}</span><div class="mbar" data-k="${k}.b"><i></i></div><b data-k="${k}.t">${DASH}</b></div>`;
+const cell = (k: string, label: Key) => `<div class="cell" data-k="${k}.c"><span>${t(label)}</span><b data-k="${k}">${DASH}</b></div>`;
 
 function buildPanels(): void {
   $("grid").innerHTML = `
   <section class="panel" data-panel="vaisseau">
-    <h2>${t("Vaisseau")} <small data-k="shp.type" class="tag"></small><small data-k="flt.mode" class="tag"></small></h2>
+    <h2><span data-k="shp.title">${t("Vaisseau")}</span> <small data-k="shp.type" class="tag"></small><small data-k="flt.mode" class="tag"></small></h2>
     <div class="inner">
     <div class="empty" data-k="shp.empty">${t("Aucun vaisseau")}</div>
     <div class="body ship" data-k="shp.body" hidden>
@@ -202,7 +203,7 @@ function buildPanels(): void {
         </div>
         ${meter("flt.h2", "Hydrogène")}${meter("flt.qf", "Carburant quantique")}${meter("flt.boost", "Boost (réserve)")}
         <div class="chips"><span class="chip" data-k="flt.landed">${DASH}</span><span class="chip" data-k="flt.boosting">${t("BOOST")}</span><span class="chip" data-k="flt.spool">${DASH}</span></div>
-        </div><div><h3>${t("IFCS")}</h3>
+        </div><div data-k="shp.ifcs"><h3>${t("IFCS")}</h3>
         <div class="icos">${icons(IFCS, "ifcs", "sys")}</div></div>
       </div>
       <div class="hullside half"><div>
@@ -210,10 +211,10 @@ function buildPanels(): void {
         ${meter("shp.hull", "Coque")}${meter("shp.shld", "Boucliers")}
         <div class="shipstate">
           <div class="shieldwrap" data-k="shp.faces"><svg class="shield" id="shield-svg" viewBox="0 0 300 300" aria-label="${t("Boucliers par face")}"></svg></div>
-          <div class="lamps" role="group" aria-label="${t("Voyants")}">${icons(ANN, "ann", "lamp")}</div>
+          <div class="lamps" data-k="shp.lamps" role="group" aria-label="${t("Voyants")}">${icons(ANN, "ann", "lamp")}</div>
         </div>
         <div class="cells two doors">${cell("shp.lights", "Lumières")}${cell("shp.doors", "Portes")}</div>
-        </div><div><h3>${t("Énergie")}</h3>
+        </div><div data-k="shp.power"><h3>${t("Énergie")}</h3>
         <div class="icos">${icons(POWER, "pwr", "sys")}</div></div>
       </div>
     </div>
@@ -250,8 +251,11 @@ function buildPanels(): void {
     <div class="inner">
     <div class="empty" data-k="act.empty">${t("Personnage absent")}</div>
     <div class="body" data-k="act.body" hidden>
-      <div class="pilot"><b data-k="act.name">${DASH}</b><span class="stars" data-k="act.crime"></span></div>
-      <div class="uec"><span>${t("Solde")}</span><b data-k="act.uec">${DASH}</b></div>
+      <div class="who">
+        <div><b data-k="act.name">${DASH}</b><span>${t("Solde")}</span></div>
+        <div class="ride" data-k="act.ride" hidden><svg viewBox="108 106 84 88" aria-hidden="true" data-k="act.ride.s"></svg><b data-k="act.ride.n">${DASH}</b></div>
+        <div><span class="stars" data-k="act.crime"></span><b class="uec" data-k="act.uec">${DASH}</b></div>
+      </div>
       ${meter("act.health", "Santé")}${meter("act.oxy", "Oxygène")}${meter("act.hunger", "Faim")}${meter("act.thirst", "Soif")}
       <div class="cells">
         ${cell("act.temp", "Temp. corporelle")}${cell("act.bpm", "Rythme cardiaque")}${cell("act.grav", "Gravité")}
@@ -320,8 +324,14 @@ function arcPath(r: number, a0: number, a1: number): string {
 }
 const level = (v: number): string => (v <= 0.01 ? "critical" : v < 0.25 ? "danger" : v < 0.5 ? "warning" : "on");
 
-let shieldLayout = 0;
-function buildShields(n: number): void {
+const JET = `<path class="sh-ship" d="M ${C} ${C - 40} L ${C + 7} ${C - 14} L ${C + 9} ${C + 2} L ${C + 34} ${C + 20} L ${C + 34} ${C + 27} L ${C + 9} ${C + 21} L ${C + 6} ${C + 34} L ${C + 15} ${C + 40} L ${C + 15} ${C + 44} L ${C} ${C + 41} L ${C - 15} ${C + 44} L ${C - 15} ${C + 40} L ${C - 6} ${C + 34} L ${C - 9} ${C + 21} L ${C - 34} ${C + 27} L ${C - 34} ${C + 20} L ${C - 9} ${C + 2} L ${C - 7} ${C - 14} Z"/>`;
+const WHEELS = `${[[-27, -33], [17, -33], [-27, 13], [17, 13]].map(([x, y]) => `<rect class="sh-ship" x="${C + x}" y="${C + y}" width="10" height="20" rx="3"/>`).join("")}`;
+const BODY = `<path class="sh-ship" d="M ${C - 12} ${C - 40} H ${C + 12} L ${C + 17} ${C - 30} V ${C + 38} H ${C - 17} V ${C - 30} Z M ${C - 11} ${C - 14} H ${C + 11} L ${C + 8} ${C - 2} H ${C - 8} Z"/>`;
+/** Silhouette vue de dessus : vaisseau, véhicule à roues, ou caisse seule (gravlev, bateau). */
+const silhouette = (kind: GroundKind | null): string => (kind === null ? JET : kind === "ground" ? WHEELS + BODY : BODY);
+
+let shieldLayout = 0, shieldKind: GroundKind | null = null;
+function buildShields(n: number, kind: GroundKind | null): void {
   const svg = document.getElementById("shield-svg");
   if (!svg) return;
   const segs = LAYOUTS[n] ?? LAYOUTS[4];
@@ -343,13 +353,13 @@ function buildShields(n: number): void {
     <circle class="sh-hub" cx="${C}" cy="${C}" r="${R_HUB}"/>
     ${letters.map(([l, a]) => { const [x, y] = pt(R_HUB, a).split(" "); return `<circle class="sh-lbg" cx="${x}" cy="${y}" r="10"/><text class="sh-letter" x="${x}" y="${y}">${l}</text>`; }).join("")}
     <path class="sh-cross" d="M ${C} ${C - 46} V ${C + 46} M ${C - 46} ${C} H ${C + 46}"/>
-    <path class="sh-ship" d="M ${C} ${C - 40} L ${C + 7} ${C - 14} L ${C + 9} ${C + 2} L ${C + 34} ${C + 20} L ${C + 34} ${C + 27} L ${C + 9} ${C + 21} L ${C + 6} ${C + 34} L ${C + 15} ${C + 40} L ${C + 15} ${C + 44} L ${C} ${C + 41} L ${C - 15} ${C + 44} L ${C - 15} ${C + 40} L ${C - 6} ${C + 34} L ${C - 9} ${C + 21} L ${C - 34} ${C + 27} L ${C - 34} ${C + 20} L ${C - 9} ${C + 2} L ${C - 7} ${C - 14} Z"/>`;
+    ${silhouette(kind)}`;
   svg.innerHTML = segHtml + hub;
-  shieldLayout = n;
+  shieldLayout = n; shieldKind = kind;
 }
-function renderShields(faces: number[]): void {
+function renderShields(faces: number[], kind: GroundKind | null): void {
   const n = faces.length >= 4 ? 4 : faces.length >= 2 ? 2 : 1;
-  if (n !== shieldLayout) buildShields(n);
+  if (n !== shieldLayout || kind !== shieldKind) buildShields(n, kind);
   const svg = document.getElementById("shield-svg");
   if (!svg) return;
   const segs = LAYOUTS[n];
@@ -383,8 +393,13 @@ function render(f: TelemetryFrame): void {
   F = f.fields ?? {};
   const v = f.vehicle.state;
   const fl1 = v.flight;
-  const hasVehicle = !!(v.name || fl1);
-  noteAboard(hasVehicle, !!fl1);
+  // Au sol : le jeu l'annonce par le type du véhicule ; s'il n'envoie pas l'état du véhicule, on le lit dans le nom du siège.
+  const seat = f.has_actor ? groundSeat(f.actor.state.seat_name) : null;
+  const groundType = isGroundType(v.vehicle_type);
+  const hasVehicle = !!(v.name || fl1 || groundType);
+  const ground = groundType || (!!seat && !(hasVehicle && v.vehicle_type === "spaceship"));
+  const kind: GroundKind | null = !ground ? null : isGroundType(v.vehicle_type) ? v.vehicle_type : seat!.kind;
+  noteAboard(hasVehicle, !!fl1, ground);
 
   // Barre du haut
   $("top-game").textContent = f.game.menu_open ? t("{0} · menu ouvert", tr("game", f.game.state)) : tr("game", f.game.state);
@@ -411,21 +426,32 @@ function render(f: TelemetryFrame): void {
     bar("flt.boost.b", ins.boost.reserves, ins.boost.critical ? "critical" : "");
     text("flt.landed", t(fl1.state.is_landed ? "POSÉ" : "EN VOL")); state("flt.landed", fl1.state.is_landed ? "on" : "info");
     state("flt.boosting", ins.boost.engaged ? "warn" : "off");
+    // Au sol, rien de ce qui ne sert qu'en vol. Réservoirs et boost : seulement s'ils contiennent quelque chose.
+    for (const k of ["flt.alt.c", "flt.ralt.c", "flt.vsi.c", "flt.atmo.c", "flt.gear.c", "flt.landed", "flt.spool", "shp.ifcs"]) show(k, !ground);
+    show("flt.g.c", !ground || !!ins.g_meter);
+    show("flt.h2", !ground || ins.hydrogen_fuel > 0); show("flt.qf", !ground || !!ins.quantum_fuel);
+    const boost = !ground || ins.boost.engaged || ins.boost.reserves > 0;
+    show("flt.boost", boost); show("flt.boosting", boost);
     const sp = v.master_mode?.spooled;
     text("flt.spool", sp == null ? DASH : t(sp ? "MODE PRÊT" : "SPOOL…")); state("flt.spool", sp ? "on" : "warn");
   }
 
   // ── Vaisseau
   show("shp.empty", !hasVehicle); show("shp.body", hasVehicle);
-  text("shp.type", v.vehicle_type === "spaceship" ? "" : tr("vtype", v.vehicle_type)); // « Vaisseau » est déjà le titre
+  text("shp.title", t(ground ? "Véhicule" : "Vaisseau"));
+  text("shp.type", kind ? tr("vtype", kind) : ""); // « Vaisseau » est déjà le titre
+  text("shp.empty", seat && ground ? seat.name : t("Aucun vaisseau"));
   if (hasVehicle) {
-    text("shp.name", v.name || v.class_name || DASH);
+    text("shp.name", v.name || v.class_name || seat?.name || DASH);
     text("shp.manu", v.manufacturer || "");
     text("shp.hull.t", ft("hull")); bar("shp.hull.b", v.health, fl("hull"));
     text("shp.shld.t", ft("shields")); bar("shp.shld.b", v.shields?.level ?? null, fl("shields"));
     const faces = v.shields?.faces ?? [];
     show("shp.faces", faces.length > 0);
-    if (faces.length > 0) renderShields(faces);
+    if (faces.length > 0) renderShields(faces, kind);
+    // Au sol, un bloc que le jeu n'envoie pas est masqué au lieu de rester vide.
+    show("shp.hull", !ground || v.health != null); show("shp.shld", !ground || !!v.shields);
+    show("shp.lamps", !ground || !!v.annunciators); show("shp.power", !ground || !!v.power); show("shp.doors.c", !ground || !!v.doors);
     const a = v.annunciators;
     for (const [k] of ANN) iconState(`ann.${k}`, a ? (a as unknown as Record<string, string>)[k] : "off", LAMP_STATE);
     const p = v.power;
@@ -477,7 +503,7 @@ function render(f: TelemetryFrame): void {
     qtDest: q?.destination ?? null,
     qtRemainingM: q?.remaining_distance_m ?? null,
     playerName: f.actor.state.player_name,
-    onFoot: !aboard.vehicle,
+    atGround: !aboard.vehicle || aboard.ground,
   } : null);
 
   const tc = f.has_actor ? f.actor.state.tracked_contract : null;
@@ -521,10 +547,17 @@ function render(f: TelemetryFrame): void {
     text("act.atmo", act.environment.breathable_atmosphere ? t("Respirable") : t("Dangereuse"));
     const drunk = (["Sobre", "Léger", "Ivre", "Overdose"] as const)[Math.max(0, Math.min(3, Math.round(vt.intoxication_level)))];
     text("act.drunk", drunk ? t(drunk) : DASH);
-    text("act.role", tr("role", act.state.crew_role));
-    const seat = act.state.seat_name;
+    text("act.role", seat?.kind === "ground" && act.state.crew_role === "pilot" ? t("Conducteur") : tr("role", act.state.crew_role));
+    // Le jeu n'envoie que le siège des véhicules au sol : symbole et nom ici. S'il envoie leur état, le panneau Véhicule s'ouvre.
+    const ride = ground && !hasVehicle ? seat : null;
+    show("act.ride", !!ride);
+    if (ride) {
+      text("act.ride.n", ride.name);
+      for (const n of el("act.ride.s")) if (n.dataset.kind !== ride.kind) { n.dataset.kind = ride.kind; n.innerHTML = silhouette(ride.kind); }
+    }
+    const seatName = seat ? "" : act.state.seat_name; // siège reconnu : son nom remplace l'identifiant brut
     const op = act.state.operator_mode;
-    text("act.seat", [seat ? t("Siège : {0}", seat) : "", op && op !== "unspecified" ? t("Mode : {0}", tr("op", op)) : ""].filter(Boolean).join(" · "));
+    text("act.seat", [seatName ? t("Siège : {0}", seatName) : "", op && op !== "unspecified" ? t("Mode : {0}", tr("op", op)) : ""].filter(Boolean).join(" · "));
   }
 }
 
@@ -562,17 +595,17 @@ let view: View = (() => {
 })();
 
 // État « à bord » retenu pour le mode Auto (mis à jour avec un délai pour éviter les clignotements).
-let aboard = { vehicle: true, flight: true };
-let aboardPending: { vehicle: boolean; flight: boolean; since: number } | null = null;
+interface Aboard { vehicle: boolean; flight: boolean; ground: boolean; } // ground : véhicule au sol, même sans son état
+let aboard: Aboard = { vehicle: true, flight: true, ground: false };
+let aboardPending: (Aboard & { since: number }) | null = null;
 const ABOARD_DELAY_MS = 1500;
 
-function noteAboard(vehicle: boolean, flight: boolean): void {
-  if (vehicle === aboard.vehicle && flight === aboard.flight) { aboardPending = null; return; }
+function noteAboard(vehicle: boolean, flight: boolean, ground: boolean): void {
+  const same = (a: Aboard) => a.vehicle === vehicle && a.flight === flight && a.ground === ground;
+  if (same(aboard)) { aboardPending = null; return; }
   const now = performance.now();
-  if (!aboardPending || aboardPending.vehicle !== vehicle || aboardPending.flight !== flight) {
-    aboardPending = { vehicle, flight, since: now }; return;
-  }
-  if (now - aboardPending.since >= ABOARD_DELAY_MS) { aboard = { vehicle, flight }; aboardPending = null; applyPanels(); }
+  if (!aboardPending || !same(aboardPending)) { aboardPending = { vehicle, flight, ground, since: now }; return; }
+  if (now - aboardPending.since >= ABOARD_DELAY_MS) { aboard = { vehicle, flight, ground }; aboardPending = null; applyPanels(); }
 }
 
 /** Masqué automatiquement (mode Auto, pas à bord) ? */
@@ -598,6 +631,7 @@ function applyPanels(): void {
     document.querySelector<HTMLElement>(`[data-panel="${id}"]`)!.hidden = hide;
     const tog = document.querySelector<HTMLElement>(`[data-toggle="${id}"]`)!;
     // "auto" : masqué seulement par le mode Auto (pas à bord) ; il reviendra tout seul.
+    if (id === "vaisseau") tog.textContent = t(aboard.vehicle && aboard.ground ? "Véhicule" : "Vaisseau");
     tog.dataset.s = view.hidden.includes(id) ? "off" : hide ? "auto" : "on";
     tog.title = tog.dataset.s === "auto" ? t("Masqué automatiquement (pas à bord). Clic : masquer aussi à bord.") : "";
   }
@@ -657,8 +691,8 @@ function setCols(c: number): void {
   $("grid").style.gridTemplateColumns = `repeat(${c}, minmax(0, 1fr))`;
   $("grid").classList.toggle("duo", c >= 2 && shipUnits() === 2);
 }
-/** Largeur du panneau Vaisseau, en colonnes : deux avec les données de vol à côté, sinon une. */
-const shipUnits = (): number => (aboard.vehicle && aboard.flight ? 2 : 1);
+/** Largeur du panneau Vaisseau, en colonnes : deux avec les données de vol à côté, sinon une (allégé au sol). */
+const shipUnits = (): number => (aboard.vehicle && aboard.flight && !aboard.ground ? 2 : 1);
 /** Plus grand zoom entre `low` et zCap qui tient sans défilement ; null si `low` déborde déjà. */
 function largestZoom(zCap: number, low: number): number | null {
   if (zCap < low) return null;
@@ -911,7 +945,8 @@ function setupView(): void {
 // ───────────────────────── Relais réseau local ─────────────────────────
 // Deux côtés :
 //  - sur le PC (app Windows) : la fenêtre « Partage » démarre le relais natif (Rust, module relay.rs) ;
-//  - sur un téléphone ou une tablette : la page est servie par ce relais et lit /api/v1/frame avec le code.
+//  - sur un téléphone ou une tablette : la page est servie par ce relais et lit /api/v1/frame avec le code ;
+//  - sur un second PC : l'app trouve le relais sur le réseau (lan.rs) et le lit de la même façon, voir `remote`.
 // Toute l'API passe par relayFetch(), qui ajoute le code d'accès : une future version cliquable
 // y ajoutera simplement un appel du type relayFetch("/api/v1/action", { method: "POST", ... }),
 // à condition que /api/v1/info annonce "actions": true. Aucune action n'existe aujourd'hui.
@@ -920,8 +955,37 @@ const RELAY_CODE_KEY = "cockpit.relaycode";
 let relayCode = (() => { try { return localStorage.getItem(RELAY_CODE_KEY) ?? ""; } catch { return ""; } })();
 let relayBusy = false;
 let relayFailSince = 0;
+/** Change à chaque démarrage : une réponse en retard d'une connexion précédente est ignorée. */
+let relayRun = 0;
+
+/** PC de jeu lu par cette app sur le réseau local. `id` vide = adresse tapée à la main. */
+interface Peer { id: string; name: string; address: string; }
+interface Remote extends Peer { code: string; active: boolean; }
+const REMOTE_KEY = "cockpit.remote";
+let remote: Remote | null = null;
+/** Dernier PC utilisé, gardé pour ne pas redemander son code. */
+let savedRemote: Remote | null = (() => {
+  try {
+    const v = JSON.parse(localStorage.getItem(REMOTE_KEY) ?? "null");
+    return v && typeof v.address === "string" && typeof v.code === "string"
+      ? { id: String(v.id ?? ""), name: String(v.name ?? ""), address: v.address, code: v.code, active: !!v.active } : null;
+  } catch { return null; }
+})();
+function saveRemote(r: Remote): void {
+  savedRemote = r;
+  try { localStorage.setItem(REMOTE_KEY, JSON.stringify(r)); } catch { /* rien */ }
+}
+/** Retour à la connexion directe au jeu : le PC reste connu, mais ne sera pas rouvert au lancement. */
+function leaveRemote(): void {
+  remote = null;
+  if (savedRemote?.active) saveRemote({ ...savedRemote, active: false });
+}
 
 async function relayFetch(path: string, init: RequestInit = {}, code = relayCode): Promise<Response> {
+  if (remote) { // la page de l'app ne peut pas lire une autre adresse : c'est le programme natif qui le fait
+    const r = await invoke<{ status: number; body: string }>("lan_get", { address: remote.address, route: path.split("/").pop(), code });
+    return new Response(r.body, { status: r.status });
+  }
   const headers = new Headers(init.headers);
   headers.set("x-code", code);
   return fetch(path, { ...init, headers, cache: "no-store" });
@@ -942,7 +1006,7 @@ function showCodeGate(on: boolean, error: Key | "" = ""): void {
 }
 
 function startRelayClient(): void {
-  mode = "relay"; lastFrameAt = 0; lastSeq = -1; relayFailSince = 0;
+  mode = "relay"; lastFrameAt = 0; lastSeq = -1; relayFailSince = 0; relayRun++;
   showLogin(false); showCodeGate(false);
   setStatus("wait", "Relais · en attente des données");
 }
@@ -950,30 +1014,118 @@ function startRelayClient(): void {
 function relayTick(): void {
   if (relayBusy) return;
   relayBusy = true;
+  const run = relayRun;
+  const late = () => mode !== "relay" || run !== relayRun;
   relayFetch("/api/v1/frame").then(async (r) => {
+    if (late()) return;
     if (r.status === 401) { mode = "idle"; setStatus("off", "Code requis"); showCodeGate(true, "Le code a changé sur le PC."); return; }
     if (!r.ok) throw new Error(String(r.status));
     relayFailSince = 0;
     const f = (await r.json()) as TelemetryFrame | null;
-    if (acceptFrame(f)) setStatus("ok", "Relais · en direct");
+    if (late()) return;
+    if (acceptFrame(f)) { if (remote) setStatus("ok", "{0} · en direct", remote.name); else setStatus("ok", "Relais · en direct"); }
     else if (performance.now() - lastFrameAt > STALE_MS) {
       setStatus("stale", f ? "Aucune donnée récente (jeu en menu, ou app PC déconnectée)" : "Le PC n'est pas connecté au jeu");
     }
-  }).catch(() => {
+  }).catch(async () => {
+    if (late()) return;
     if (!relayFailSince) relayFailSince = performance.now();
-    if (performance.now() - relayFailSince > 2000) setStatus("wait", "PC injoignable, nouvel essai…");
-  }).finally(() => { window.setTimeout(() => { relayBusy = false; }, 80); }); // ~10 trames/s sur le réseau
+    if (performance.now() - relayFailSince < 2000) return;
+    setStatus("wait", "PC injoignable, nouvel essai…");
+    await followRemote();
+  }).finally(() => { window.setTimeout(() => { relayBusy = false; }, relayFailSince ? 500 : 80); }); // ~10 trames/s sur le réseau
+}
+
+// Côté second PC : recherche et choix du PC de jeu
+
+const findPeers = () => invoke<Peer[]>("lan_find").catch(() => [] as Peer[]);
+
+/** Le PC de jeu ne répond plus : sa box lui a peut-être donné une autre adresse. */
+async function followRemote(): Promise<void> {
+  const r = remote;
+  if (!r?.id) return;
+  const now = (await findPeers()).find((p) => p.id === r.id);
+  if (remote !== r || !now || now.address === r.address) return;
+  remote = { ...r, address: now.address, name: now.name };
+  if (savedRemote?.active) saveRemote(remote);
+}
+
+function showPeers(peers: Peer[]): void {
+  $("lan-list").replaceChildren(...peers.map((p) => {
+    const b = document.createElement("button"), where = document.createElement("small");
+    b.type = "button"; b.className = "peer";
+    b.textContent = t("PC de jeu trouvé : {0}", p.name);
+    where.textContent = p.address;
+    b.append(where);
+    b.addEventListener("click", () => openRemote(p));
+    return b;
+  }));
+}
+
+/** Cherche tant que l'écran de connexion est affiché. */
+async function searchPeers(): Promise<void> {
+  let shownPeers = "", misses = 0;
+  for (;;) {
+    if (!$("login").hidden && !document.hidden) {
+      const peers = await findPeers();
+      misses = peers.length ? 0 : misses + 1;
+      const key = lang() + JSON.stringify(peers);
+      // Une recherche sans réponse peut être un paquet perdu : on n'efface la liste qu'à la deuxième.
+      if (key !== shownPeers && (peers.length || misses > 1)) { shownPeers = key; showPeers(peers); }
+    }
+    await new Promise((r) => window.setTimeout(r, 2000));
+  }
+}
+
+async function openRemote(p: Peer): Promise<void> {
+  await disconnect();
+  const known = savedRemote && (p.id ? savedRemote.id === p.id : savedRemote.address === p.address) ? savedRemote.code : "";
+  remote = { ...p, code: known, active: true };
+  relayCode = known;
+  say("login-error", "");
+  const st = await probeRelay();
+  if (st === 200) { acceptRemote(); return; }
+  if (st === null) { remote = null; say("login-error", "PC injoignable. L'app est-elle ouverte, avec le partage actif ?"); return; }
+  showLogin(false); setStatus("off", "Code requis");
+  showCodeGate(true, st === 429 ? "Trop d'essais. Attends une minute." : "");
+}
+
+/** Le code est bon : on le retient (si « Se souvenir » est coché) et on lit le PC de jeu. */
+function acceptRemote(): void {
+  if (!remote) return;
+  remote.code = relayCode;
+  if ($<HTMLInputElement>("in-remember").checked) saveRemote(remote);
+  startRelayClient();
+}
+
+function setupRemote(): void {
+  if (!IS_TAURI) return;
+  $("lan").hidden = false;
+  $("code-back").hidden = false;
+  $("lan-manual").addEventListener("click", () => { $("lan-form").hidden = false; $("lan-addr").focus(); });
+  const open = () => {
+    let address = $<HTMLInputElement>("lan-addr").value.trim().replace(/^http:\/\//i, "").replace(/\/.*$/, "");
+    if (!address.includes(":")) address += ":8420";
+    if (!/^\d{1,3}(\.\d{1,3}){3}:\d{1,5}$/.test(address)) { say("login-error", "Adresse attendue : celle affichée dans Partage, par exemple 192.168.1.20:8420."); return; }
+    openRemote({ id: "", name: address, address });
+  };
+  $("lan-open").addEventListener("click", open);
+  $("lan-addr").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); open(); } });
+  $("code-back").addEventListener("click", () => { showCodeGate(false); leaveRemote(); showLogin(true); });
+  searchPeers();
 }
 
 // Côté PC : réglages du partage
 const SHARE_KEY = "cockpit.share";
-interface ShareCfg { enabled: boolean; port: number; code: string; }
-interface RelayInfo { running: boolean; port: number; code: string; urls: string[]; }
+interface ShareCfg { enabled: boolean; port: number; code: string; id: string; }
+interface RelayInfo { running: boolean; port: number; code: string; urls: string[]; name: string; discoverable: boolean; }
+/** Identifiant aléatoire de cette app, annoncé aux autres PC : il leur permet de la retrouver si son adresse change. */
+const newShareId = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, "0")).join("");
 let share: ShareCfg = (() => {
   try {
     const v = JSON.parse(localStorage.getItem(SHARE_KEY) ?? "{}");
-    return { enabled: !!v.enabled, port: Number(v.port) || 8420, code: typeof v.code === "string" ? v.code : "" };
-  } catch { return { enabled: false, port: 8420, code: "" }; }
+    return { enabled: !!v.enabled, port: Number(v.port) || 8420, code: typeof v.code === "string" ? v.code : "", id: /^[0-9a-f]{16}$/.test(v.id) ? v.id : newShareId() };
+  } catch { return { enabled: false, port: 8420, code: "", id: newShareId() }; }
 })();
 function saveShare(): void { try { localStorage.setItem(SHARE_KEY, JSON.stringify(share)); } catch { /* rien */ } }
 
@@ -986,6 +1138,8 @@ function showShareInfo(info: RelayInfo | null, error = ""): void {
   say("btn-share", info?.running ? "Partagé" : "Partage");
   $("sh-live").hidden = !info?.running;
   if (info?.running) {
+    if (info.discoverable) say("sh-lan", "Sur un autre PC : ouvre l'app, ce PC apparaît dans l'écran de connexion sous le nom « {0} ».", info.name);
+    else say("sh-lan", "Sur un autre PC, il faudra taper l'adresse ci-dessus : un autre programme occupe le port de recherche (UDP 8420).");
     const urls = info.urls.length ? info.urls : [t("http://<adresse-du-PC>:{0}", info.port)];
     const pick = (url: string) => {
       $("sh-urls").innerHTML = urls.map((u) => `<button type="button" class="url" data-s="${u === url ? "on" : ""}" data-url="${escapeHtml(u)}">${escapeHtml(u)}</button>`).join("");
@@ -1006,7 +1160,7 @@ async function shareApply(): Promise<void> {
   if (!share.enabled) { await invoke("share_stop").catch(() => {}); showShareInfo(null); return; }
   if (!share.code) share.code = await invoke<string>("share_new_code");
   saveShare();
-  try { showShareInfo(await invoke<RelayInfo>("share_start", { port: share.port, code: share.code })); }
+  try { showShareInfo(await invoke<RelayInfo>("share_start", { port: share.port, code: share.code, id: share.id })); }
   catch (e) { share.enabled = false; saveShare(); showShareInfo(null, String(e)); }
 }
 
@@ -1216,6 +1370,7 @@ function showLogin(on: boolean, error: Key | "" = ""): void {
 async function connect(): Promise<void> {
   if (!IS_TAURI) { startDemo(); return; }
   window.clearTimeout(retryTimer);
+  leaveRemote();
   mode = "connecting";
   setStatus("wait", "Connexion à {0}…", settings.address);
   try {
@@ -1339,7 +1494,7 @@ async function main(): Promise<void> {
     say("btn-show", i.type === "password" ? "Voir" : "Cacher");
   });
   $("btn-settings").addEventListener("click", async () => {
-    if (mode === "relay" || !$("codegate").hidden) { mode = "idle"; showCodeGate(true); return; }
+    if (!IS_TAURI && (mode === "relay" || !$("codegate").hidden)) { mode = "idle"; showCodeGate(true); return; }
     await disconnect(); showLogin(true);
   });
   $("code-form").addEventListener("submit", async (ev) => {
@@ -1351,10 +1506,12 @@ async function main(): Promise<void> {
     if (r.status === 429) { say("code-error", "Trop d'essais. Attends une minute."); return; }
     if (r.status !== 200) { say("code-error", "Code incorrect."); return; }
     relayCode = code;
+    if (remote) { acceptRemote(); return; }
     try { localStorage.setItem(RELAY_CODE_KEY, code); } catch { /* rien */ }
     startRelayClient();
   });
   setupShare();
+  setupRemote();
   setupGame();
   autoUpdate().catch(() => {});
   $("btn-lic").addEventListener("click", async () => {
@@ -1364,8 +1521,9 @@ async function main(): Promise<void> {
   $("lic-close").addEventListener("click", () => { $("lic").hidden = true; });
 
   // Adresse passée en ligne de commande (--endpoint, --host, --port ou --connect) : elle prime.
+  let auto: string | null = null;
   if (IS_TAURI) {
-    const auto = await invoke<string | null>("get_autoconnect").catch(() => null);
+    auto = await invoke<string | null>("get_autoconnect").catch(() => null);
     if (auto) settings.address = auto;
   }
   const params = new URLSearchParams(location.search);
@@ -1387,6 +1545,7 @@ async function main(): Promise<void> {
     }
   }
   if (params.has("demo") || !IS_TAURI) startDemo();
+  else if (savedRemote?.active && !auto) { remote = savedRemote; relayCode = remote.code; startRelayClient(); }
   else if (settings.passphrase && settings.remember) { showLogin(false); connect(); }
   else showLogin(true);
 

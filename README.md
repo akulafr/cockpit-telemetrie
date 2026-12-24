@@ -45,16 +45,17 @@ et lieux au sol au zoom. La carte suit ta position et bascule toute seule sur le
   reconnu (station ou ville : précis ; planète ou lune : sur l'astre, marqué « ≈ »).
 - **En saut quantique**, la trajectoire est tracée du lieu de départ à la destination, et ta position est estimée
   grâce à la distance restante. Si le départ est inconnu, un cercle montre les positions possibles.
-- **À pied**, la vue se rapproche de l'astre et une mini-carte « Alentours » montre les 5 lieux au sol les plus proches
+- **À pied ou en véhicule au sol**, la vue se rapproche de l'astre et une mini-carte « Alentours » montre les 5 lieux au sol les plus proches
   (direction et distance). Ce n'est pas un plan de l'intérieur : le jeu n'envoie pas sa minimap.
 - **Zoom** : molette, boutons **+ / −**, touches + et −, double-clic, ou pincement. Planètes et lunes sont à l'échelle
   dès qu'on s'approche.
 - **Lieux au sol** : zoome sur une planète ou une lune. Le menu **Lieux ▾** choisit ce qui s'affiche :
   - **Avant-postes** : avant-postes, refuges, mines, fermes (affichés par défaut).
-  - **Installations et sites cachés** : installations Onyx, bunkers, avant-postes abandonnés de Pyro (affichés par défaut).
+  - **Installations et sites cachés** : installations Onyx, bunkers, avant-postes abandonnés de Pyro, 25 halls de guilde
+    de Nyx I (affichés par défaut).
   - **Épaves et circuits** : Stanton seulement, d'après un relevé de joueurs de **mai 2022 (3.17)**, non vérifié
     depuis. Masqués par défaut : certains ont pu bouger ou disparaître.
-  - **Nyx I** (5.0) : 99 zones, affichées avec les avant-postes, et 899 sites (mines, campements, labos…) qui
+  - **Nyx I** (5.0) : 99 zones, affichées avec les avant-postes, et 874 autres sites (mines, campements, labos…) qui
     apparaissent en zoomant fort sur une zone. Un deuxième clic sur la planète descend à sa surface.
 - **Aspect des planètes et des lunes** : les textures sont calculées par l'app, avec des couleurs inspirées du jeu et un
   relief inventé. Une côte ou un cratère dessiné sur la carte ne correspond à rien en jeu.
@@ -116,7 +117,7 @@ Lance le jeu, puis copie la phrase de passe dans **Options > Comms, FOIP, VR & H
 ## 2. Obtenir l'exe
 
 **Le plus simple :** page [Releases](https://github.com/akulafr/cockpit-telemetrie/releases), dernière version.
-Télécharge `Cockpit-telemetrie.zip` et
+Télécharge le zip dont le nom contient la version (ex. `Cockpit-telemetrie-v1.4.0.zip`) et
 extrais-le : il contient l'exe et les textes de licence. L'exe fonctionne seul, sans installation. Il utilise WebView2, déjà présent dans Windows 11.
 
 **Mises à jour automatiques** (à partir de la 1.3.0) : à chaque lancement, l'app regarde s'il existe une Release plus
@@ -128,14 +129,19 @@ Pour désactiver : écran de connexion, décoche « Mettre l'app à jour automat
 dossier où tu peux écrire (Bureau, Documents, etc.), pas dans `Program Files`. Les versions 1.1.0 et 1.2.0 n'ont pas cette fonction :
 il faut télécharger la suivante à la main.
 
+**Nom de l'exe** (à partir de la 1.4.0) : l'exe téléchargé porte sa version, ex. `Cockpit-telemetrie-v1.4.0.exe`. À chaque mise à jour
+automatique, le numéro suit la nouvelle version : un raccourci vers l'ancien nom est à refaire, et Windows peut redemander l'autorisation
+du pare-feu pour le partage. Pour l'éviter, renomme l'exe sans numéro (ex. `Cockpit-telemetrie.exe`) : l'app ne change alors plus son nom.
+L'autre fichier de la Release, `Cockpit-telemetrie.zip`, sert à la mise à jour automatique (même app, sans numéro dans le nom).
+
 **La version en cours de test, sans rien installer :** onglet
 [Actions](https://github.com/akulafr/cockpit-telemetrie/actions/workflows/construire-windows.yml), dernière exécution
-réussie de « Construire l'app Windows », artefact `Cockpit-telemetrie` (un zip qui contient l'exe et les licences, gardé 90 jours).
+réussie de « Construire l'app Windows », artefact `Cockpit-telemetrie-v…` (un zip qui contient l'exe et les licences, gardé 90 jours).
 Il faut être connecté à GitHub pour le télécharger.
 
 **Compiler sur ton PC :** double-clique sur `CONSTRUIRE.bat`. Le script installe ce qui manque
 (outils C++ de Visual Studio, Rust, Node.js, protoc), puis compile. La première fois, compte 20 à 40 min
-et plusieurs Go à cause des outils Visual Studio. À la fin, `Cockpit-telemetrie.exe` apparaît à la racine
+et plusieurs Go à cause des outils Visual Studio. À la fin, `Cockpit-telemetrie-v….exe` apparaît à la racine
 du dossier.
 
 Windows SmartScreen peut avertir que l'exe n'est pas signé : « Informations complémentaires » >
@@ -152,6 +158,9 @@ Windows SmartScreen peut avertir que l'exe n'est pas signé : « Informations co
   sans défilement. `Ctrl + molette` ou `Ctrl +` / `Ctrl −` pour régler à la main, `Ctrl 0` pour revenir en auto.
 - **Auto** (activé par défaut) : à pied, Vaisseau se masque ; il revient quand tu montes à bord
   (le jeu n'envoie que le véhicule que tu contrôles : comme passager, il peut rester masqué). En pointillés = masqué automatiquement.
+- **Véhicules au sol** (rovers, chars, gravlev) : le véhicule est reconnu à son siège et son symbole et son nom s'affichent dans Personnage,
+  sans la variante exacte (« Anvil HM6 » pour Ballista, Centurion, Spartan et Auxilia). Si le jeu envoie aussi son état, un panneau Véhicule montre les données reçues. Relevé en jeu
+  le 24 décembre 2026 (Auxilia et MDC) : il ne l'envoie pas, donc ni vitesse, ni cap, ni coque, ni boucliers.
 - **Vaisseau / Nav / Perso / Carte** : masquer ou afficher un panneau à la main (prioritaire sur Auto). La carte prend la place libérée.
 - **Langue** : français ou anglais. L'app suit la langue de Windows (celle du téléphone sur la page partagée) : français si elle est en
   français, anglais sinon. Le bouton **EN** / **FR** en haut change de langue et le choix est mémorisé, séparément sur chaque appareil.
@@ -175,6 +184,20 @@ Bouton **Partage** dans la barre du haut, puis coche « Partager sur le réseau 
 - **Nouveau** change le code : les appareils déjà connectés devront saisir le nouveau.
 - Lecture seule : la page ne peut rien envoyer au jeu. Le PC doit garder l'app ouverte.
 - La page n'est pas chiffrée : le code empêche seulement les autres appareils du réseau de la lire.
+
+### Sur un second PC
+
+À partir de la 1.4.0, l'app d'un autre PC trouve toute seule celle du PC de jeu. Il faut cette version sur les deux PC.
+
+1. Sur le PC du jeu, active **Partage** (ci-dessus).
+2. Sur l'autre PC, ouvre l'app : l'écran de connexion affiche « PC de jeu trouvé ». Clique dessus et tape le code à 6 chiffres.
+3. Aux lancements suivants, elle se reconnecte seule (si « Se souvenir » est coché), même si l'adresse du PC de jeu a changé.
+
+- Rien à régler dans le jeu, et pas de phrase de passe à recopier sur le second PC.
+- Il n'apparaît pas ? Un pare-feu, un VPN ou un Wi-Fi « invité » peut bloquer la recherche : clique sur « Entrer son adresse » et tape
+  celle affichée dans **Partage**. La recherche utilise le port UDP 8420.
+- Quand le partage est actif, le PC de jeu donne son nom Windows aux appareils du réseau qui le cherchent, jamais le code ni la télémétrie.
+  Partage désactivé, il ne répond pas.
 
 **À savoir :** la licence du SDK demande de garder la télémétrie sur l'appareil du joueur et ses
 périphériques locaux, sauf transfert expressément prévu par la documentation. Ce relais n'est pas un mode
@@ -211,7 +234,8 @@ le dossier `crates/` par le sien, puis reconstruis.
   limitée à la documentation ne lance rien. Pour relancer à la main : onglet **Actions** > **Run workflow**.
 - Pour une nouvelle version : change le numéro dans `app/src-tauri/tauri.conf.json` (et `Cargo.toml`, `package.json`), puis
   **Releases** > **Draft a new release**, crée le tag du même numéro (ex. `v1.3.0`) et publie. Si les deux diffèrent, la compilation s'arrête.
-  Le zip (exe et licences) y est joint automatiquement à la fin de la compilation.
+  Deux zips (exe et licences) y sont joints à la fin de la compilation : celui à télécharger, avec la version dans son nom, et
+  `Cockpit-telemetrie.zip` pour la mise à jour automatique. Ne renomme ni ce dernier ni l'exe qu'il contient : les apps installées les cherchent sous ces noms.
 - **Publier une Release l'envoie à tous les utilisateurs** à leur prochain lancement, dès que le zip est joint. Pour un essai,
   coche « Set as a pre-release » : la mise à jour automatique ignore les préversions.
 - Pour essayer la mise à jour automatique sous Windows : **Actions** > **Run workflow**, case « Essayer la mise à jour automatique »
