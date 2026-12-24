@@ -111,6 +111,7 @@ const DESSINS: Record<string, string> = {
   o85x: "c 0,-50 5,-48 14,-34 15,-18 10,0 14,8 38,10 36,16 20,26 16,30 22,34 20,40 8,46 4,50 0,50",
   o890: "c 0,-50 3,-44 14,-4 14,8 17,20 15,42 13,50 10,48 0,48",
   m50: "c 0,-50 3,-47 10,-41 10,-38 4,-40 5,-31 13,-26 15,2 46,8 46,10 24,26 16,26 14,44 0,50",
+  m60: "c 0,-50 2.5,-49.5 3,-47.5 13,-49.5 12.5,-46.5 4,-43 8.5,-19 12.5,-16 13.5,2 16,12 45,7 42.5,12 39,19 20,31 15.5,30 15,35 11,39 11,50 1.5,50 1.5,44 0,44|p 31.5,0.5 33.5,0.5 33.5,12 31.5,12|p 25.5,3 27.5,3 27.5,12 25.5,12",
   m80: "c 0,-50 3,-42 7,-24 14,-14 20,12 27,26 27,38 18,50 12,50 12,44 7,38 4,44 0,40",
   // RSI
   apollo: "c 0,-49 8,-48 14,-34 22,-20 23,-12 17,12 24,14 29,10 34,15 33,20 42,34 41,35 32,26 30,40 26,50 24,34 15,26 12,50 0,50",
@@ -157,7 +158,7 @@ const FAMILLES: [string, string][] = [
   ["MISC_Starfarer", "starfarer"], ["MISC_Starlancer", "starlancer"], ["MISC_Starlite", "starlite"], ["MRAI_Guardian", "guardian"],
   ["ORIG_100i", "serie100"], ["ORIG_125a", "serie100"], ["ORIG_135c", "serie100"], ["ORIG_300i", "serie300"], ["ORIG_315p", "serie300"],
   ["ORIG_325a", "serie300"], ["ORIG_350r", "serie300"], ["ORIG_400i", "o400i"], ["ORIG_600i", "o600i"], ["ORIG_85X", "o85x"],
-  ["ORIG_890Jump", "o890"], ["ORIG_m50", "m50"], ["ORIG_m80", "m80"],
+  ["ORIG_890Jump", "o890"], ["ORIG_m50", "m50"], ["ORIG_m60", "m60"], ["ORIG_m80", "m80"],
   ["RSI_Apollo", "apollo"], ["RSI_Aurora_GS", "auroramk1"], ["RSI_Aurora_Mk2", "auroramk2"], ["RSI_Constellation_Mk5", "constellationmk5"],
   ["RSI_Constellation", "constellation"], ["RSI_Galaxy", "galaxy"], ["RSI_Hermes", "apollo"], ["RSI_Mantis", "mantis"], ["RSI_Meteor", "meteor"],
   ["RSI_Perseus", "perseus"], ["RSI_Polaris", "polaris"], ["RSI_Salvation", "salvation"], ["RSI_Scorpius", "scorpius"],
