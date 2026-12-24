@@ -1,79 +1,191 @@
 /** Silhouettes de vaisseaux vues de dessus, nez vers le haut. Dessins simplifiés faits à la main pour ce projet :
     ni image, ni modèle, ni tracé repris du jeu ou du SDK (licence, section 3).
     Repère : centre en 0,0, x vers la droite, y vers l'arrière, tout tient dans un rayon de 55.
-    Seule la moitié droite est écrite, l'autre est son miroir. */
-interface Dessin {
-  /** Contour de la coque, de l'avant à l'arrière, commencé et fini sur l'axe. */
-  coque: string;
-  /** Pièces détachées de l'axe (nacelles, bras), dessinées des deux côtés. */
-  paires?: string[];
-  /** Traits intérieurs : verrière sur l'axe (moitié droite). */
-  verriere?: string;
-}
 
-const DESSINS: Record<string, Dessin> = {
-  avenger: {
-    coque: "0,-48 5,-42 9,-26 12,-6 20,4 36,8 45,18 45,32 38,27 25,30 14,34 17,48 8,38 0,40",
-    paires: ["10,14 22,16 11,24"], verriere: "0,-26 4,-16 4,-2 0,6",
-  },
-  hornet: {
-    coque: "0,-46 7,-46 8,-26 21,-28 24,-10 46,-8 46,-15 49,-15 49,-1 26,9 17,16 18,46 0,46",
-    paires: ["0,28 11,28 12,40 0,40"], verriere: "0,-24 4,-22 5,-8 0,-4",
-  },
-  mustang: {
-    coque: "0,-48 5,-43 10,-18 13,2 40,-28 46,-26 45,-14 26,14 28,30 38,48 23,42 14,42 12,30 5,34 0,36",
-    verriere: "0,-34 4,-26 5,-8 0,0",
-  },
-  khartu: {
-    coque: "0,-50 2,-37 5,-28 5,-2 2,10 1.5,47 0,48",
-    paires: ["5,-16 16,-24 27,-18 27,-7 41,18 24,8 15,-1 5,-6", "7,2 11,2 21,28 9,14"],
-  },
-  reliant: {
-    coque: "0,-15 7,-14 11,-8 22,-10 50,-3 54,2 36,10 18,13 13,20 0,21",
-    verriere: "0,-9 4,-7 4,1 0,3",
-  },
-  vulture: {
-    coque: "0,6 15,7 19,18 36,22 36,36 21,37 17,45 0,46",
-    paires: ["26,-46 46,-46 45,-28 33,19 19,16"], verriere: "0,11 8,12 8,20 0,21",
-  },
-  guardian: {
-    coque: "0,-18 6,-15 8,-6 17,0 17,16 11,20 9,34 0,37",
-    paires: ["22,-46 36,-46 45,-26 33,42 15,40 18,-4"], verriere: "0,-13 4,-10 4,-3 0,0",
-  },
-  stinger: {
-    coque: "0,-26 4,-19 6,-8 14,-3 26,-9 45,-32 39,-8 24,14 10,24 8,34 4,26 0,27",
-    verriere: "0,-14 3,-6 0,2",
-  },
-  fortune: {
-    coque: "0,-46 12,-44 19,-35 22,-14 20,8 14,16 14,36 8,43 0,43",
-    paires: ["23,-14 36,-16 39,-4 36,6 22,3", "16,18 40,14 41,30 33,35 16,31"], verriere: "0,-39 9,-37 13,-22 0,-18",
-  },
-  scorpius: {
-    coque: "0,-22 5,-24 9,-46 14,-26 18,-13 48,-6 45,1 24,4 48,32 42,36 18,18 13,16 5,26 0,24",
-    verriere: "0,-14 4,-11 4,1 0,5",
-  },
+    Un dessin est une suite de pièces séparées par « | », chacune précédée de son genre :
+      c  contour à cheval sur l'axe : seule la moitié droite est écrite, de l'avant à l'arrière, le reste est son miroir
+      p  pièce de droite, répétée à gauche
+      s  pièce seule, pour les vaisseaux asymétriques
+      h  trou à cheval sur l'axe (moitié droite écrite) ; q  trou répété des deux côtés */
+const DESSINS: Record<string, string> = {
+  // Aegis
+  avenger: "c 0,-50 1,-44 6,-38 8,-28 20,-8 30,12 34,24 31,34 10,46 8,50 0,50",
+  eclipse: "c 0,-28 5,-21 14,-14 50,10 50,22 44,26 34,20 24,27 0,27|q 15,12 22,5 30,11 22,19",
+  gladius: "c 0,-50 1,-40 5,-34 9,-28 17,-27 16,-22 10,-17 11,-8 17,4 36,14 38,4 40,6 41,24 37,24 29,30 25,34 26,48 20,50 10,50 9,44 0,43",
+  hammerhead: "c 0,-50 14,-50 18,-44 18,-37 12,-33 12,-18 10,-14 18,-4 18,4 11,10 16,14 16,28 11,38 4,46 0,50|p 16,-44 27,-44 27,-36 16,-36|p 16,-5 28,-5 28,3 16,3",
+  idris: "c 0,-50 6,-42 13,-28 13,-20 14,0 18,14 24,28 14,34 5,48 0,50|p 12,-20 18,-22 19,-6 13,-4|p 12,0 20,4 27,10 27,30 22,33 20,20 12,14",
+  javelin: "c 0,-28 4,-30 5,-49 8,-50 12,-28 12,-4 11,8 20,16 20,20 12,22 12,50 3,50 3,32 0,32|p 11,24 24,24 24,38 12,40",
+  reclaimer: "c 0,-50 6,-48 8,-34 14,-28 12,-24 9,-20 9,8 10,12 10,42 6,48 0,50|p 8,-26 22,-26 22,-28 32,-28 32,-9 22,-9 22,-14 8,-14|p 8,-1 17,-1 17,-6 25,-6 25,8 17,8 17,4 8,4",
+  redeemer: "c 0,-50 5,-44 8,-28 11,-16 18,-13 21,-16 24,-12 23,20 19,20 18,-1 11,2 6,12 5,28 14,40 14,50 5,42 0,41",
+  retaliator: "c 0,-50 4,-45 9,-38 19,-38 18,-34 11,-31 12,-26 7,-10 8,2 10,-6 16,-6 15,14 28,36 22,41 15,30 18,44 12,48 9,34 5,48 3,38 0,40",
+  sabre: "c 0,-49 4,-46 5,-35 7,-43 9,-31 19,-19 17,-16 22,-16 21,-8 33,2 32,7 50,28 45,34 24,18 22,26 14,30 14,36 8,46 4,32 0,30|q 8,-27 14,-20 8,-18",
+  firebird: "c 0,-49 5,-46 6,-36 14,-24 42,-3 44,4 30,14 14,38 6,44 4,49 0,50",
+  tiburon: "c 0,-50 7,-45 16,-40 14,-34 12,-32 16,-24 15,-10 28,-3 28,4 14,6 10,12 16,14 16,28 10,38 3,46 0,50",
+  vanguard: "c 0,-50 1,-38 5,-30 7,-22 12,-25 17,-24 18,-13 46,-2 46,4 19,4 18,22 28,44 18,50 12,26 10,12 5,14 3,30 0,32",
+  // Anvil
+  arrow: "c 0,-46 5,-44 7,-30 33,28 32,36 17,26 23,48 13,42 11,26 4,23 0,23",
+  asgard: "c 0,-50 4,-49 5,-44 16,-36 21,-20 18,-8 32,-8 30,2 20,4 14,8 15,28 14,36 29,36 29,46 12,48 8,42 0,42|p 16,-26 22,-30 28,-30 28,-14 22,-14|p 12,8 26,8 27,2 35,2 35,24 28,24 26,16 14,20",
+  carrack: "c 0,-50 4,-50 8,-38 10,-16 12,8 23,13 24,4 27,18 26,30 23,30 23,21 14,22 14,46 8,50 0,46",
+  gladiator: "c 0,-41 4,-36 6,-27 11,-25 14,-12 26,-22 46,-6 44,0 26,8 22,20 32,20 34,24 26,27 27,48 17,40 14,24 10,22 4,44 0,45",
+  hawk: "c 0,-38 4,-34 5,-27 16,-27 32,-16 48,1 47,5 24,-7 18,-4 22,4 20,37 14,37 11,-6 5,-6 4,32 0,33",
+  hornet: "c 0,-50 5,-49 7,-28 13,-26 14,-16 45,-2 45,6 22,6 31,14 28,17 14,10 15,26 20,48 12,50 12,44 0,43|h 0,28 5,28 8,18 10,40 0,40|p 35,-13 38,-13 38,0 35,0",
+  hurricane: "c 0,-38 4,-34 8,-18 16,6 39,18 38,28 17,32 17,46 8,48 8,36 0,36|p 4,-50 7,-50 9,-16 6,-20",
+  liberator: "c 0,-45 15,-45 18,-50 24,-36 25,10 28,12 28,28 22,30 22,50 10,50 10,46 0,46",
+  lightning: "c 0,-48 5,-45 6,-49 12,-47 18,-14 30,-2 48,16 44,20 38,18 42,26 32,42 4,47 5,28 0,28|q 22,20 31,18 36,26 29,37 11,40 13,28",
+  paladin: "c 0,-50 5,-49 7,-42 17,-28 21,-16 35,2 34,8 22,8 18,14 20,18 27,18 28,28 20,30 21,48 12,50 8,26 3,14 0,14",
+  pisces: "c 0,-40 5,-40 7,-42 17,-42 21,-28 25,10 40,24 38,38 10,46 9,50 0,50|p 4,-50 7,-50 7,-38 4,-38",
+  terrapin: "c 0,-46 8,-49 17,-42 24,-28 28,2 24,20 23,28 18,48 0,49|p 22,-23 36,-24 36,-12 22,-12|p 20,22 38,20 38,38 20,40",
+  valkyrie: "c 0,-50 4,-49 6,-42 12,-42 18,-18 22,-10 35,2 37,-3 38,8 20,14 16,22 16,40 27,42 27,48 14,49 8,44 0,44|p 15,-24 22,-28 30,-28 30,-12 22,-12 17,-18|p 14,12 24,12 24,32 16,32",
+  // Argo
+  mole: "c 0,-49 7,-49 14,-28 15,-12 16,10 14,30 10,42 0,43|p 10,-36 17,-36 17,-20 12,-20|p 14,-12 25,-12 25,16 14,16|p 12,24 20,20 29,26 29,40 22,48 10,48 10,38",
+  moth: "c 0,-44 6,-44 12,-28 14,-12 15,10 12,30 8,46 0,47|p 6,-50 10,-48 11,-34 6,-34|p 10,-32 16,-32 16,-16 12,-16|p 14,-10 24,-10 24,18 14,18|p 10,26 18,22 29,28 29,42 20,48 8,48",
+  mpuv: "c 0,-50 9,-48 14,-34 12,-30 7,-28 8,-12 26,22 31,20 30,3 40,3 43,16 40,42 32,44 30,31 26,32 18,48 0,49",
+  raft: "c 0,-50 8,-48 13,-36 16,-20 14,-8 21,0 21,22 23,42 14,48 0,46|p 13,-30 28,-30 28,-16 14,-16|p 18,20 29,20 29,34 18,34",
+  srv: "c 0,-50 12,-48 13,-34 15,-20 13,-5 22,-6 26,6 26,46 16,46 8,26 5,10 2,44 0,48|p 12,-28 20,-28 20,-18 14,-18|p 24,4 34,4 34,14 24,14|p 24,34 34,34 34,42 24,42",
+  // Banu, Consolidated Outland
+  defender: "c 0,8 3,10 6,4 10,8 16,12 15,28 10,32 9,48 8,48 6,32 3,24 0,26|p 8,-49 16,-49 22,-20 14,14 11,12 13,-20",
+  mustang: "c 0,-49 4,-49 6,-30 9,-14 18,-12 36,-21 39,-18 41,12 38,14 35,-8 18,8 17,24 31,42 28,44 15,34 13,50 8,50 8,34 0,34",
+  nomad: "c 0,-52 3,-44 14,-44 27,-28 37,-9 31,10 27,4 18,26 25,50 20,48 13,34 11,43 0,45",
+  // Crusader
+  ares: "s -4,-40 4,-40 6,-22 11,-44 14,-44 14,-30 22,-24 36,-6 46,16 44,36 28,40 20,22 16,44 8,44 6,36 -6,36 -8,44 -16,44 -20,22 -28,40 -44,36 -46,16 -36,-6 -22,-24 -6,-30",
+  hercules: "c 0,-50 5,-44 14,-18 21,-14 31,-14 31,4 37,6 37,16 28,20 22,26 24,50 12,50 12,36 8,32 0,32",
+  intrepid: "s -12,-49 -5,-49 -3,-26 8,-26 8,-41 12,-41 12,-30 15,-28 26,8 43,24 43,42 22,43 22,50 4,50 3,43 -3,43 -4,50 -22,50 -22,43 -43,42 -43,24 -24,8 -18,-20",
+  spirit: "c 0,-50 5,-49 8,-30 11,-10 17,-16 22,-12 45,14 46,36 12,38 9,38 7,49 3,49 2,40 0,40",
+  starrunner: "s -4,-49 5,-49 17,-42 26,-8 46,8 43,24 36,38 18,50 -16,50 -36,38 -44,24 -46,8 -28,-2 -22,-34 -14,-36 -6,-22",
+  // Drake
+  buccaneer: "c 0,-46 5,-44 8,-18 14,-6 28,-6 30,2 48,8 48,28 30,28 30,34 16,34 13,28 17,46 7,38 0,38",
+  caterpillar: "c 0,-45 5,-45 5,22 7,28 6,50 1,50 0,40|p 3,-50 5,-50 5,-44 3,-44|p 5,29 10,27 15,28 15,42 9,42 5,34|s -16,2 -12,-1 -7,2 -4,6 -4,14 -7,14 -7,24 -16,22|s 4,3 20,14 20,5 21,18 4,17",
+  clipper: "s -12,-26 -4,-26 -1,-12 1,-10 9,-10 9,-2 50,-4 50,6 16,14 9,12 9,16 3,16 -2,10 -5,27 -11,27 -14,12 -17,16 -22,16 -22,12 -50,8 -50,-3 -22,0 -22,-7 -17,-7 -14,-2 -14,-10",
+  corsair: "s -16,-42 -8,-42 2,-4 8,0 8,5 30,16 50,24 50,29 8,24 1,28 -2,41 -20,41 -22,26 -32,24 -33,20 -48,22 -46,13 -33,8 -33,0 -25,0 -23,-10",
+  cutlass: "c 0,-50 5,-44 6,-36 26,-42 26,-48 28,-48 29,-14 26,-14 26,-24 7,-22 13,-16 15,8 24,8 28,6 36,12 36,32 33,44 26,44 24,24 14,24 8,38 3,49 0,50",
+  cutter: "c 0,-46 7,-44 14,-26 19,-12 19,10 12,34 18,48 8,42 0,44|p 18,-12 22,-16 30,-12 30,4 26,10 18,6",
+  golem: "c 0,-50 8,-48 12,-28 10,-22 14,-10 12,2 8,6 12,20 14,40 8,50 0,50|p 9,14 16,8 24,8 24,30 18,34 11,28",
+  golemox: "c 0,-50 8,-48 11,-28 10,-22 13,-10 20,-8 20,10 24,8 33,8 33,28 26,34 18,32 16,46 10,50 0,50|q 10,4 16,4 16,14 12,16",
+  herald: "c 0,-49 3,-46 5,-28 12,-8 15,10 27,16 25,21 14,20 12,36 9,50 0,50",
+  ironclad: "c 0,-42 10,-42 12,-49 17,-46 19,-34 19,30 18,48 12,50 0,50|s -26,8 -18,6 -18,28 -26,28",
+  marauder: "c 0,-49 4,-47 6,-28 10,-6 20,-2 20,4 28,4 44,10 45,34 40,37 30,30 28,44 20,46 19,50 14,50 12,36 4,32 1,40 0,40",
+  pitbull: "c 0,-50 7,-49 9,-26 17,-20 17,-42 21,-42 21,-18 24,-14 45,-4 45,12 18,14 18,24 25,26 22,36 14,38 13,50 0,50",
+  vulture: "c 0,-6 9,-6 10,-50 20,-49 20,8 16,12 15,22 24,22 24,40 17,42 12,49 0,49",
+  // Esperia et vanduul
+  blade: "c 0,-32 3,-30 5,-16 14,-12 28,-14 38,-20 45,-42 47,-42 47,-20 36,-4 24,4 14,10 11,26 11,38 4,43 0,43",
+  glaive: "c 0,-6 2,-12 4,-4 14,-2 23,-6 22,-46 28,-48 29,-20 31,-50 34,-48 46,-6 46,14 36,8 30,2 26,12 14,16 10,22 10,48 0,48",
+  mauler: "c 0,-26 1,-34 4,-22 7,-30 5,-49 11,-40 13,-20 13,4 10,24 4,36 2,50 0,50|p 19,-10 21,2 15,24 6,32 14,14",
+  prowler: "c 0,-49 4,-42 5,-33 34,-30 36,-38 40,-32 46,-4 43,4 34,-20 20,-20 12,-10 7,14 5,27 8,38 18,37 19,43 13,48 4,42 1,26 0,26",
+  scythe: "s -9,-12 -5,-12 -4,-2 4,2 13,-6 12,-44 18,-46 19,-20 21,-50 26,-44 37,-14 38,28 36,28 34,6 28,10 22,2 16,10 8,14 4,20 4,48 -16,48 -16,20 -26,14 -33,2 -34,-22 -30,-22 -28,-2 -22,6 -10,-2",
+  stinger: "c 0,-38 4,-40 6,-30 14,-16 30,-22 41,-46 44,-42 46,-18 38,0 28,8 27,20 24,12 18,16 14,50 8,28 5,30 6,48 3,34 0,27",
+  talon: "c 0,-50 4,-44 7,-32 13,-42 20,-38 23,-25 32,0 45,28 28,4 22,22 18,-2 12,-14 5,-4 2,10 0,11|p 8,-16 11,-16 10,50 7,50",
+  // Gatac, Aopoa
+  hyun: "c 0,-50 10,-50 16,-42 21,-38 31,2 28,8 22,-2 15,-16 8,38 8,48 5,50 0,50",
+  khartu: "c 0,-50 2,-37 5,-28 5,-16 16,-24 27,-18 27,-7 41,18 24,8 15,-1 11,2 21,28 9,14 4,2 2,10 1.5,47 0,48",
+  railen: "c 0,-28 5,-24 9,-18 30,-42 34,-38 22,-12 16,-6 16,0 34,0 34,4 17,6 44,41 39,47 14,24 9,34 3,28 0,30",
+  santokyai: "c 0,-48 2,-46 4,-34 12,-20 16,-14 20,-18 30,-18 44,-8 48,0 48,14 38,2 30,0 24,14 15,2 6,12 3,16 1,46 0,49",
+  syulen: "c 0,-32 8,-30 16,-28 47,-20 46,-17 22,-12 14,-4 30,6 26,12 8,4 6,10 5,48 0,50",
+  // Grey's Market, Kruger
+  basher: "c 0,-32 5,-32 6,-10 16,6 26,7 29,2 36,2 41,12 38,24 35,30 28,30 26,17 18,18 12,28 10,42 4,48 0,48|s -5,-50 -3,-50 -3,-30 -5,-30|s 3,-42 5,-42 5,-30 3,-30",
+  shiv: "c 0,-49 4,-47 6,-34 18,-36 20,-28 20,2 12,6 18,22 26,20 37,20 39,30 36,42 28,42 26,31 18,34 12,42 4,44 2,50 0,50",
+  merlin: "c 0,-50 4,-44 7,-32 6,-12 11,-6 14,6 32,8 32,16 12,20 5,26 6,30 10,34 7,48 0,49|q 4,-4 8,0 9,6 6,12 4,10",
+  stingray: "c 0,-45 4,-42 8,-34 48,-2 48,6 28,8 20,6 8,16 3,18 2,40 0,45",
+  wolf: "c 0,-50 3,-42 7,-14 9,0 16,2 16,-10 19,-18 22,-16 24,-2 24,10 9,12 6,16 10,24 10,30 5,34 3,46 0,50",
+  // MISC, Mirai
+  fortune: "c 0,-49 8,-48 10,-28 18,-28 20,-20 16,-14 8,-14 6,-8 6,8 14,12 15,18 30,16 31,34 20,36 15,34 13,48 0,49",
+  freelancer: "c 0,-50 6,-46 8,-36 7,-28 8,-20 16,-20 15,-8 12,-8 12,2 14,0 20,0 21,20 30,28 31,48 24,50 22,40 19,43 12,40 8,48 0,49",
+  fury: "c 0,-23 6,-22 8,-12 12,0 14,10 14,22 17,22 24,-36 28,-38 36,-4 34,10 38,46 14,48 13,28 8,40 8,47 0,48|p 33,-50 36,-50 38,-18 33,-14",
+  guardian: "c 0,-21 3,-22 5,-14 12,0 14,-10 14,-49 21,-50 24,-14 33,6 33,14 24,34 28,44 22,50 14,48 12,32 4,40 0,40",
+  hulla: "c 0,-49 5,-46 8,-36 11,-34 11,-26 8,-20 12,-14 20,-4 20,10 12,18 3,20 3,24 10,26 12,34 10,49 0,49",
+  hullb: "c 0,-49 6,-44 10,-32 15,-28 15,-20 12,-18 12,0 17,6 17,18 14,20 14,42 8,46 0,46",
+  hullc: "c 0,-49 5,-49 7,-42 7,-10 8,20 14,16 20,24 18,42 10,44 4,44 3,49 0,49",
+  prospector: "c 0,-49 7,-47 10,-36 12,-26 18,-26 18,-20 10,-16 14,-14 20,-10 20,8 14,11 15,17 30,17 30,34 20,36 14,34 10,49 0,49",
+  razor: "c 0,-46 16,-48 17,-43 12,-42 6,-36 5,-27 12,-28 13,-22 10,-18 16,-10 16,10 17,26 34,34 33,38 14,42 14,48 0,49",
+  reliant: "c 0,-15 7,-14 11,-8 22,-10 50,-3 54,2 36,10 18,13 13,20 0,21",
+  starfarer: "c 0,-49 5,-48 7,-38 12,-44 16,-40 17,-30 22,-28 22,6 16,10 15,14 22,12 23,28 20,34 14,32 10,49 4,49 4,36 0,36",
+  starlancer: "c 0,-50 4,-46 6,-38 9,-28 5,-18 10,-8 14,-8 20,-6 21,8 26,6 30,12 30,28 26,40 22,38 21,34 12,34 10,46 0,48",
+  starlite: "c 0,-50 5,-48 10,-36 20,-34 23,-24 23,-12 20,10 21,23 26,20 31,26 31,42 26,42 20,36 14,42 10,50 0,50",
+  // Origin
+  serie100: "c 0,-49 5,-42 8,-30 12,-29 12,-25 10,-20 11,6 17,14 30,22 30,34 10,44 4,48 0,49",
+  serie300: "c 0,-50 1,-42 5,-40 9,-22 11,2 30,20 30,28 7,50 0,50|q 11,15 14,15 26,25 13,35 10,28",
+  o400i: "c 0,-50 2,-42 5,-20 7,-6 14,4 26,16 26,22 18,30 4,49 0,50",
+  o600i: "c 0,-49 8,-44 10,-30 16,-12 18,0 28,8 28,14 22,22 14,46 8,50 0,50",
+  o85x: "c 0,-50 5,-48 14,-34 15,-18 10,0 14,8 38,10 36,16 20,26 16,30 22,34 20,40 8,46 4,50 0,50",
+  o890: "c 0,-50 3,-44 14,-4 14,8 17,20 15,42 13,50 10,48 0,48",
+  m50: "c 0,-50 3,-47 10,-41 10,-38 4,-40 5,-31 13,-26 15,2 46,8 46,10 24,26 16,26 14,44 0,50",
+  m80: "c 0,-50 3,-42 7,-24 14,-14 20,12 27,26 27,38 18,50 12,50 12,44 7,38 4,44 0,40",
+  // RSI
+  apollo: "c 0,-49 8,-48 14,-34 22,-20 23,-12 17,12 24,14 29,10 34,15 33,20 42,34 41,35 32,26 30,40 26,50 24,34 15,26 12,50 0,50",
+  auroramk1: "c 0,-49 6,-44 8,-32 9,-20 16,-17 15,-10 22,-8 22,10 18,30 19,36 8,38 5,48 2,50 0,42",
+  auroramk2: "c 0,-42 4,-42 6,-28 17,-18 20,-6 48,35 46,38 17,8 18,14 15,26 10,37 0,38|q 8,20 12,14 14,20 9,32",
+  constellation: "c 0,-49 5,-48 7,-38 14,-38 16,-30 15,-14 9,-12 8,-4 14,0 19,-2 21,4 22,20 20,34 17,48 13,50 10,42 0,42",
+  constellationmk5: "c 0,-50 5,-49 9,-40 14,-26 22,-4 20,8 28,20 28,24 20,32 18,42 9,40 14,49 10,49 4,40 0,40",
+  galaxy: "c 0,-50 3,-48 10,-26 17,-18 17,-10 22,6 26,14 18,28 24,32 24,48 18,50 16,40 0,42",
+  mantis: "c 0,-50 5,-49 9,-36 26,-26 28,-14 16,6 16,18 26,20 27,30 22,44 17,50 12,30 10,16 8,30 5,34 0,34",
+  meteor: "c 0,-49 5,-48 10,-34 17,-31 17,-41 21,-41 21,-29 26,-26 28,-14 20,0 17,12 26,20 27,28 22,40 16,50 14,38 10,14 6,32 0,33",
+  perseus: "c 0,-49 3,-44 9,-24 15,-8 15,6 19,14 27,22 26,25 18,26 21,34 19,44 12,46 8,40 6,49 0,49",
+  polaris: "c 0,-50 6,-48 10,-34 9,-26 14,-21 12,-18 18,8 22,18 24,30 23,46 14,48 10,46 8,50 0,50",
+  salvation: "c 0,-48 5,-48 7,-34 12,-42 19,-42 24,-12 25,6 32,26 32,36 18,50 15,48 8,20 4,22 0,20|p 19,-50 23,-49 28,-24 28,-2 25,0 25,-24 21,-45 19,-45",
+  scorpius: "c 0,-22 5,-24 9,-46 14,-26 18,-13 48,-6 45,1 24,4 48,32 42,36 18,18 13,16 5,26 0,24",
+  skylark: "c 0,-38 7,-38 8,-32 12,-50 14,-49 36,8 38,4 39,20 48,38 46,41 36,30 36,34 22,50 0,50",
+  zeus: "c 0,-48 6,-48 8,-44 16,-12 20,14 28,20 37,38 36,41 20,36 13,50 8,44 0,45",
 };
 
-/** Début du class_name du jeu (« ANVL_Hornet_F7CM_Mk2 »), une ligne par famille : les variantes partagent le dessin. */
+/** Début du class_name du jeu, une ligne par famille : « ANVL_Hornet » vaut pour toutes ses variantes.
+    Du plus précis au plus général quand deux débuts se recouvrent. */
 const FAMILLES: [string, string][] = [
-  ["AEGS_Avenger", "avenger"], ["ANVL_Hornet", "hornet"], ["CNOU_Mustang", "mustang"], ["XIAN_Scout", "khartu"],
-  ["MISC_Reliant", "reliant"], ["DRAK_Vulture", "vulture"], ["MRAI_Guardian", "guardian"], ["VNCL_Stinger", "stinger"],
-  ["MISC_Fortune", "fortune"], ["RSI_Scorpius", "scorpius"],
+  ["AEGS_Avenger", "avenger"], ["AEGS_Eclipse", "eclipse"], ["AEGS_Gladius", "gladius"], ["AEGS_Hammerhead", "hammerhead"],
+  ["AEGS_Idris", "idris"], ["AEGS_Javelin", "javelin"], ["AEGS_Reclaimer", "reclaimer"], ["AEGS_Redeemer", "redeemer"],
+  ["AEGS_Retaliator", "retaliator"], ["AEGS_Sabre_Comet", "sabre"], ["AEGS_Sabre_Firebird", "firebird"],
+  ["AEGS_Sabre_Peregrine", "firebird"], ["AEGS_Sabre_Raven", "firebird"], ["AEGS_Sabre", "sabre"],
+  ["AEGS_Tiburon", "tiburon"], ["AEGS_Vanguard", "vanguard"],
+  ["ANVL_Arrow", "arrow"], ["ANVL_Asgard", "asgard"], ["ANVL_C8_Pisces", "pisces"], ["ANVL_C8R_Pisces", "pisces"], ["ANVL_C8X_Pisces", "pisces"],
+  ["ANVL_Carrack", "carrack"], ["ANVL_Gladiator", "gladiator"], ["ANVL_Hawk", "hawk"], ["ANVL_Hornet", "hornet"],
+  ["ANVL_Hurricane", "hurricane"], ["ANVL_Liberator", "liberator"], ["ANVL_Lightning", "lightning"], ["ANVL_Paladin", "paladin"],
+  ["ANVL_Terrapin", "terrapin"], ["ANVL_Valkyrie", "valkyrie"],
+  ["ARGO_MOLE", "mole"], ["ARGO_MOTH", "moth"], ["ARGO_MPUV", "mpuv"], ["ARGO_RAFT", "raft"], ["ARGO_SRV", "srv"],
+  ["BANU_Defender", "defender"], ["CNOU_Mustang", "mustang"], ["CNOU_Nomad", "nomad"],
+  ["CRUS_Intrepid", "intrepid"], ["CRUS_Spirit", "spirit"], ["CRUS_Star_Runner", "starrunner"], ["CRUS_Starfighter", "ares"], ["CRUS_Starlifter", "hercules"],
+  ["DRAK_Buccaneer", "buccaneer"], ["DRAK_Caterpillar", "caterpillar"], ["DRAK_Clipper", "clipper"], ["DRAK_Corsair", "corsair"],
+  ["DRAK_Cutlass", "cutlass"], ["DRAK_Cutter", "cutter"], ["DRAK_Golem_OX", "golemox"], ["DRAK_Golem", "golem"], ["DRAK_Herald", "herald"],
+  ["DRAK_Ironclad", "ironclad"], ["DRAK_Marauder", "marauder"], ["DRAK_Pitbull", "pitbull"], ["DRAK_Vulture", "vulture"],
+  ["ESPR_Prowler", "prowler"], ["ESPR_Talon", "talon"],
+  ["GAMA_Hyun", "hyun"], ["GAMA_Railen", "railen"], ["GAMA_Syulen", "syulen"], ["GAMA_Tyilui", "railen"],
+  ["GLSN_Basher", "basher"], ["GLSN_Shiv", "shiv"],
+  ["KRIG_L21_Wolf", "wolf"], ["KRIG_L22_AlphaWolf", "wolf"], ["KRIG_P52", "merlin"], ["KRIG_P72", "merlin"], ["KRIG_S65", "stingray"],
+  ["MISC_Fortune", "fortune"], ["MISC_Freelancer", "freelancer"], ["MISC_Fury", "fury"], ["MISC_Hull_A", "hulla"], ["MISC_Hull_B", "hullb"],
+  ["MISC_Hull_C", "hullc"], ["MISC_Prospector", "prospector"], ["MISC_Razor", "razor"], ["MISC_Reliant", "reliant"],
+  ["MISC_Starfarer", "starfarer"], ["MISC_Starlancer", "starlancer"], ["MISC_Starlite", "starlite"], ["MRAI_Guardian", "guardian"],
+  ["ORIG_100i", "serie100"], ["ORIG_125a", "serie100"], ["ORIG_135c", "serie100"], ["ORIG_300i", "serie300"], ["ORIG_315p", "serie300"],
+  ["ORIG_325a", "serie300"], ["ORIG_350r", "serie300"], ["ORIG_400i", "o400i"], ["ORIG_600i", "o600i"], ["ORIG_85X", "o85x"],
+  ["ORIG_890Jump", "o890"], ["ORIG_m50", "m50"], ["ORIG_m80", "m80"],
+  ["RSI_Apollo", "apollo"], ["RSI_Aurora_GS", "auroramk1"], ["RSI_Aurora_Mk2", "auroramk2"], ["RSI_Constellation_Mk5", "constellationmk5"],
+  ["RSI_Constellation", "constellation"], ["RSI_Galaxy", "galaxy"], ["RSI_Hermes", "apollo"], ["RSI_Mantis", "mantis"], ["RSI_Meteor", "meteor"],
+  ["RSI_Perseus", "perseus"], ["RSI_Polaris", "polaris"], ["RSI_Salvation", "salvation"], ["RSI_Scorpius", "scorpius"],
+  ["RSI_Skylark", "skylark"], ["RSI_Zeus", "zeus"],
+  ["VNCL_Blade", "blade"], ["VNCL_Glaive", "glaive"], ["VNCL_Mauler", "mauler"], ["VNCL_Scythe", "scythe"], ["VNCL_Stinger", "stinger"],
+  ["XIAN_Scout", "khartu"], ["XNAA_SanTokYai", "santokyai"],
 ];
 
-const points = (s: string): number[][] => s.split(" ").map((p) => p.split(",").map(Number));
-const trace = (pts: number[][], c: number): string => "M " + pts.map(([x, y]) => `${c + x} ${c + y}`).join(" L ") + " Z";
-const miroir = (pts: number[][]): number[][] => pts.map(([x, y]) => [-x, y]);
-/** Forme fermée à cheval sur l'axe : la moitié droite, puis son miroir en remontant. */
-const entier = (s: string): number[][] => { const p = points(s); return [...p, ...miroir(p).reverse()]; };
+type Pts = number[][];
+const miroir = (p: Pts): Pts => p.map(([x, y]) => [-x, y]);
+const entier = (p: Pts): Pts => [...p, ...miroir(p).reverse()];
+const trace = (p: Pts, c: number): string => "M" + p.map(([x, y]) => `${c + x} ${c + y}`).join("L") + "Z";
 
-/** Tracé SVG du vaisseau centré sur (c, c), ou null si ce modèle n'a pas encore de dessin. */
+/** Silhouette SVG du vaisseau centrée sur (c, c), ou null si ce modèle n'a pas de dessin.
+    Les contours passent dessous et les remplissages dessus : seul le bord de l'ensemble reste visible, sans couture entre les pièces. */
 export function silhouetteVaisseau(className: string, c: number): string | null {
   const cle = FAMILLES.find(([debut]) => className === debut || className.startsWith(debut + "_"))?.[1];
-  const d = cle ? DESSINS[cle] : undefined;
-  if (!d) return null;
-  const formes = [trace(entier(d.coque), c)];
-  for (const p of d.paires ?? []) formes.push(...(p.startsWith("0,") ? [trace(entier(p), c)] : [trace(points(p), c), trace(miroir(points(p)), c)]));
-  if (d.verriere) formes.push(trace(entier(d.verriere), c));
-  return `<path class="sh-ship" fill-rule="evenodd" d="${formes.join(" ")}"/>`;
+  const dessin = cle ? DESSINS[cle] : undefined;
+  if (!dessin) return null;
+  const pieces: string[] = [];
+  let trous = "";
+  for (const morceau of dessin.split("|")) {
+    const [genre, ...reste] = morceau.split(" ");
+    const p = reste.map((xy) => xy.split(",").map(Number));
+    if (genre === "c") pieces.push(trace(entier(p), c));
+    else if (genre === "p") pieces.push(trace(p, c), trace(miroir(p), c));
+    else if (genre === "s") pieces.push(trace(p, c));
+    else if (genre === "h") trous += trace(entier(p), c);
+    else trous += trace(p, c) + trace(miroir(p), c);
+  }
+  // Les trous se découpent dans la première pièce, toujours la coque.
+  pieces[0] += trous;
+  const calque = (classe: string): string => pieces.map((d) => `<path class="${classe}" fill-rule="evenodd" d="${d}"/>`).join("");
+  return `<g class="sh-vaisseau">${calque("sh-bord")}${calque("sh-plein")}</g>`;
 }
