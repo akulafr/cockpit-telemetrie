@@ -27,7 +27,7 @@ const LATEST: &str = match option_env!("COCKPIT_MAJ_API") {
     None => "https://api.github.com/repos/akulafr/cockpit-telemetrie/releases/latest",
 };
 const ZIP_NAME: &str = "Cockpit-telemetrie.zip";
-/// Nom de l'exe dans ce zip. Les versions 1.3.0 et 1.3.1 l'exigent : ne pas y mettre de numéro de version.
+/// Nom de l'exe dans ce zip. Les versions 0.3.0 et 0.3.1 l'exigent : ne pas y mettre de numéro de version.
 /// L'exe à télécharger à la main, lui, porte sa version (autre zip de la Release).
 const EXE_NAME: &str = "Cockpit-telemetrie.exe";
 const MAX_SIZE: u64 = 200 * 1024 * 1024;
@@ -123,7 +123,7 @@ fn with_suffix(exe: &Path, suffix: &str) -> PathBuf {
     PathBuf::from(name)
 }
 
-/// Emplacement de l'exe après la mise à jour. Un exe téléchargé s'appelle « …-v1.4.0.exe » : ce numéro suit la version.
+/// Emplacement de l'exe après la mise à jour. Un exe téléchargé s'appelle « …-v0.4.0.exe » : ce numéro suit la version.
 /// Un nom sans numéro ne change pas, ce qui garde les raccourcis et l'autorisation du pare-feu.
 fn updated_path(exe: &Path, current: &Version, new: &str) -> PathBuf {
     let name = exe.file_name().and_then(|n| n.to_str()).unwrap_or_default();

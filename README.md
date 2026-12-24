@@ -152,19 +152,19 @@ Lance le jeu, puis copie la phrase de passe dans **Options > Comms, FOIP, VR & H
 ## 2. Obtenir l'exe
 
 **Le plus simple :** page [Releases](https://github.com/akulafr/cockpit-telemetrie/releases), dernière version.
-Télécharge le zip dont le nom contient la version (ex. `Cockpit-telemetrie-v1.4.3.zip`) et
+Télécharge le zip dont le nom contient la version (ex. `Cockpit-telemetrie-v0.4.3.zip`) et
 extrais-le : il contient l'exe et les textes de licence. L'exe fonctionne seul, sans installation. Il utilise WebView2, déjà présent dans Windows 11.
 
-**Mises à jour automatiques** (à partir de la 1.3.0) : à chaque lancement, l'app regarde s'il existe une Release plus
+**Mises à jour automatiques** (à partir de la 0.3.0) : à chaque lancement, l'app regarde s'il existe une Release plus
 récente. Si oui, elle télécharge le zip, vérifie son empreinte, remplace l'exe et les textes de licence dans son dossier,
 puis redémarre toute seule. Si tu as déjà commencé à t'en servir, elle te propose de redémarrer au lieu de le faire d'office.
-Le titre de la fenêtre indique la version en cours (ex. « Cockpit télémétrie v1.3.1 »).
+Le titre de la fenêtre indique la version en cours (ex. « Cockpit télémétrie v0.3.1 »).
 Hors ligne, ou si GitHub ne répond pas, elle se lance normalement et réessaie la fois suivante.
 Pour désactiver : écran de connexion, décoche « Mettre l'app à jour automatiquement au lancement ». L'app doit être dans un
-dossier où tu peux écrire (Bureau, Documents, etc.), pas dans `Program Files`. Les versions 1.1.0 et 1.2.0 n'ont pas cette fonction :
+dossier où tu peux écrire (Bureau, Documents, etc.), pas dans `Program Files`. Les versions 0.1.0 et 0.2.0 n'ont pas cette fonction :
 il faut télécharger la suivante à la main.
 
-**Nom de l'exe** (à partir de la 1.4.0) : l'exe téléchargé porte sa version, ex. `Cockpit-telemetrie-v1.4.0.exe`. À chaque mise à jour
+**Nom de l'exe** (à partir de la 0.4.0) : l'exe téléchargé porte sa version, ex. `Cockpit-telemetrie-v0.4.0.exe`. À chaque mise à jour
 automatique, le numéro suit la nouvelle version : un raccourci vers l'ancien nom est à refaire, et Windows peut redemander l'autorisation
 du pare-feu pour le partage. Pour l'éviter, renomme l'exe sans numéro (ex. `Cockpit-telemetrie.exe`) : l'app ne change alors plus son nom.
 L'autre fichier de la Release, `Cockpit-telemetrie.zip`, sert à la mise à jour automatique (même app, sans numéro dans le nom).
@@ -222,7 +222,7 @@ Bouton **Partage** dans la barre du haut, puis coche « Partager sur le réseau 
 
 ### Sur un second PC
 
-À partir de la 1.4.0, l'app d'un autre PC trouve toute seule celle du PC de jeu. Il faut cette version sur les deux PC, reliés au même réseau.
+À partir de la 0.4.0, l'app d'un autre PC trouve toute seule celle du PC de jeu. Il faut cette version sur les deux PC, reliés au même réseau.
 
 1. **Sur le PC de jeu**, ouvre l'app, clique sur **Partage** et coche « Partager sur le réseau local ». Si Windows le demande, autorise l'app
    sur les **réseaux privés**. Laisse l'app ouverte : la fenêtre affiche le **code d'accès à 6 chiffres**.
@@ -241,7 +241,7 @@ Bouton **Partage** dans la barre du haut, puis coche « Partager sur le réseau 
 Si le code a été changé avec **Nouveau**, il redemande le code.
 
 **Le PC de jeu n'apparaît pas ?**
-- Vérifie que l'app y est ouverte, en 1.4.0 ou plus, avec le partage actif, et que les deux PC sont sur le même réseau.
+- Vérifie que l'app y est ouverte, en 0.4.0 ou plus, avec le partage actif, et que les deux PC sont sur le même réseau.
 - Un pare-feu, un VPN ou un Wi-Fi « invité » peut bloquer la recherche (port UDP 8420). Clique sur « Il n'apparaît pas ? Entrer son adresse » et
   tape celle affichée dans **Partage**, par exemple `192.168.1.20:8420`.
 
@@ -284,7 +284,7 @@ le dossier `crates/` par le sien, puis reconstruis.
 - Chaque envoi de code sur `main` compile l'exe (environ 3 min avec le cache, 11 min sans) et le garde 90 jours en artefact, avec les licences. Une modification
   limitée à la documentation ne lance rien. Pour relancer à la main : onglet **Actions** > **Run workflow**.
 - Pour une nouvelle version : change le numéro dans `app/src-tauri/tauri.conf.json` (et `Cargo.toml`, `package.json`), puis
-  **Releases** > **Draft a new release**, crée le tag du même numéro (ex. `v1.3.0`) et publie. Si les deux diffèrent, la compilation s'arrête.
+  **Releases** > **Draft a new release**, crée le tag du même numéro (ex. `v0.3.0`) et publie. Si les deux diffèrent, la compilation s'arrête.
   Deux zips (exe et licences) y sont joints à la fin de la compilation : celui à télécharger, avec la version dans son nom, et
   `Cockpit-telemetrie.zip` pour la mise à jour automatique. Ne renomme ni ce dernier ni l'exe qu'il contient : les apps installées les cherchent sous ces noms.
 - **Publier une Release l'envoie à tous les utilisateurs** à leur prochain lancement, dès que le zip est joint. Pour un essai,
