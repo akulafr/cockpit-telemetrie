@@ -75,6 +75,13 @@ pub fn lock_frame(latest_frame: &LatestFrame) -> MutexGuard<'_, Option<JsTelemet
     latest_frame.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// Lien vers le jeu, seulement tant qu'il envoie des trames.
+pub async fn live_link(client: &SharedGrpcClient, latest_frame: &LatestFrame) -> Option<Link> {
+    let guard = client.lock().await;
+    let live = lock_frame(latest_frame).is_some();
+    guard.link.clone().filter(|_| live)
+}
+
 async fn stop_stream(client: &mut GrpcClient) {
     client.cancel_token.cancel();
     if let Some(h) = client.handle.take() {

@@ -4,8 +4,9 @@
 //
 // SPDX-License-Identifier: LicenseRef-StarCitizen-Developer-Terms
 //
-// Modified: read-only build. The commands that send game actions are removed.
+// Modified: the only game actions are those of actions.rs, sent on a player's click and off by default.
 
+mod actions;
 mod catalog;
 mod gamecfg;
 mod grpc;
@@ -111,6 +112,35 @@ fn open_repo() -> Result<(), String> {
 #[tauri::command]
 fn get_latest_frame(state: tauri::State<'_, LatestFrame>) -> Option<JsTelemetryFrame> {
     grpc::lock_frame(state.inner()).clone()
+}
+
+// ── Commandes (essai : lumières) ──
+
+#[tauri::command]
+fn commands_enable(enabled: tauri::State<'_, actions::Enabled>, on: bool) {
+    enabled.set(on);
+}
+
+#[tauri::command]
+async fn command_send(
+    enabled: tauri::State<'_, actions::Enabled>,
+    client: tauri::State<'_, SharedGrpcClient>,
+    frame: tauri::State<'_, LatestFrame>,
+    command: actions::Command,
+) -> Result<actions::Report, String> {
+    let link = grpc::live_link(client.inner(), frame.inner()).await;
+    Ok(actions::send(enabled.inner(), link, command).await)
+}
+
+#[tauri::command]
+fn own_window_active() -> Option<bool> {
+    actions::own_window_active()
+}
+
+/// Essai : la fenêtre reçoit les clics sans devenir la fenêtre active. Impossible alors d'y taper du texte.
+#[tauri::command]
+fn window_no_focus(window: tauri::WebviewWindow, on: bool) -> Result<(), String> {
+    window.set_focusable(!on).map_err(|e| e.to_string())
 }
 
 /// Langue des messages d'erreur et du titre de la fenêtre ("fr" ou "en").
@@ -257,11 +287,12 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .manage(Arc::new(Mutex::new(GrpcClient::new())) as SharedGrpcClient)
         .manage(Arc::new(std::sync::Mutex::new(None::<JsTelemetryFrame>)) as LatestFrame)
+        .manage(actions::Enabled::default())
         .manage(AutoConnect(parse_autoconnect()))
         .manage(relay::SharedRelay::default())
         .manage(maj::Pending::default())
         .manage(maj::Renamed::default())
-        .invoke_handler(tauri::generate_handler![connect, disconnect, get_latest_frame, open_repo, toggle_console, get_autoconnect, get_field_catalog, share_start, share_stop, share_status, share_new_code, lan_find, lan_get, game_detect, game_cfg_read, game_cfg_write, game_new_passphrase, maj_check, maj_install, maj_restart, set_lang])
+        .invoke_handler(tauri::generate_handler![connect, disconnect, get_latest_frame, commands_enable, command_send, own_window_active, window_no_focus, open_repo, toggle_console, get_autoconnect, get_field_catalog, share_start, share_stop, share_status, share_new_code, lan_find, lan_get, game_detect, game_cfg_read, game_cfg_write, game_new_passphrase, maj_check, maj_install, maj_restart, set_lang])
         .setup(|app| {
             // Titre de la fenêtre suivi de la version réelle, par exemple « Cockpit télémétrie v1.3.0 ».
             if let Some(window) = app.get_webview_window("main") {

@@ -1,4 +1,4 @@
-// Cockpit télémétrie — tableau de bord en lecture seule pour la télémétrie locale de Star Citizen.
+// Cockpit télémétrie — tableau de bord pour la télémétrie locale de Star Citizen.
 // Outil non officiel, non affilié à Cloud Imperium Games. Basé sur le Telemetry Viewer du SDK.
 // Aucune action n'est envoyée au jeu : l'app lit seulement le flux de télémétrie.
 
@@ -6,6 +6,7 @@ import "@fontsource/saira-condensed/400.css";
 import "@fontsource/saira-condensed/600.css";
 import "@fontsource/saira-condensed/700.css";
 import type { TelemetryFrame, FieldReading, Availability } from "./types";
+import { commandesFrame, commandesStop, drawCommandes, setupCommandes } from "./commandes";
 import { demoFrame } from "./demo";
 import qrcode from "qrcode-generator";
 import { StarMap } from "./starmap";
@@ -1460,6 +1461,7 @@ function acceptFrame(f: TelemetryFrame | null): boolean {
   if (!f || !f.vehicle || !f.actor || f.header.sequence === lastSeq) return false;
   lastSeq = f.header.sequence; lastFrameAt = performance.now();
   render(f);
+  if (mode === "connected") commandesFrame(f);
   return true;
 }
 
@@ -1503,7 +1505,7 @@ function switchLang(): void {
   setLang(lang() === "fr" ? "en" : "fr");
   setFormats(); translatePage(); labelLangButtons(); nativeLang();
   shieldLayout = -1;
-  buildPanels(); buildToggles(); nameGrips(); drawOptions(); starmap?.relabel();
+  buildPanels(); buildToggles(); nameGrips(); drawOptions(); drawCommandes(); starmap?.relabel();
   if (shown) render(shown);
   applyPanels();
 }
@@ -1516,14 +1518,16 @@ async function main(): Promise<void> {
   setupView(); setupJournal(); setupServeur();
   setupOptions(switchLang, repaint, () => (IS_TAURI ? () => { invoke("open_repo").catch(() => {}); } : null));
   await loadTauri();
+  setupCommandes(IS_TAURI ? invoke : null, () => mode === "connected");
   nativeLang();
 
   await listen("tick", backgroundTick);
   await listen<string>("telemetry-connected", () => {
-    mode = "connected"; lastFrameAt = 0; lastSeq = -1;
+    mode = "connected"; lastFrameAt = 0; lastSeq = -1; commandesStop();
     setStatus("ok", "Connecté · {0}", settings.address);
   });
   await listen<{ reason: string; message: string | null }>("telemetry-disconnected", (e) => {
+    commandesStop();
     if (mode === "demo" || mode === "idle") return;
     if (e.payload.reason === "unauthenticated") {
       mode = "idle"; setStatus("off", "Phrase de passe refusée");

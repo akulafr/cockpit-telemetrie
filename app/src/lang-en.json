@@ -232,5 +232,19 @@
   "À-coups du serveur": "Server hitches", "Ping": "Ping", "Paquets perdus": "Packet loss",
   "Réseau": "Network", "Ton PC": "Your PC", "Calcul": "Timing",
   "jeu": "game", "rendu": "render", "Mémoire vidéo": "Video memory",
-  "Go": "GB"
+  "Go": "GB",
+
+  "Commandes (essai)": "Commands (trial)",
+  "Un clic sur le voyant des lumières les allume ou les éteint dans le jeu. À activer aussi dans le jeu : Options > Comms, « Game Telemetry Actions ». Éteint à chaque lancement de l'app.": "Clicking the lights indicator turns them on or off in the game. Also turn on in the game: Options > Comms, “Game Telemetry Actions”. Off each time the app starts.",
+  "Rendre le voyant des lumières cliquable": "Make the lights indicator clickable",
+  "Essayer sans prendre la main au jeu (la saisie de texte ne marche plus dans l'app)": "Try without taking focus from the game (typing no longer works in the app)",
+  "Essai des commandes": "Command trial", "Noms bruts des armes": "Raw weapon names", "Arrêter l'essai": "Stop the trial",
+  "acceptée": "accepted", "refusée : commande inactive ici": "refused: command inactive here", "refusée : bloquée par le jeu": "refused: blocked by the game",
+  "refusée : trop rapide": "refused: too fast", "refusée : commande inconnue": "refused: unknown command", "refusée : échec dans le jeu": "refused: failed in the game",
+  "non envoyée : commandes éteintes": "not sent: commands are off", "non envoyée : pas de données du jeu": "not sent: no game data",
+  "non envoyée : commande absente de la liste du jeu": "not sent: command missing from the game's list", "non envoyée : le jeu ne donne pas sa liste": "not sent: the game does not give its list",
+  "résultat inconnu": "unknown result", "aucun en 3 s, résultat inconnu": "none in 3 s, unknown result",
+  "cette app": "this app", "autre fenêtre": "another window", "Allumer": "Turn on", "Éteindre": "Turn off", "sans prendre la main": "without taking focus",
+  "Fenêtre active avant : {0}, après : {1}": "Active window before: {0}, after: {1}", "Commande": "Command", "Changement vu": "Change seen",
+  "Aucun clic reçu pour l'instant. Clique sur le voyant des lumières.": "No click received yet. Click the lights indicator."
 }
