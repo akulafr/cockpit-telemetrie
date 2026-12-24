@@ -15,6 +15,7 @@ import { groundSeat, isGroundType, type GroundKind } from "./vehicles";
 import { $, duration, el, escapeHtml, forgetNodes, show, state, text } from "./dom";
 import { armed, armesHtml, renderArmes } from "./armes";
 import { drawOptions, setupOptions } from "./options";
+import { loadTheme, pal } from "./theme";
 import { renderRouge } from "./seuils";
 import { collectPage, lang, locale, percent, say, sayRaw, setLang, t, translatePage, type Key } from "./i18n";
 
@@ -285,12 +286,12 @@ function drawCompass(heading: number): void {
     const x = w / 2 + (d - heading) * pxPerDeg;
     if (deg % 5 !== 0) continue;
     const major = deg % 15 === 0;
-    ctx.strokeStyle = major ? "rgba(120,210,255,.9)" : "rgba(120,210,255,.35)";
+    ctx.strokeStyle = major ? `rgba(${pal.tick},.9)` : `rgba(${pal.tick},.35)`;
     ctx.beginPath(); ctx.moveTo(x, h - 4); ctx.lineTo(x, h - (major ? 22 : 12)); ctx.stroke();
     if (deg % 45 === 0) { ctx.fillStyle = "#cdeeff"; ctx.fillText(t(cards[deg]), x, 26); }
     else if (major) { ctx.fillStyle = "rgba(160,200,225,.7)"; ctx.fillText(String(deg), x, 26); }
   }
-  ctx.fillStyle = "#ffb347";
+  ctx.fillStyle = pal.warn;
   ctx.beginPath(); ctx.moveTo(w / 2 - 9, 0); ctx.lineTo(w / 2 + 9, 0); ctx.lineTo(w / 2, 12); ctx.fill();
   ctx.fillRect(w / 2 - 1, 34, 2, h - 34);
 }
@@ -1462,6 +1463,9 @@ function labelLangButtons(): void {
 /** Messages d'erreur et titre de la fenêtre, écrits par le programme natif. */
 function nativeLang(): void { if (IS_TAURI) invoke("set_lang", { lang: lang() }).catch(() => {}); }
 
+/** Après un changement de thème : les canvas ne suivent pas les variables CSS d'eux-mêmes. */
+function repaint(): void { starmap?.relabel(); if (shown) render(shown); }
+
 /** Change la langue sans recharger la page : la connexion au jeu et le partage continuent. */
 function switchLang(): void {
   setLang(lang() === "fr" ? "en" : "fr");
@@ -1473,11 +1477,12 @@ function switchLang(): void {
 }
 
 async function main(): Promise<void> {
+  loadTheme();
   collectPage(); translatePage(); labelLangButtons();
   for (const b of document.querySelectorAll("[data-lang-switch]")) b.addEventListener("click", switchLang);
   buildPanels();
   setupView();
-  setupOptions(switchLang, () => (IS_TAURI ? () => { invoke("open_repo").catch(() => {}); } : null));
+  setupOptions(switchLang, repaint, () => (IS_TAURI ? () => { invoke("open_repo").catch(() => {}); } : null));
   await loadTauri();
   nativeLang();
 

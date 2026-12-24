@@ -46,6 +46,9 @@ Pour voir l'interface sans le jeu : **Mode démo**, sur l'écran de connexion.
 <td align="center">Demi-écran (zoom auto)</td><td align="center">Téléphone (partage)</td><td align="center">Boucliers par face</td>
 </tr></table>
 
+**Couleurs :** le menu **Options** (engrenage) propose cinq thèmes : bleu, rouge, violet, jaune et vert. Les alertes sont en rouge, ou en bleu dans le thème rouge.
+Le choix est gardé sur chaque appareil.
+
 ### Carte des systèmes
 
 ![Carte de Stanton avec un saut quantique en cours](docs/captures/carte.png)
@@ -104,7 +107,7 @@ Le SDK prévoit ces données, elles pourraient donc arriver avec une mise à jou
 
 **Facultatif.** L'app ne modifie `user.cfg` que si tu le lui demandes : la détection se contente de lire, et rien n'est écrit tant que tu n'as pas cliqué sur **Appliquer**. Tu peux aussi tout faire à la main (plus bas).
 
-**Le plus simple :** dans l'app, bouton **Jeu** (ou « Configurer le jeu automatiquement… » à la connexion).
+**Le plus simple :** dans l'app, menu **Options** (engrenage), puis **Configurer le jeu…** (ou « Configurer le jeu automatiquement… » à la connexion).
 L'app cherche le dossier du jeu (celui qui contient `Data.p4k`, par exemple `…\StarCitizen\LIVE`), ou tu le
 choisis avec **Parcourir…**, puis **Appliquer** écrit les réglages dans `user.cfg` :
 

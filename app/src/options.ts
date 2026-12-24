@@ -1,9 +1,10 @@
-// Fenêtre Options (engrenage de la barre du haut) : langue, seuils d'alerte, mention « non officiel » et lien GitHub.
+// Fenêtre Options (engrenage de la barre du haut) : langue, thème, seuils d'alerte, mention « non officiel » et lien GitHub.
 // Les réglages sont gardés sur chaque appareil.
 
 import { $ } from "./dom";
 import { icon } from "./icons";
 import { lang, t, type Key } from "./i18n";
+import { setTheme, theme, THEMES } from "./theme";
 import { resetSeuils, seuils, setSeuil, type Seuil } from "./seuils";
 
 const CHAMPS: [Seuil, Key][] = [["fuel", "Carburant"], ["shield", "Boucliers"], ["hull", "Coque"], ["hunger", "Faim"], ["thirst", "Soif"]];
@@ -11,17 +12,23 @@ const CHAMPS: [Seuil, Key][] = [["fuel", "Carburant"], ["shield", "Boucliers"], 
 /** Remplit la fenêtre ; à refaire quand la langue change. */
 export function drawOptions(): void {
   for (const b of document.querySelectorAll<HTMLElement>("[data-lang]")) b.dataset.s = b.dataset.lang === lang() ? "on" : "off";
+  $("opt-themes").innerHTML = THEMES.map(([id, l, c]) =>
+    `<button type="button" class="tog" data-theme-id="${id}" data-s="${id === theme() ? "on" : "off"}" aria-pressed="${id === theme()}"><i style="--p:${c}"></i>${t(l)}</button>`).join("");
   $("opt-seuils").innerHTML = CHAMPS.map(([k, l]) =>
     `<label>${t(l)} <span class="pw"><input type="number" min="0" max="100" data-seuil="${k}" value="${seuils[k]}" />%</span></label>`).join("");
 }
 
 /** `openRepo` : dans l'app Windows, le programme natif ouvre le navigateur ; null ailleurs, le lien suffit. */
-export function setupOptions(switchLang: () => void, openRepo: () => (() => void) | null): void {
+export function setupOptions(switchLang: () => void, repaint: () => void, openRepo: () => (() => void) | null): void {
   const b = $("btn-options");
   b.innerHTML = icon("gear");
   b.addEventListener("click", () => { drawOptions(); $("opt").hidden = false; });
   $("opt-close").addEventListener("click", () => { $("opt").hidden = true; });
   for (const l of document.querySelectorAll<HTMLElement>("[data-lang]")) l.addEventListener("click", () => { if (l.dataset.lang !== lang()) switchLang(); });
+  $("opt-themes").addEventListener("click", (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>("[data-theme-id]");
+    if (b) { setTheme(b.dataset.themeId!); drawOptions(); repaint(); }
+  });
   $("opt-seuils").addEventListener("change", (e) => {
     const i = e.target as HTMLInputElement, k = i.dataset.seuil as Seuil;
     setSeuil(k, Number(i.value)); i.value = String(seuils[k]);

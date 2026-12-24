@@ -210,5 +210,11 @@
   "Appliqué. Le jeu lit user.cfg au démarrage : lance-le (ou relance-le s'il tourne déjà). L'app est réglée sur une autre adresse ({0}) : la phrase ne lui a pas été envoyée. Si le jeu tourne sur ce PC, mets 127.0.0.1:2942 comme adresse de connexion, puis reviens cliquer sur Appliquer.": "Applied. The game reads user.cfg at startup: start it (or restart it if it is already running). The app is set to another address ({0}), so the passphrase was not sent to it. If the game runs on this PC, enter 127.0.0.1:2942 as the connection address, then come back and click Apply.",
   "Activer la télémétrie, la phrase de passe et les FPS dans": "Turn on telemetry, the passphrase and FPS in",
   ". Rien n'est modifié sans ton clic sur « Appliquer ».": ". Nothing is changed until you click “Apply”.",
-  "Configurer le jeu…": "Configure the game…"
+  "Configurer le jeu…": "Configure the game…",
+  "Thème": "Theme",
+  "Bleu": "Blue",
+  "Rouge": "Red",
+  "Violet": "Purple",
+  "Jaune": "Yellow",
+  "Vert": "Green"
 }

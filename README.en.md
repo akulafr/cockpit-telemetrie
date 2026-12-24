@@ -46,6 +46,9 @@ To see the interface without the game: **Demo mode**, on the connection screen.
 <td align="center">Half screen (auto zoom)</td><td align="center">Phone (sharing)</td><td align="center">Shields by face</td>
 </tr></table>
 
+**Colours:** the **Options** menu (gear) offers five themes: blue, red, purple, yellow and green. Alerts are red, or blue in the red theme.
+The choice is kept on each device.
+
 ### System map
 
 ![Map of Stanton during quantum travel](docs/captures/en/carte.png)
@@ -104,7 +107,7 @@ The SDK has fields for this data, so it could come with a game update: the app w
 
 **Optional.** The app only edits `user.cfg` if you ask it to: detection only reads, and nothing is written until you click **Apply**. You can also do everything by hand (see below).
 
-**Easiest way:** in the app, click **Game** (or "Set up the game automatically…" on the connection screen).
+**Easiest way:** in the app, open **Options** (gear), then **Configure the game…** (or "Set up the game automatically…" on the connection screen).
 The app looks for the game folder (the one that contains `Data.p4k`, for example `…\StarCitizen\LIVE`), or you
 choose it with **Browse…**, then **Apply** writes the settings to `user.cfg`:
 
