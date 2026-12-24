@@ -21,7 +21,6 @@
     <div class="spacer"></div>
     <div class="toggles" id="toggles" title="Afficher / masquer les panneaux"></div>
     <button id="btn-zoom" class="ghost small" title="Zoom : clic = automatique · Ctrl + molette ou Ctrl +/− pour régler · Ctrl 0 = automatique">AUTO</button>
-    <button id="btn-game" class="ghost small" hidden>Jeu</button>
     <button id="btn-share" class="ghost small" hidden>Partage</button>
     <button id="btn-options" class="ghost small icobtn" title="Options" aria-label="Options"></button>
     <button id="btn-settings" class="ghost small">Connexion</button>
@@ -38,6 +37,9 @@
       <div><h3>Seuils d'alerte (en %)</h3>
         <div id="opt-seuils" class="seuils"></div>
         <button type="button" id="opt-reset" class="linkbtn">Revenir aux valeurs par défaut</button></div>
+      <div id="opt-game" hidden><h3>Configuration du jeu</h3>
+        <p class="hint">Activer la télémétrie, la phrase de passe et les FPS dans <code>user.cfg</code>. Rien n'est modifié sans ton clic sur « Appliquer ».</p>
+        <div class="row"><button type="button" id="btn-game" class="ghost">Configurer le jeu…</button></div></div>
       <div class="about">
         <p class="hint">Outil non officiel · non affilié à Cloud Imperium Games</p>
         <a id="opt-repo" href="https://github.com/akulafr/cockpit-telemetrie" target="_blank" rel="noopener">github.com/akulafr/cockpit-telemetrie</a></div>

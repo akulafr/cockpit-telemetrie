@@ -205,5 +205,10 @@
 
   "Déduit du train d'atterrissage": "Inferred from the landing gear",
   "AILES OUVERTES": "WINGS OPEN", "AILES PLIÉES": "WINGS FOLDED", "AILES…": "WINGS…", "AILES ?": "WINGS ?",
-  "BRAS OUVERTS": "ARMS OPEN", "BRAS FERMÉS": "ARMS CLOSED", "BRAS…": "ARMS…", "BRAS ?": "ARMS ?"
+  "BRAS OUVERTS": "ARMS OPEN", "BRAS FERMÉS": "ARMS CLOSED", "BRAS…": "ARMS…", "BRAS ?": "ARMS ?",
+  "Appliqué. Le jeu lit user.cfg au démarrage : lance-le (ou relance-le s'il tourne déjà). L'app se connecte avec cette phrase, mais ne la garde pas (« Se souvenir » est décoché) : au prochain lancement de l'app, reviens ici et clique sur Appliquer.": "Applied. The game reads user.cfg at startup: start it (or restart it if it is already running). The app connects with this passphrase but does not keep it (“Remember” is unticked): next time you start the app, come back here and click Apply.",
+  "Appliqué. Le jeu lit user.cfg au démarrage : lance-le (ou relance-le s'il tourne déjà). L'app est réglée sur une autre adresse ({0}) : la phrase ne lui a pas été envoyée. Si le jeu tourne sur ce PC, mets 127.0.0.1:2942 comme adresse de connexion, puis reviens cliquer sur Appliquer.": "Applied. The game reads user.cfg at startup: start it (or restart it if it is already running). The app is set to another address ({0}), so the passphrase was not sent to it. If the game runs on this PC, enter 127.0.0.1:2942 as the connection address, then come back and click Apply.",
+  "Activer la télémétrie, la phrase de passe et les FPS dans": "Turn on telemetry, the passphrase and FPS in",
+  ". Rien n'est modifié sans ton clic sur « Appliquer ».": ". Nothing is changed until you click “Apply”.",
+  "Configurer le jeu…": "Configure the game…"
 }

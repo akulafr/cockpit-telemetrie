@@ -1242,6 +1242,13 @@ async function openGameDialog(): Promise<void> {
   if (pick && pick !== saved) await showGameState(pick);
 }
 
+/** Adresse et choix « Se souvenir » en vigueur : ceux du formulaire s'il est affiché, même pas encore validé. */
+function currentChoice(): Pick<Settings, "address" | "remember"> {
+  if ($("login").hidden) return settings;
+  return { address: $<HTMLInputElement>("in-addr").value.trim() || settings.address, remember: $<HTMLInputElement>("in-remember").checked };
+}
+const isThisPc = (address: string) => /^(https?:\/\/)?(127(\.\d{1,3}){3}|localhost|\[::1\])(:\d+)?\/?$/i.test(address);
+
 async function applyGameCfg(): Promise<void> {
   say("g-error", ""); say("g-ok", "");
   const dir = $<HTMLSelectElement>("g-dir").value;
@@ -1261,13 +1268,15 @@ async function applyGameCfg(): Promise<void> {
     gameState = await invoke<CfgState>("game_cfg_write", { dir, changes });
     gameDirSave(dir);
     await showGameState(dir);
-    if (pass) {
-      settings = { ...settings, passphrase: pass, remember: true };
-      saveSettings(settings);
-    }
-    say("g-ok", pass ? "Appliqué. Le jeu lit user.cfg au démarrage : lance-le (ou relance-le s'il tourne déjà). L'app connaît la phrase de passe et se connectera toute seule."
-      : "Appliqué. Le jeu lit user.cfg au démarrage : lance-le (ou relance-le s'il tourne déjà).");
-    if (pass && (mode === "idle" || !$("login").hidden)) { showLogin(false); connect(); }
+    if (!pass) { say("g-ok", "Appliqué. Le jeu lit user.cfg au démarrage : lance-le (ou relance-le s'il tourne déjà)."); return; }
+    const { address, remember } = currentChoice();
+    // La phrase vient du jeu de ce PC : elle ne part pas d'elle-même vers un autre.
+    if (!isThisPc(address)) { say("g-ok", "Appliqué. Le jeu lit user.cfg au démarrage : lance-le (ou relance-le s'il tourne déjà). L'app est réglée sur une autre adresse ({0}) : la phrase ne lui a pas été envoyée. Si le jeu tourne sur ce PC, mets 127.0.0.1:2942 comme adresse de connexion, puis reviens cliquer sur Appliquer.", address); return; }
+    settings = { address, passphrase: pass, remember };
+    saveSettings(settings);
+    say("g-ok", remember ? "Appliqué. Le jeu lit user.cfg au démarrage : lance-le (ou relance-le s'il tourne déjà). L'app connaît la phrase de passe et se connectera toute seule."
+      : "Appliqué. Le jeu lit user.cfg au démarrage : lance-le (ou relance-le s'il tourne déjà). L'app se connecte avec cette phrase, mais ne la garde pas (« Se souvenir » est décoché) : au prochain lancement de l'app, reviens ici et clique sur Appliquer.");
+    if (mode === "idle" || !$("login").hidden) { showLogin(false); connect(); }
   } catch (e) {
     sayRaw("g-error", String(e));
   }
@@ -1275,9 +1284,9 @@ async function applyGameCfg(): Promise<void> {
 
 function setupGame(): void {
   if (!IS_TAURI) return;
-  $("btn-game").hidden = false;
+  $("opt-game").hidden = false;
   $("btn-autocfg").hidden = false;
-  $("btn-game").addEventListener("click", openGameDialog);
+  $("btn-game").addEventListener("click", () => { $("opt").hidden = true; openGameDialog(); });
   $("btn-autocfg").addEventListener("click", () => { openGameDialog(); });
   $("g-close").addEventListener("click", () => { $("game").hidden = true; });
   $("g-dir").addEventListener("change", () => showGameState($<HTMLSelectElement>("g-dir").value));

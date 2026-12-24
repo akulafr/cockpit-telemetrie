@@ -1,6 +1,6 @@
 [package]
 name = "cockpit-telemetrie"
-version = "1.4.2-essai.1"
+version = "1.4.3-essai.1"
 edition = "2021"
 
 [dependencies]
@@ -32,6 +32,10 @@ semver = "1"
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.61", features = ["Win32_System_Console"] }
+
+[dev-dependencies]
+# Faux serveur du jeu, pour les tests seulement : absent de l'exe.
+sc-telemetry-mock = { path = "../../crates/sc-telemetry-mock" }
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
