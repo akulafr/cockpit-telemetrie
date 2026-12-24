@@ -83,7 +83,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force paquet/licences | Out-Null
           $version = (Get-Content app/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
-          $nom = "Cockpit-telemetrie-v$version"
+          $nom = "STARPIT-v2.0astra"   # branche d'essai du design d'Astra : nom demandé pour l'exe
           "NOM=$nom" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
           Copy-Item app/src-tauri/target/x86_64-pc-windows-msvc/release/cockpit-telemetrie.exe "paquet/$nom.exe"
           # .txt ajouté pour que ces deux fichiers s'ouvrent d'un double-clic sous Windows

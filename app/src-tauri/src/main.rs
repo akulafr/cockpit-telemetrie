@@ -149,7 +149,7 @@ fn window_no_focus(window: tauri::WebviewWindow, on: bool) -> Result<(), String>
 #[tauri::command]
 fn set_lang(window: tauri::WebviewWindow, lang: String) -> Result<(), String> {
     lang::set(&lang);
-    let title = format!("{} v{}", lang::tr("Cockpit télémétrie", "Cockpit Telemetry"), window.app_handle().package_info().version);
+    let title = format!("STARPIT telemetry v{}", window.app_handle().package_info().version);
     window.set_title(&title).map_err(|e| e.to_string())
 }
 

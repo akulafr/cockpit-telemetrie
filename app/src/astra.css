@@ -1,0 +1,174 @@
+/* Design proposé par Astra (maquette « STARPIT / Concept 02 »), posé par-dessus style.css : tout l'habillage est ici.
+   Les noms --cyan, --amber, --red… restent des rôles : les cinq thèmes de style.css continuent de choisir les teintes. */
+:root:root, :root:root[data-theme] {
+  --bg: #0e1011; --panel: color-mix(in srgb, #171a1c 97%, var(--cyan)); --line: color-mix(in srgb, #303536 89%, var(--cyan));
+  --line2: color-mix(in srgb, var(--cyan) 45%, var(--panel)); --txt: #f2f4ee; --dim: #a1abaa;
+  --n1: #87908f; --n2: #7d8685; --n3: #34393a; --n4: #5d6564; --n5: #6c7473; --n6: #a1abaa;
+  --card: var(--panel); --field: #0e1011;
+  --lit: color-mix(in srgb, var(--cyan) 10%, var(--panel));
+  --minor: #ffbd66; --major: #c62939;
+  --font: "Segoe UI", system-ui, sans-serif; --mono: Consolas, "Courier New", monospace; --num: Arial, sans-serif;
+}
+body { background: var(--bg); font-size: 15px; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.dot.ok { background: var(--cyan); box-shadow: none; }
+
+/* ── Barre du haut et boutons */
+.topbar { background: var(--bg); padding-block: 10px; }
+.brand { display: flex; align-items: center; gap: 9px; font: italic 900 20px Arial, sans-serif; letter-spacing: 1.6px; color: var(--txt); }
+.brand svg { width: 31px; color: var(--cyan); }
+.brand span { font: 400 15px var(--font); letter-spacing: 0.8px; }
+button, .map-tab, .map-btn { clip-path: none; border-radius: 5px; }
+button.small, .tog, .map-tab, .map-btn { font: 600 12px/1.3 var(--mono); letter-spacing: 0.5px; text-transform: uppercase; padding: 7px 10px; }
+.tog { border-color: transparent; }
+.toggles#toggles { border: 1px solid var(--line); border-radius: 8px; padding: 2px; }
+.tog[data-s="on"] { background: var(--lit); border-color: transparent; }
+#toggles .tog[data-s="on"]:not(.togauto) { color: #141910; background: var(--cyan); }
+.togauto[data-s="on"], #btn-zoom[data-s="on"], #btn-share[data-s="on"], .icobtn[data-s="on"] { color: var(--cyan); border-color: var(--line2); background: transparent; }
+.icobtn.small { padding: 4px 8px; }
+.map-zoom .map-btn { font-size: 22px; }
+
+/* ── Cadres */
+.panel, .card, .icotip, .srv, #cmd-toast, .map-card, .map-layers { clip-path: none; border-radius: 11px; }
+.icotip { border-radius: 6px; }
+.mapsec { border-radius: 11px; }
+.panel { padding: 0 18px 16px; }
+.panel::before { display: none; }
+h2, .ctop { font: 600 13px/1.3 var(--mono); letter-spacing: 1.6px; color: var(--txt); text-transform: uppercase; padding: 13px 18px; margin: 0 -18px 12px; border-bottom: 1px solid var(--line); min-height: 48px; }
+.ctop { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ctop b { font-weight: 600; }
+h3 { font: 600 13px/1.3 var(--font); letter-spacing: 1.2px; color: var(--txt); }
+.tag, .chip { font: 600 11px/1.3 var(--mono); letter-spacing: 0.8px; padding: 4px 7px; border-radius: 4px; text-transform: uppercase; }
+.tag, .chip[data-s="on"], .tag[data-s="on"], .chip[data-s="info"] { color: var(--cyan); border: 1px solid var(--line2); background: var(--lit); }
+.ghostchip { background: none; border: 0; }
+.micro, .cell span, .who > div > span:not(.stars) { font: 600 11px/1.3 var(--mono); letter-spacing: 0.9px; text-transform: uppercase; color: var(--dim); }
+.micro { display: block; }
+
+/* ── Vaisseau : un titre, puis deux cadres (Vol et Intégrité) */
+.panel[data-panel="vaisseau"] { background: none; border: 0; padding: 0; border-radius: 0; }
+.intro { margin: 0 0 12px; padding: 2px 0 0; border: 0; min-height: 0; flex-wrap: wrap; gap: 6px 10px; align-items: flex-end; text-transform: none; }
+.intro .ident { display: flex; flex-direction: column; min-width: 0; }
+.intro .ident small { display: flex; gap: 8px; font: 600 11px/1.3 var(--mono); letter-spacing: 1.4px; color: var(--dim); text-transform: uppercase; }
+.intro .ident small span + span:not(:empty)::before { content: "/ "; }
+.intro .ident b { font: 550 32px/1.15 var(--font); letter-spacing: -1px; }
+.intro .tag { margin: 0 0 6px; }
+.half { background: var(--panel); border: 1px solid var(--line); border-radius: 11px; overflow: hidden; padding: 0 18px 14px; }
+.duo .ship:has(> .flight:not([hidden])) { gap: 0 14px; }
+.flight:not([hidden]) + .hullside { margin-top: 14px; }
+.half > [data-k="shp.ifcs"], .half > [data-k="shp.power"] { margin: 12px -18px 0; padding: 0 12px; border-top: 1px solid var(--line); }
+/* Seul le cadre en cause rougit : Vol pour le carburant, Intégrité pour les boucliers */
+.half:has(.meter[data-bad="on"]:not([data-k="shp.hull"]), .shield[data-bad="on"]), .panel[data-s="on"]:not([data-panel="vaisseau"]) {
+  border-color: var(--red); background: color-mix(in srgb, var(--red) 17%, var(--panel)); }
+.panel[data-s="on"] > h2 { color: var(--txt); }
+[data-panel="vaisseau"][data-s="on"] > h2 { border: 0; }
+
+.faults { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.faults > span { display: flex; align-items: center; gap: 9px; padding: 5px 11px; border-radius: 7px; font: 400 13px/1.2 var(--font); letter-spacing: 0; color: #0e1011; background: var(--minor); }
+.faults > span[data-s="major"] { color: #fff; background: var(--major); }
+.faults b { display: block; font: 700 13px/1.2 var(--mono); letter-spacing: 1px; text-transform: uppercase; }
+.faults i { font: 700 16px/1 var(--mono); }
+
+/* ── Vol */
+.speed b { font: 500 60px/1 var(--num); letter-spacing: -3px; color: var(--txt); text-shadow: none; }
+.speed span, .speed em { font: 400 15px var(--mono); color: var(--dim); }
+.compass { border-color: var(--line); background: none; }
+.cell { background: none; border: 0; padding: 2px 0; }
+.cell b { font: 400 18px/1.35 var(--font); letter-spacing: -0.5px; }
+.cells:not(.two) .cell span { font-size: 10px; letter-spacing: 0.2px; white-space: nowrap; }
+.cells { gap: 6px 12px; }
+.meter, .flight .meter { grid-template-columns: minmax(0, 1fr) auto; gap: 5px 10px; margin: 9px 0; }
+.meter > span { font: 400 14px/1.2 var(--font); letter-spacing: 0; text-transform: none; color: var(--txt); }
+.meter > b { font: 600 14px/1.2 var(--mono); }
+.meter > .mbar { grid-area: 2 / 1 / auto / span 2; height: 7px; background: #353a3a; }
+.mbar i { box-shadow: none; }
+.meter > .mbar::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(5% - 2px), var(--panel) calc(5% - 2px) 5%); }
+.mbar[data-s="on"] { --c: var(--cyan); }
+
+/* ── Intégrité */
+.schema { margin: -12px -18px 0; background: radial-gradient(ellipse, color-mix(in srgb, var(--cyan) 8%, transparent), transparent 71%),
+  linear-gradient(90deg, #ffffff06 1px, transparent 1px), linear-gradient(#ffffff06 1px, transparent 1px); background-size: auto, 29px 29px, 29px 29px; }
+.shieldwrap { padding-top: min(66%, 270px); }
+.shield { inset: 8px 0; height: calc(100% - 16px); }
+.sh-thin, .sh-tick, .sh-letter, .sh-lbg { display: none; }
+.sh-track { stroke: #ffffff1c; }
+.sh-fill { stroke: var(--cyan); filter: none; }
+.sh-fill[data-s] { filter: none; }
+.shield[data-bad="on"] .sh-track { stroke: color-mix(in srgb, var(--red) 55%, transparent); }
+.sh-orbit, .sh-hub { fill: none; stroke: #69716a; stroke-width: 1; opacity: 0.6; }
+.sh-hub { stroke-dasharray: 3 7; }
+.sh-nose { fill: var(--cyan); }
+.sh-cross { stroke: #69716a; stroke-dasharray: 2 5; opacity: 0.6; }
+.sh-val { font: 400 16px var(--mono); }
+.summary { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin: 0 -18px; border-block: 1px solid var(--line); }
+.summary .meter { margin: 0; padding: 9px 18px 10px; }
+.summary .meter + .meter { border-left: 1px solid var(--line); }
+.summary .meter > span { font: 600 11px/1.3 var(--mono); letter-spacing: 0.9px; text-transform: uppercase; color: var(--dim); }
+.summary .meter > b { font: 500 24px/1 var(--num); letter-spacing: -0.8px; }
+.summary .meter > .mbar { height: 4px; }
+.summary .meter[data-bad="on"] { outline-offset: -1px; }
+.summary + div, .half:has(.summary) > [data-k="shp.power"] { margin-top: 0; border-top: 0; }
+
+/* ── Voyants : couleur du thème si actif, gris si inactif, barré si indisponible, plein si le jeu signale un problème */
+.sys { border-radius: 4px; border-color: var(--line); background: var(--bg); color: var(--dim); min-height: 36px; }
+.sys[data-s="on"] { color: var(--cyan); border-color: var(--line2); background: var(--lit); }
+.sys[data-s="na"] { color: var(--n4); background: linear-gradient(to top right, transparent calc(50% - 1px), var(--n4) 50%, transparent calc(50% + 1px)), var(--bg); }
+.sys[data-s^="minor"] { color: #0e1011; background: var(--minor); border-color: var(--minor); }
+.sys[data-s^="major"] { color: #fff; background: var(--major); border-color: var(--major); }
+.sys[data-cmd]:not([data-s^="m"]):not([data-s="on"]) { border-color: color-mix(in srgb, var(--cyan) 30%, var(--line)); }
+.sys[data-cmd]:not([data-s^="m"])[data-s="on"] { border-color: var(--cyan); }
+.sys:is(:hover, :focus-visible) { outline: 2px solid var(--cyan); outline-offset: 1px; }
+.cell.doors { align-items: center; }
+.cell.doors b { font-size: 14px; }
+.cell[data-cmd] b { text-decoration: underline dotted; text-underline-offset: 4px; text-decoration-color: var(--cyan); }
+.ports button { border-radius: 4px 0 0 4px; } .ports button + button { border-radius: 0 4px 4px 0; }
+@media (prefers-reduced-motion: reduce) { .sys, .mbar i, .sh-val { animation: none !important; } }
+
+/* ── Armes : à droite du vaisseau, au-dessus du personnage */
+.stack .arms { order: -1; }
+.stack > .inner > .panel.arms:not([hidden]) { flex: 1 0 auto; }
+.stack > .inner > .panel:not(.arms):has(~ .arms:not([hidden])) { flex: none; }
+.grid:not(.nest, .rails) [data-panel="nav"] { order: 1; }
+.nest [data-panel="nav"] { grid-area: 2 / 1; }
+.nest [data-panel="perso"] { grid-area: 1 / 3; }
+.arms:not([hidden]) { display: flex; flex-direction: column; }
+.armtop b, .armtop b[data-s="on"] { font: 500 30px/1.2 var(--num); letter-spacing: -1px; color: var(--txt); }
+.armtop b[data-s="warn"] { color: var(--amber); }
+.armnotice { margin: 8px 0 2px; padding: 8px 11px; color: var(--minor); background: #382d20; border-left: 3px solid var(--minor); }
+.armlist { flex: none; max-height: 243px; }
+.armlist li { gap: 10px; border: 0; border-top: 1px solid var(--line); font-size: 14px; padding: 5px 0; }
+.armlist em { font: 400 12px var(--mono); color: var(--dim); }
+.armlist u { font: 600 13px var(--mono); color: var(--dim); }
+.armlist u[data-s="on"] { color: var(--cyan); } .armlist u[data-s="wait"] { color: var(--amber); }
+.arms > .cells { margin: auto 0 0; border-top: 1px solid var(--line); padding-top: 8px; }
+.arms > .cells .cell { display: flex; align-items: center; gap: 8px; }
+.arms > .cells .cell:last-child { justify-content: flex-end; }
+.arms > .cells .cell b { font: 600 15px var(--mono); }
+
+/* ── Navigation, personnage, fenêtres */
+.crumbs { font-weight: 500; font-size: 18px; } .dest, .ctitle { font-weight: 550; font-size: 18px; letter-spacing: -0.3px; }
+.who b { font-size: 22px; font-weight: 550; } .who .uec { font-size: 19px; }
+.cells.mini .cell b { font-size: 17px; }
+.card h1 { font: 600 17px var(--mono); letter-spacing: 1.4px; color: var(--txt); }
+input, select { border-radius: 5px; }
+#cmd-toast { background: var(--panel); }
+
+@media (max-width: 600px) { .brand { font-size: 17px; } .brand svg { width: 25px; } .intro .ident b { font-size: 26px; } }
+
+/* Demi-écran : tout se resserre un peu pour laisser la carte sur la même page */
+.icobtn { flex: none; } .icobtn .ico { max-width: none; }
+.nest :is(h2:not(.intro), .ctop) { min-height: 36px; padding-block: 7px; margin-bottom: 9px; }
+.nest .schema { margin-top: -9px; }
+.nest .meter { margin: 6px 0; gap: 4px 10px; } .nest .summary .meter { margin: 0; padding-block: 7px 8px; }
+.nest .speed b { font-size: 50px; } .nest .compass { height: 40px; }
+.nest .intro { margin-bottom: 8px; } .nest .intro .ident b { font-size: 27px; }
+.nest h3 { margin-block: 8px 4px; } .nest .cells { margin-block: 5px; row-gap: 3px; } .nest .panel { padding-bottom: 10px; }
+.nest .shieldwrap { padding-top: min(62%, 230px); }
+.nest .armlist li { padding-block: 2px; } .nest .armlist { margin-top: 5px; }
+@media (max-width: 1150px) { .topbar { gap: 7px; } .topbar button.small, .topbar .tog { padding-inline: 7px; letter-spacing: 0; } .toggles { gap: 2px; } .togauto { margin-left: 2px; } .status { min-width: 60px; } }
+@media (max-width: 600px) { .status { order: 1; flex: 1 1 60%; } .topbar .topinfo#top-perf { order: 1; } }
+.nest .cell span { font-size: 10px; letter-spacing: 0; white-space: nowrap; } .nest .cells { column-gap: 8px; } .nest .cell b { font-size: 16px; white-space: nowrap; letter-spacing: -0.6px; }
+.nest [data-panel="nav"] .meter { grid-template-columns: 84px minmax(0, 1fr) auto; align-items: center; margin: 5px 0; } .nest [data-panel="nav"] .meter > .mbar { grid-area: auto; }
+@media (max-width: 1450px) { #top-game { display: none; } .topbar { gap: 9px; } .status { flex-shrink: 0.3; } }
+.nu .sh-nose { display: none; }
+.cells.mini { grid-auto-columns: minmax(min-content, 1fr); }
+.flight .cell b { font-size: 16px; white-space: nowrap; }
+.seuils label { font-size: 12px; letter-spacing: 0; }

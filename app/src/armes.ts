@@ -10,7 +10,8 @@ import type { WeaponsFrame } from "./types";
 export const armesHtml = (): string => `
   <div class="panel arms" data-k="arm" hidden>
     <h2>${t("Armes")} <small class="tag" data-k="arm.preset"></small></h2>
-    <div class="armtop"><b data-k="arm.ready"></b><span data-k="arm.label"></span><i></i><span class="chip" data-k="arm.gimbal">${t("CARDANS BLOQUÉS")}</span><span class="chip" data-k="arm.stagger">${t("TIR ALTERNÉ")}</span></div>
+    <small class="micro" data-k="arm.label"></small>
+    <div class="armtop"><b data-k="arm.ready"></b><i></i><span class="chip" data-k="arm.gimbal">${t("CARDANS BLOQUÉS")}</span><span class="chip" data-k="arm.stagger">${t("TIR ALTERNÉ")}</span></div>
     <small class="armnotice" data-k="arm.notice" hidden>${t("Alerte du système d'armes · cause inconnue")}</small>
     <ul class="armlist" data-k="arm.list"></ul>
     <div class="cells two">
@@ -57,7 +58,8 @@ export function renderArmes(w: WeaponsFrame, on: boolean, warning = false): void
     const used = !inGroup.length || x.contained_in_preset;
     const s = x.ready_to_fire ? "on" : x.is_powered ? "wait" : "off";
     const label = t(s === "on" ? "Prête à tirer" : s === "wait" ? "Alimentée, pas prête" : "Non alimentée");
-    return `<li${used ? "" : ' class="idle"'}><em>#${index + 1}</em><span>${escapeHtml(nomArme(x.name))}</span><u><i data-s="${s}" title="${label}"></i></u></li>`;
+    const mot = t(s === "on" ? "Prête" : s === "wait" ? "Pas prête" : "Éteinte");
+    return `<li${used ? "" : ' class="idle"'}><em>${String(index + 1).padStart(2, "0")}</em><span>${escapeHtml(nomArme(x.name))}</span><u data-s="${s}" title="${label}">${s === "on" ? "✓ " : ""}${mot}</u></li>`;
   }).join(""));
 
   for (const [k, type] of [["arm.decoy", "Decoy"], ["arm.noise", "Noise"]] as const) {

@@ -187,11 +187,13 @@ const cell = (k: string, label: Key) => `<div class="cell" data-k="${k}.c"><span
 function buildPanels(): void {
   $("grid").innerHTML = `
   <section class="panel" data-panel="vaisseau" data-k="box.ship">
-    <h2><span data-k="shp.title">${t("Vaisseau")}</span> <small data-k="shp.type" class="tag"></small><small data-k="flt.mode" class="tag"></small></h2>
+    <h2 class="intro"><span class="ident"><small><span data-k="shp.title">${t("Vaisseau")}</span><span data-k="shp.manu"></span></small><b data-k="shp.name"></b></span>
+      <small data-k="shp.type" class="tag"></small><small data-k="flt.mode" class="tag"></small><span class="faults" data-k="shp.faults" role="status"></span></h2>
     <div class="inner">
     <div class="empty" data-k="shp.empty">${t("Aucun vaisseau")}</div>
     <div class="body ship" data-k="shp.body" hidden>
       <div class="flight half" data-k="flt.body" hidden><div>
+        <div class="ctop"><b>${t("Vol")}</b><span class="chip" data-k="flt.landed">${DASH}</span></div>
         <div class="speed"><b data-k="flt.speed">0</b><span data-k="flt.unit">m/s</span><em data-k="flt.kmh">${DASH}</em></div>
         <canvas class="compass" data-k="flt.compass" width="600" height="70"></canvas>
         <div class="cells">
@@ -199,17 +201,16 @@ function buildPanels(): void {
           ${cell("flt.g", "Facteur G")}${cell("flt.atmo", "Densité atmo")}${cell("flt.gear", "Train")}
         </div>
         ${meter("flt.h2", "Hydrogène")}${meter("flt.qf", "Carburant quantique")}${meter("flt.boost", "Boost (réserve)")}
-        <div class="chips"><span class="chip" data-k="flt.landed">${DASH}</span><span class="chip" data-k="flt.boosting">${t("BOOST")}</span><span class="chip" data-k="flt.spool">${DASH}</span><span class="chip" data-k="flt.pli" hidden></span></div>
+        <div class="chips"><span class="chip" data-k="flt.boosting">${t("BOOST")}</span><span class="chip" data-k="flt.spool">${DASH}</span><span class="chip" data-k="flt.pli" hidden></span></div>
         </div><div data-k="shp.ifcs"><h3>${t("IFCS")}</h3>
         <div class="icos">${icons(IFCS, "ifcs")}</div></div>
       </div>
       <div class="hullside half"><div>
-        <div class="shipname"><b data-k="shp.name">${DASH}</b><span data-k="shp.manu"></span></div>
-        ${meter("shp.shld", "Boucliers")}
+        <div class="ctop"><b>${t("Intégrité")}</b></div>
         <div class="schema" data-k="shp.schema">
-          <div class="hullbar" data-k="shp.hull"><b data-k="shp.hull.t">${DASH}</b><div class="mbar" data-k="shp.hull.b"><i></i></div><span>${t("Coque")}</span></div>
           <div class="shieldwrap" data-k="shp.faces"><svg class="shield" id="shield-svg" data-k="shp.ring" viewBox="0 0 300 300" aria-label="${t("Boucliers par face")}"></svg></div>
         </div>
+        <div class="summary">${meter("shp.hull", "Coque")}${meter("shp.shld", "Boucliers")}</div>
         </div><div data-k="shp.power"><h3>${t("Énergie")}</h3>
         <div class="icos">${icons(POWER, "pwr")}${icons(LUMIERES, "shp")}</div>
         <div class="doorline" data-k="shp.doors.c"><div class="cell doors"><span>${t("Portes")}</span><b data-k="shp.doors">${DASH}</b><b class="lockt" data-k="shp.doors.lock"></b></div>
@@ -286,7 +287,7 @@ function drawCompass(heading: number): void {
   if (!ctx) return;
   const w = c.width, h = c.height, pxPerDeg = 4;
   ctx.clearRect(0, 0, w, h);
-  ctx.font = "600 20px 'Saira Condensed', sans-serif";
+  ctx.font = "600 18px Consolas, 'Courier New', monospace";
   ctx.textAlign = "center";
   const cards: Record<number, Key> = { 0: "N", 45: "NE", 90: "E", 135: "SE", 180: "S", 225: "SO", 270: "O", 315: "NO" };
   const start = Math.floor(heading - w / 2 / pxPerDeg);
@@ -297,10 +298,10 @@ function drawCompass(heading: number): void {
     const major = deg % 15 === 0;
     ctx.strokeStyle = major ? `rgba(${pal.tick},.9)` : `rgba(${pal.tick},.35)`;
     ctx.beginPath(); ctx.moveTo(x, h - 4); ctx.lineTo(x, h - (major ? 22 : 12)); ctx.stroke();
-    if (deg % 45 === 0) { ctx.fillStyle = "#cdeeff"; ctx.fillText(t(cards[deg]), x, 26); }
-    else if (major) { ctx.fillStyle = "rgba(160,200,225,.7)"; ctx.fillText(String(deg), x, 26); }
+    if (deg % 45 === 0) { ctx.fillStyle = "#f2f4ee"; ctx.fillText(t(cards[deg]), x, 26); }
+    else if (major) { ctx.fillStyle = "#a1abaa"; ctx.fillText(String(deg), x, 26); }
   }
-  ctx.fillStyle = pal.warn;
+  ctx.fillStyle = pal.acc;
   ctx.beginPath(); ctx.moveTo(w / 2 - 9, 0); ctx.lineTo(w / 2 + 9, 0); ctx.lineTo(w / 2, 12); ctx.fill();
   ctx.fillRect(w / 2 - 1, 34, 2, h - 34);
 }
@@ -310,8 +311,8 @@ function drawCompass(heading: number): void {
 // Chaque face : un anneau fin extérieur, l'arc épais du niveau (il se vide vers son centre) et un anneau fin intérieur.
 
 const C = 150; // centre du dessin (viewBox 300 x 300)
-const R_OUT = 117, R_BAR = 107, R_BAR_W = 12, R_IN = 97, R_HUB = 86, R_LABEL = 136;
-const COQUE = 1.4; // agrandissement de la silhouette dans le cadran : le plus large des dessins (rayon 62) touche juste le cercle intérieur
+const R_OUT = 117, R_BAR = 112, R_BAR_W = 5, R_IN = 97, R_HUB = 86, R_LABEL = 136;
+const COQUE = 1.6; // agrandissement de la silhouette dans le cadran : le plus large des dessins (rayon 62) touche juste le cercle intérieur
 interface Seg { face: number; a0: number; a1: number; }
 const LAYOUTS: Record<number, Seg[]> = {
   // angles en degrés, 0 = avant (haut), sens horaire
@@ -366,6 +367,7 @@ function buildShields(n: number, kind: GroundKind | null, modele: string): void 
   }).join("");
   const letters = (n === 2 ? [["F", 0], ["B", 180]] : [["F", 0], ["R", 90], ["B", 180], ["L", 270]]) as [string, number][];
   const hub = `
+    <circle class="sh-orbit" cx="${C}" cy="${C}" r="${R_IN}"/><path class="sh-nose" d="M ${C - 5} ${C - 119} L ${C} ${C - 126} L ${C + 5} ${C - 119} Z"/>
     <circle class="sh-hub" cx="${C}" cy="${C}" r="${R_HUB}"/>
     ${letters.map(([l, a]) => { const [x, y] = pt(R_HUB, a).split(" "); return `<circle class="sh-lbg" cx="${x}" cy="${y}" r="10"/><text class="sh-letter" x="${x}" y="${y}">${l}</text>`; }).join("")}
     <path class="sh-cross" d="M ${C} ${C - 64} V ${C + 64} M ${C - 64} ${C} H ${C + 64}"/>
@@ -465,7 +467,9 @@ function render(f: TelemetryFrame): void {
   // ── Vaisseau
   show("shp.empty", !hasVehicle); show("shp.body", hasVehicle);
   text("shp.title", t(ground ? "Véhicule" : "Vaisseau"));
+  show("shp.name", hasVehicle); show("shp.manu", hasVehicle);
   text("shp.type", kind ? tr("vtype", kind) : ""); // « Vaisseau » est déjà le titre
+  if (!hasVehicle) html("shp.faults", "");
   text("shp.empty", seat && ground ? seat.name : t("Aucun vaisseau"));
   if (hasVehicle) {
     text("shp.name", v.name || v.class_name || seat?.name || DASH);
@@ -478,19 +482,23 @@ function render(f: TelemetryFrame): void {
     show("shp.schema", schema);
     if (schema) renderShields(faces, kind, v.class_name);
     // Au sol, un bloc que le jeu n'envoie pas est masqué au lieu de rester vide.
-    show("shp.hull", !ground || v.health != null); show("shp.shld", !!v.shields && !faces.length); // les faces disent déjà tout, sur le cadran
+    show("shp.hull", !ground || v.health != null); show("shp.shld", !!v.shields);
     show("shp.power", !ground || !!v.power || !!v.annunciators); show("shp.doors.c", !ground || !!v.doors);
     const a = v.annunciators as unknown as Record<string, string> | null;
     const p = v.power;
     // Pas d'interrupteur quantique dans l'API : état du moteur (absent = pas de moteur quantique), et voyant, éteint en mode combat.
     const qd = v.quantum_travel?.state;
     const power = { ...p, quantum: !!qd && qd !== "off" && a?.qdrv !== "off" } as unknown as Record<string, boolean>;
-    for (const [k] of POWER) {
+    const pannes: string[] = [];
+    for (const [k, dessin, nom] of POWER) {
       const known = k === "quantum" ? !!qd && qd !== "unspecified" : !!p;
       const lamp = a?.[VOYANT[k]] ?? "";
       const panne = lamp in PANNES;
+      // Le jeu ne distingue que mineur et majeur : pas de niveau « critique » ici.
+      if (panne) { const grave = lamp.startsWith("major"); pannes.push(`<span data-s="${grave ? "major" : "minor"}">${icon(dessin)}<span>${t(nom)}<b>${t(grave ? "Majeur" : "Mineur")}</b></span><i aria-hidden="true">${grave ? "!" : "⚠"}</i></span>`); }
       iconState(`pwr.${k}`, panne ? lamp : !known ? "na" : power[k] ? "on" : "off", SYS_STATE);
     }
+    html("shp.faults", pannes.join(""));
     const st = fl1?.settings as unknown as Record<string, Availability> | undefined;
     for (const [k] of IFCS) iconState(`ifcs.${k}`, st ? avail(st[k]) : "off", SYS_STATE);
     iconState("shp.lights", v.lights_enabled ? "on" : "off", { on: "Allumées", off: "Éteintes" });
@@ -723,7 +731,7 @@ function overflows(): boolean {
 }
 // La carte est prioritaire. Trois dispositions, selon la fenêtre :
 //  - "below" : panneaux en bandeau, carte sur toute la largeur en dessous (cas courant, et téléphone) ;
-//  - "nest"  : fenêtre étroite (demi-écran 16:9) : Vaisseau et Navigation en haut, Personnage à gauche de la carte ;
+//  - "nest"  : fenêtre étroite (demi-écran 16:9) : Vaisseau et Armes en haut, Navigation à gauche de la carte ;
 //  - "rails" : fenêtre très large : Vaisseau à gauche, Navigation et Personnage à droite, carte au centre sur toute la hauteur.
 type Place = "below" | "nest" | "rails";
 const COL_MIN = 340, RAIL = 390, GAP = 14, MAP_MIN = 300, MAP_LOW = 240, PANEL_LOW = 150;
@@ -781,7 +789,7 @@ function tryBeside(p: "nest" | "rails", zCap: number, zoom: number | null): bool
   if (z == null) return false;
   if (p === "nest" && view.split.nestRow != null) {
     const h = Math.max(PANEL_LOW, view.split.nestRow * $("scroll").clientHeight);
-    if (h < document.querySelector<HTMLElement>('[data-panel="nav"]')!.getBoundingClientRect().height) {
+    if (h < Math.max(...["vaisseau", "perso"].map((id) => document.querySelector<HTMLElement>(`[data-panel="${id}"]`)!.getBoundingClientRect().height))) {
       $("grid").style.gridTemplateRows = `${h / currentZoom}px minmax(0, 1fr)`;
       $("grid").classList.add("clip");
     }
@@ -819,7 +827,7 @@ function fitMap(): void {
     const e = document.querySelector<HTMLElement>(`[data-panel="${id}"]`)!;
     return e.hidden ? null : e.getBoundingClientRect();
   };
-  const left = box(place === "nest" ? "perso" : "vaisseau"), right = place === "nest" ? null : box("nav") ?? box("perso");
+  const left = box(place === "nest" ? "nav" : "vaisseau"), right = place === "nest" ? null : box("nav") ?? box("perso");
   const x0 = left ? left.right - g.left + pad : pad;
   const x1 = right ? right.left - g.left - pad : g.width - pad;
   const y0 = place === "nest" ? left!.top - g.top : pad;
@@ -896,7 +904,7 @@ function dragTo(side: Side, x: number, y: number): void {
   else if (side === "left") view.split.nest = clamp((x - sc.left) / (COL_MIN + 1.5 * GAP), Z_LOW, 1);
   else {
     // "nest" par le haut : le zoom pour lequel la première rangée s'arrête au pointeur.
-    const row = document.querySelector<HTMLElement>('[data-panel="perso"]')!;
+    const row = document.querySelector<HTMLElement>('[data-panel="nav"]')!;
     let lo = Z_LOW, hi = 1;
     setPlace("nest");
     for (let i = 0; i < 7; i++) { const mid = (lo + hi) / 2; setZoom(mid); if (row.getBoundingClientRect().top > y + (GAP / 2) * mid) hi = mid; else lo = mid; }
