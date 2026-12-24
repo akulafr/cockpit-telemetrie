@@ -43,13 +43,7 @@
     </div>
   </div>
 
-  <aside id="essai" hidden>
-    <h3>Essai des commandes</h3>
-    <ul id="essai-lignes"></ul>
-    <h3>Noms bruts des armes</h3>
-    <pre id="essai-armes"></pre>
-    <button type="button" id="essai-stop" class="ghost small">Arrêter l'essai</button>
-  </aside>
+  <div id="cmd-toast" role="status" hidden></div>
 
   <div id="opt" class="overlay" hidden>
     <div class="card">
@@ -64,9 +58,9 @@
       <div id="opt-game" hidden><h3>Configuration du jeu</h3>
         <p class="hint">Activer la télémétrie, la phrase de passe et les FPS dans <code>user.cfg</code>. Rien n'est modifié sans ton clic sur « Appliquer ».</p>
         <div class="row"><button type="button" id="btn-game" class="ghost">Configurer le jeu…</button></div></div>
-      <div id="opt-commandes" hidden><h3>Commandes (essai)</h3>
-        <p class="hint">Un clic sur le voyant des lumières les allume ou les éteint dans le jeu. À activer aussi dans le jeu : Options &gt; Comms, « Game Telemetry Actions ». Éteint à chaque lancement de l'app.</p>
-        <label class="check"><input type="checkbox" id="opt-cmd" /> <span>Rendre le voyant des lumières cliquable</span></label>
+      <div id="opt-commandes" hidden><h3>Commandes</h3>
+        <p class="hint">Un clic sur un voyant agit dans le jeu : lumières, armes, moteurs, boucliers, portes, train, mode SCM / NAV et aides au pilotage. À activer aussi dans le jeu : Options &gt; Comms, « Game Telemetry Actions ».</p>
+        <label class="check"><input type="checkbox" id="opt-cmd" /> <span>Rendre les voyants cliquables</span></label>
         <label class="check"><input type="checkbox" id="opt-nofocus" /> <span>Essayer sans prendre la main au jeu (la saisie de texte ne marche plus dans l'app)</span></label></div>
       <div class="about">
         <p class="hint">Outil non officiel · non affilié à Cloud Imperium Games</p>
@@ -152,6 +146,8 @@
         <small>(plus besoin de la copier depuis le jeu)</small></label>
       <label class="check"><input id="g-debug" type="checkbox" /> Statistiques FPS et ping
         <small>(server.game.telemetry.debug.displayinfo = 1)</small></label>
+      <label class="check"><input id="g-actions" type="checkbox" /> Autoriser les commandes, pour les voyants cliquables
+        <small>(server.game.telemetry.trigger.actions.enabled = 1)</small></label>
       <div id="g-error" class="error"></div>
       <div id="g-ok" class="okmsg"></div>
       <div class="row">

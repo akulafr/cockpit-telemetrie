@@ -1,12 +1,12 @@
 // Cockpit télémétrie — tableau de bord pour la télémétrie locale de Star Citizen.
 // Outil non officiel, non affilié à Cloud Imperium Games. Basé sur le Telemetry Viewer du SDK.
-// Aucune action n'est envoyée au jeu : l'app lit seulement le flux de télémétrie.
+// L'app lit le flux de télémétrie. Les seules actions envoyées au jeu viennent d'un clic du joueur (commandes.ts), et c'est éteint par défaut.
 
 import "@fontsource/saira-condensed/400.css";
 import "@fontsource/saira-condensed/600.css";
 import "@fontsource/saira-condensed/700.css";
 import type { TelemetryFrame, FieldReading, Availability } from "./types";
-import { commandesFrame, commandesStop, drawCommandes, setupCommandes } from "./commandes";
+import { commandeHint, commandesFrame, commandesStop, drawCommandes, setupCommandes } from "./commandes";
 import { demoFrame } from "./demo";
 import qrcode from "qrcode-generator";
 import { StarMap } from "./starmap";
@@ -14,7 +14,7 @@ import { icon, type Icon } from "./icons";
 import { silhouetteVaisseau, voyantAiles } from "./silhouettes";
 import { silhouetteVehicule } from "./silhouettes-vehicules";
 import { groundSeat, isGroundType, type GroundKind } from "./vehicles";
-import { $, duration, el, escapeHtml, forgetNodes, show, state, text } from "./dom";
+import { $, duration, el, escapeHtml, forgetNodes, html, show, state, text } from "./dom";
 import { armed, armesHtml, renderArmes } from "./armes";
 import { noteJournal, setupJournal } from "./journal";
 import { renderServeur, setupServeur } from "./serveur";
@@ -161,6 +161,8 @@ function setupIconTips(): void {
     const name = document.createElement("b"), st = document.createElement("span");
     name.textContent = n.dataset.name!; st.textContent = n.dataset.state ?? "";
     tip.replaceChildren(name, st);
+    const cmd = commandeHint(n);
+    if (cmd) { const c = document.createElement("small"); c.textContent = cmd; tip.append(c); }
     tip.hidden = false;
     tip.style.left = "0";
     const r = n.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
@@ -207,7 +209,8 @@ function buildPanels(): void {
         </div>
         </div><div data-k="shp.power"><h3>${t("Énergie")}</h3>
         <div class="icos">${icons(POWER, "pwr")}${icons(LUMIERES, "shp")}</div>
-        <div class="cell doors" data-k="shp.doors.c"><span>${t("Portes")}</span><b data-k="shp.doors">${DASH}</b></div></div>
+        <div class="doorline" data-k="shp.doors.c"><div class="cell doors"><span>${t("Portes")}</span><b data-k="shp.doors">${DASH}</b></div>
+          <button type="button" class="sys" data-k="cmd.doors" data-name="${t("Portes")}" aria-label="${t("Portes")}" hidden></button><button type="button" class="sys" data-k="cmd.locks" data-name="${t("Verrous")}" aria-label="${t("Verrous")}" hidden></button></div></div>
       </div>
     </div>
     </div>
@@ -488,6 +491,10 @@ function render(f: TelemetryFrame): void {
     for (const [k] of IFCS) iconState(`ifcs.${k}`, st ? avail(st[k]) : "off", SYS_STATE);
     iconState("shp.lights", v.lights_enabled ? "on" : "off", { on: "Allumées", off: "Éteintes" });
     text("shp.doors", v.doors ? [tr("door", v.doors.open_state), tr("lock", v.doors.lock_state).toLowerCase()].filter(Boolean).join(" · ") : DASH);
+    // Boutons des portes : l'icône montre l'état actuel, la bulle dit ce que fait le clic.
+    html("cmd.doors", icon(v.doors?.open_state === "opened" ? "doorOpen" : "doorClosed")); html("cmd.locks", icon(v.doors?.lock_state === "locked" ? "locked" : "unlocked"));
+    for (const n of el("cmd.doors")) n.dataset.state = tr("door", v.doors?.open_state);
+    for (const n of el("cmd.locks")) n.dataset.state = tr("lock", v.doors?.lock_state);
   }
 
   // ── Navigation
@@ -1230,6 +1237,7 @@ const GAMEDIR_KEY = "cockpit.gamedir";
 const K_ENABLED = "server.game.telemetry.enabled";
 const K_PASS = "server.game.telemetry.passphrase";
 const K_DEBUG = "server.game.telemetry.debug.displayinfo";
+const K_ACTIONS = "server.game.telemetry.trigger.actions.enabled";
 interface CfgState { dir: string; cfg_path: string; looks_like_game: boolean; cfg_exists: boolean; values: Record<string, string>; }
 interface CfgChange { key: string; value: string | null; }
 let gameState: CfgState | null = null;
@@ -1259,6 +1267,7 @@ async function showGameState(dir: string): Promise<void> {
     `${t("Télémétrie :")} <b>${t(yes(K_ENABLED) ? "activée" : "non activée")}</b> · ${t("Phrase de passe :")} <b>${t(v[K_PASS] ? "définie dans user.cfg" : "non définie (le jeu en génère une)")}</b> · ${t("FPS/ping :")} <b>${t(yes(K_DEBUG) ? "oui" : "non")}</b>`,
   ].join("<br>");
   $<HTMLInputElement>("g-debug").checked = yes(K_DEBUG);
+  $<HTMLInputElement>("g-actions").checked = yes(K_ACTIONS);
 }
 
 async function openGameDialog(): Promise<void> {
@@ -1286,6 +1295,7 @@ async function applyGameCfg(): Promise<void> {
   const changes: CfgChange[] = [
     { key: K_ENABLED, value: $<HTMLInputElement>("g-enabled").checked ? "1" : "0" },
     { key: K_DEBUG, value: $<HTMLInputElement>("g-debug").checked ? "1" : null },
+    { key: K_ACTIONS, value: $<HTMLInputElement>("g-actions").checked ? "1" : null },
   ];
   let pass: string | null = null;
   if ($<HTMLInputElement>("g-pass").checked) {
@@ -1518,7 +1528,7 @@ async function main(): Promise<void> {
   setupView(); setupJournal(); setupServeur();
   setupOptions(switchLang, repaint, () => (IS_TAURI ? () => { invoke("open_repo").catch(() => {}); } : null));
   await loadTauri();
-  setupCommandes(IS_TAURI ? invoke : null, () => mode === "connected");
+  setupCommandes(IS_TAURI ? invoke : null, () => (mode === "connected" ? "game" : mode === "relay" || mode === "demo" ? mode : "none"));
   nativeLang();
 
   await listen("tick", backgroundTick);

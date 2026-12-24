@@ -131,7 +131,8 @@ h3 .tag { margin-left: 4px; }
 /* ── Cellules */
 .cells { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin: 8px 0; }
 .cells.two { grid-template-columns: repeat(2, 1fr); }
-.cell.doors { display: flex; align-items: baseline; gap: 12px; margin-top: 8px; }
+.doorline { display: flex; gap: 4px; margin-top: 8px; } .doorline[hidden] { display: none; }
+.cell.doors { flex: 1; display: flex; align-items: baseline; gap: 12px; } .doorline button { flex: none; width: 44px; padding: 0; } .doorline button[hidden] { display: none; }
 .cell { background: rgba(var(--acc-rgb), 0.05); border-left: 2px solid var(--line2); padding: 3px 4px 3px 7px; min-width: 0; }
 .cell span { display: block; font-size: 12px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.05em; }
 .cell b { display: block; font-size: 18px; letter-spacing: 0; font-weight: 600; line-height: 1.15; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
@@ -484,9 +485,17 @@ label.check small { color: var(--n1); font-size: 13px; }
 @media (max-width: 480px) { .topbar { gap: 7px; } .brand { font-size: 17px; letter-spacing: 0.04em; } .topbar .ghost { padding-inline: 10px; } }
 @media (max-width: 480px) { #srv { width: max-content; max-width: calc(100vw - 16px); } }
 
-/* ── Essai des commandes (v2) */
-body[data-commandes] [data-k="shp.lights"] { cursor: pointer; border-color: var(--cyan); box-shadow: 0 0 0 1px var(--cyan); touch-action: manipulation; }
-body[data-commande-attente] [data-k="shp.lights"] { opacity: 0.5; cursor: progress; }
-#essai { position: fixed; z-index: 30; right: 12px; bottom: 12px; width: min(400px, calc(100vw - 24px)); max-height: 42vh; overflow-y: auto; padding: 12px 14px; background: var(--card); border: 1px solid var(--line2); font-size: 15px; }
-#essai[hidden] { display: none; } #essai h3 { margin: 0 0 6px; } #essai ul { list-style: none; margin: 0 0 10px; padding: 0; }
-#essai li { padding: 5px 0; border-bottom: 1px solid var(--line); } #essai pre { margin: 0 0 10px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; font-size: 13px; }
+/* ── Voyants cliquables */
+[data-cmd] { cursor: pointer; touch-action: manipulation; user-select: none; }
+.sys[data-cmd]:not([data-s^="m"]) { border-color: var(--cyan); }
+.sys[data-cmd][data-s^="m"] { outline: 1px solid var(--cyan); outline-offset: 1px; }
+.sys[data-cmd]:hover, .cell[data-cmd]:hover, .tag[data-cmd]:hover { box-shadow: 0 0 0 1px var(--cyan); }
+.cell[data-cmd] { border-left-color: var(--cyan); } .tag[data-cmd] { border-color: var(--cyan); }
+.doorline [data-cmd] { color: var(--cyan); }
+[data-cmd="wait"] { opacity: 0.45; cursor: progress; }
+.sys[data-cmd="hold"] { position: relative; }
+.sys[data-cmd="hold"]::after { content: ""; position: absolute; inset: auto 0 0; height: 4px; background: var(--orange); transform-origin: left; animation: cmd-hold 1.5s linear both; }
+@keyframes cmd-hold { from { transform: scaleX(0); } }
+.icotip small { display: block; font-size: 14px; color: var(--cyan); }
+#cmd-toast { position: fixed; z-index: 41; left: 50%; bottom: 84px; translate: -50% 0; width: max-content; max-width: min(560px, calc(100vw - 24px)); padding: 10px 16px; font-size: 16px; color: var(--txt); background: var(--card); border: 1px solid var(--amber); }
+#cmd-toast[hidden] { display: none; }

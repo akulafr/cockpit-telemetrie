@@ -3,11 +3,8 @@
 // Ajout à l'app. Licence du SDK, section 4 : seulement des commandes documentées, déclenchées volontairement par le
 // joueur. Donc : une liste fermée (la page ne peut pas demander un nom d'action libre), un envoi par geste, jamais de
 // nouvel essai automatique, et aucun appel depuis la réception des trames ni depuis le partage réseau.
-//
-// Version d'essai : lumières seulement, pour savoir si le jeu accepte un clic fait hors de sa fenêtre.
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Instant;
 
 use serde::{Deserialize, Serialize};
 
@@ -26,20 +23,78 @@ impl Enabled {
     }
 }
 
-#[derive(Clone, Copy, Debug, Deserialize)]
+/// Ce que l'app sait commander. Exclus exprès : centrale, quantique, éjection, autodestruction, largage.
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
-pub enum Command {
-    LightsOn,
-    LightsOff,
+pub enum System {
+    Lights,
+    Weapons,
+    Engines,
+    Shields,
+    Doors,
+    Locks,
+    Gear,
+    Nav,
+    Coupled,
+    Cruise,
+    Gsafe,
+    Esp,
+    Limiter,
+    Proximity,
+    Gravity,
+    Stability,
+}
+
+impl System {
+    const ALL: [System; 16] = [
+        System::Lights, System::Weapons, System::Engines, System::Shields, System::Doors, System::Locks, System::Gear, System::Nav,
+        System::Coupled, System::Cruise, System::Gsafe, System::Esp, System::Limiter, System::Proximity, System::Gravity, System::Stability,
+    ];
+
+    /// Actions du jeu pour activer et désactiver. Deux actions explicites dès que le jeu en a : une trame en retard ne peut
+    /// alors pas inverser l'intention. Croisière et ESP n'ont qu'une bascule.
+    fn actions(self) -> (&'static str, &'static str) {
+        match self {
+            System::Lights => ("v_lights_on", "v_lights_off"),
+            System::Weapons => ("v_power_set_weapons_on", "v_power_set_weapons_off"),
+            System::Engines => ("v_power_set_thrusters_on", "v_power_set_thrusters_off"),
+            System::Shields => ("v_power_set_shields_on", "v_power_set_shields_off"),
+            System::Doors => ("v_open_all_doors", "v_close_all_doors"),
+            System::Locks => ("v_lock_all_doors", "v_unlock_all_doors"),
+            System::Gear => ("v_deploy_landing_system", "v_retract_landing_system"),
+            System::Nav => ("v_master_mode_set_nav", "v_master_mode_set_scm"),
+            // Le jeu commande le découplage : le sens est inversé.
+            System::Coupled => ("v_ifcs_vector_decoupling_off", "v_ifcs_vector_decoupling_on"),
+            System::Cruise => ("v_ifcs_throttle_swap_mode", "v_ifcs_throttle_swap_mode"),
+            System::Gsafe => ("v_ifcs_gsafe_on", "v_ifcs_gsafe_off"),
+            System::Esp => ("v_ifcs_toggle_esp", "v_ifcs_toggle_esp"),
+            System::Limiter => ("v_ifcs_speed_limiter_on", "v_ifcs_speed_limiter_off"),
+            System::Proximity => ("v_ifcs_proximity_assist_on", "v_ifcs_proximity_assist_off"),
+            System::Gravity => ("v_ifcs_gravity_compensation_on", "v_ifcs_gravity_compensation_off"),
+            System::Stability => ("v_ifcs_stability_on", "v_ifcs_stability_off"),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Command {
+    system: System,
+    on: bool,
 }
 
 impl Command {
     fn action(self) -> &'static str {
-        match self {
-            Command::LightsOn => "v_lights_on",
-            Command::LightsOff => "v_lights_off",
-        }
+        let (on, off) = self.system.actions();
+        if self.on { on } else { off }
     }
+}
+
+/// Systèmes dont le jeu annonce les deux sens.
+pub async fn available(link: &Link) -> Result<Vec<System>, ClientError> {
+    let list = list_triggerable_actions(link).await?;
+    let has = |name: &str| list.iter().any(|a| a.action_name == name);
+    Ok(System::ALL.into_iter().filter(|s| has(s.actions().0) && has(s.actions().1)).collect())
 }
 
 #[derive(Debug, Serialize)]
@@ -47,13 +102,11 @@ pub struct Report {
     /// "ok", un refus du jeu ("map_inactive", "filtered"…), ou "disabled", "not_connected", "not_listed", "error", "unknown".
     pub status: String,
     pub detail: Option<String>,
-    /// Durée de l'appel au jeu, en millisecondes.
-    pub rpc_ms: Option<u64>,
 }
 
 impl Report {
     fn new(status: &str, detail: Option<String>) -> Self {
-        Self { status: status.into(), detail, rpc_ms: None }
+        Self { status: status.into(), detail }
     }
 }
 
@@ -66,36 +119,19 @@ pub async fn send(enabled: &Enabled, link: Option<Link>, command: Command) -> Re
     let action = command.action();
     match list_triggerable_actions(&link).await {
         Err(e) => return Report::new("error", Some(e.to_string())),
-        Ok(list) if !list.iter().any(|a| a.action_name == action) => return Report::new("not_listed", Some(format!("{} actions", list.len()))),
+        Ok(list) if !list.iter().any(|a| a.action_name == action) => return Report::new("not_listed", None),
         Ok(_) => {}
     }
     // Éteint pendant la question précédente : rien ne part.
     if !enabled.get() {
         return Report::new("disabled", None);
     }
-    let start = Instant::now();
-    let mut report = match trigger_game_action(&link, action, None).await {
+    match trigger_game_action(&link, action, None).await {
         Ok(status) => Report::new(&status.as_str_name().trim_start_matches("TRIGGER_GAME_ACTION_STATUS_").to_ascii_lowercase(), None),
         Err(e @ ClientError::Unauthenticated { .. }) => Report::new("error", Some(e.to_string())),
         // Réponse perdue ou trop tardive : le jeu a peut-être exécuté la commande.
         Err(e) => Report::new("unknown", Some(e.to_string())),
-    };
-    report.rpc_ms = Some(start.elapsed().as_millis() as u64);
-    report
-}
-
-/// La fenêtre active est-elle celle de cette app ? None hors de Windows.
-pub fn own_window_active() -> Option<bool> {
-    #[cfg(windows)]
-    {
-        use windows::Win32::System::Threading::GetCurrentProcessId;
-        use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
-        let mut pid = 0;
-        unsafe { GetWindowThreadProcessId(GetForegroundWindow(), Some(&mut pid)) };
-        Some(pid == unsafe { GetCurrentProcessId() })
     }
-    #[cfg(not(windows))]
-    None
 }
 
 #[cfg(test)]
@@ -107,6 +143,8 @@ mod tests {
     use tonic::Code;
 
     const LIGHTS: [(&str, &str); 2] = [("v_lights_on", "lights_controller"), ("v_lights_off", "lights_controller")];
+
+    const LIGHTS_ON: Command = Command { system: System::Lights, on: true };
 
     fn on() -> Enabled {
         let e = Enabled::default();
@@ -124,41 +162,53 @@ mod tests {
 
     #[tokio::test]
     async fn one_click_sends_one_explicit_action() {
-        for (command, action) in [(Command::LightsOn, "v_lights_on"), (Command::LightsOff, "v_lights_off")] {
-            let mock = MockServer::builder().actions(LIGHTS).start().await;
-            assert_eq!(run(&on(), &mock, command).await, ("ok".into(), vec![action.into()]));
+        for system in System::ALL {
+            let (yes, no) = system.actions();
+            for (on_, action) in [(true, yes), (false, no)] {
+                let mock = MockServer::builder().actions([(yes, "x"), (no, "x")]).start().await;
+                assert_eq!(run(&on(), &mock, Command { system, on: on_ }).await, ("ok".into(), vec![action.into()]));
+            }
         }
     }
 
     #[tokio::test]
     async fn off_by_default_and_never_without_the_game() {
         let mock = MockServer::builder().actions(LIGHTS).start().await;
-        assert_eq!(run(&Enabled::default(), &mock, Command::LightsOn).await, ("disabled".into(), vec![]));
-        assert_eq!(send(&on(), None, Command::LightsOn).await.status, "not_connected");
+        assert_eq!(run(&Enabled::default(), &mock, LIGHTS_ON).await, ("disabled".into(), vec![]));
+        assert_eq!(send(&on(), None, LIGHTS_ON).await.status, "not_connected");
     }
 
     #[tokio::test]
     async fn no_substitute_when_the_action_is_missing() {
         let mock = MockServer::builder().actions([("v_lights_off", "lights_controller"), ("v_lights", "lights_controller")]).start().await;
-        assert_eq!(run(&on(), &mock, Command::LightsOn).await, ("not_listed".into(), vec![]));
+        assert_eq!(run(&on(), &mock, LIGHTS_ON).await, ("not_listed".into(), vec![]));
         let mock = MockServer::builder().fail_list_actions(Code::Unavailable, "éteint").start().await;
-        assert_eq!(run(&on(), &mock, Command::LightsOn).await, ("error".into(), vec![]));
+        assert_eq!(run(&on(), &mock, LIGHTS_ON).await, ("error".into(), vec![]));
     }
 
     #[tokio::test]
     async fn refusals_and_lost_answers_are_reported_without_retry() {
         for (status, name) in [(Status::MapInactive, "map_inactive"), (Status::Filtered, "filtered"), (Status::RateLimited, "rate_limited"), (Status::Failed, "failed")] {
             let mock = MockServer::builder().actions(LIGHTS).trigger_status(status).start().await;
-            assert_eq!(run(&on(), &mock, Command::LightsOn).await, (name.into(), vec!["v_lights_on".into()]));
+            assert_eq!(run(&on(), &mock, LIGHTS_ON).await, (name.into(), vec!["v_lights_on".into()]));
         }
         let mock = MockServer::builder().actions(LIGHTS).fail_trigger(Code::Unavailable, "coupure").start().await;
-        assert_eq!(run(&on(), &mock, Command::LightsOn).await, ("unknown".into(), vec!["v_lights_on".into()]));
+        assert_eq!(run(&on(), &mock, LIGHTS_ON).await, ("unknown".into(), vec!["v_lights_on".into()]));
+    }
+
+    #[tokio::test]
+    async fn only_systems_with_both_directions_are_offered() {
+        let mock = MockServer::builder().actions([("v_lights_on", "x"), ("v_lights_off", "x"), ("v_open_all_doors", "x"), ("v_ifcs_toggle_esp", "x"), ("v_eject", "x")]).start().await;
+        let link = connect(&mock.addr().to_string(), None).await.unwrap();
+        assert_eq!(available(&link).await.unwrap(), vec![System::Lights, System::Esp]);
+        assert!(mock.counters().trigger_calls.is_empty(), "demander la liste n'envoie rien");
     }
 
     #[test]
     fn the_page_cannot_name_another_action() {
-        assert!(serde_json::from_str::<Command>("\"lights_on\"").is_ok());
-        for bad in ["\"v_lights_on\"", "\"v_eject\"", "\"v_self_destruct\"", "\"\"", "{}", "null"] {
+        assert!(serde_json::from_str::<Command>(r#"{"system":"lights","on":true}"#).is_ok());
+        for bad in [r#"{"system":"v_eject","on":true}"#, r#"{"system":"powerplant","on":false}"#, r#"{"system":"quantum","on":true}"#, r#"{"system":"lights"}"#,
+            r#"{"system":"lights","on":true,"hold_ms":5000}"#, "\"v_self_destruct\"", "{}", "null"] {
             assert!(serde_json::from_str::<Command>(bad).is_err(), "{bad}");
         }
     }

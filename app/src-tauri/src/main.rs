@@ -132,9 +132,11 @@ async fn command_send(
     Ok(actions::send(enabled.inner(), link, command).await)
 }
 
+/// Voyants que le jeu accepte de commander en ce moment.
 #[tauri::command]
-fn own_window_active() -> Option<bool> {
-    actions::own_window_active()
+async fn commands_list(client: tauri::State<'_, SharedGrpcClient>, frame: tauri::State<'_, LatestFrame>) -> Result<Vec<actions::System>, String> {
+    let Some(link) = grpc::live_link(client.inner(), frame.inner()).await else { return Ok(Vec::new()) };
+    actions::available(&link).await.map_err(|e| e.to_string())
 }
 
 /// Essai : la fenêtre reçoit les clics sans devenir la fenêtre active. Impossible alors d'y taper du texte.
@@ -292,7 +294,7 @@ fn main() {
         .manage(relay::SharedRelay::default())
         .manage(maj::Pending::default())
         .manage(maj::Renamed::default())
-        .invoke_handler(tauri::generate_handler![connect, disconnect, get_latest_frame, commands_enable, command_send, own_window_active, window_no_focus, open_repo, toggle_console, get_autoconnect, get_field_catalog, share_start, share_stop, share_status, share_new_code, lan_find, lan_get, game_detect, game_cfg_read, game_cfg_write, game_new_passphrase, maj_check, maj_install, maj_restart, set_lang])
+        .invoke_handler(tauri::generate_handler![connect, disconnect, get_latest_frame, commands_enable, command_send, commands_list, window_no_focus, open_repo, toggle_console, get_autoconnect, get_field_catalog, share_start, share_stop, share_status, share_new_code, lan_find, lan_get, game_detect, game_cfg_read, game_cfg_write, game_new_passphrase, maj_check, maj_install, maj_restart, set_lang])
         .setup(|app| {
             // Titre de la fenêtre suivi de la version réelle, par exemple « Cockpit télémétrie v1.3.0 ».
             if let Some(window) = app.get_webview_window("main") {
