@@ -128,6 +128,12 @@ const DESSINS: Record<string, string> = {
   scorpius: "c 0,-30 3,-30 5,-35 15,-12 18,-5 48,21 49,35 45,34 17,19 12,26 8,25 7,28 0,28",
   skylark: "c 0,-38 7,-38 8,-32 12,-50 14,-49 36,8 38,4 39,20 48,38 46,41 36,30 36,34 22,50 0,50",
   zeus: "c 0,-48 6,-48 8,-44 16,-12 20,14 28,20 37,38 36,41 20,36 13,50 8,44 0,45",
+  // Motos volantes
+  dragonfly: "c 0,-28 3.5,-28 3.5,-3 5,14 5,20 3,22 3,30 5,34 3,40 0,40|p 4,-50 13,-50 13,-21 14.5,-20 14.5,-14 9,-13 8,-8 5,-8 4,-14|p 2,-16 6,-16 6,-10 2,-10|p 3,-2 9.5,-1 9.5,1.5 3,3|p 5.5,26 15.5,26 15.5,50 5.5,50|p 2,30 7,30 7,36 2,36",
+  hoverquad: "c 0,-48 3.5,-48 12,-46 15,-30 10,-7 4.5,3 8,4 8,15 14,27 7.5,46 0,46|p 15,-50 26,-34 18.5,-18 13,-26 12,-42|p 18.5,18 25.5,34 15.5,50 11,42 12,25",
+  nox: "c 0,-50 2,-50 3.5,-48 8.3,-24 7,-4 8.3,8 12.5,18 12.5,25 5,47 4,45 7,30 4,30 2,48 0,50",
+  pulse: "c 0,-50 2.7,-50 2.7,-34 5,-33 7.4,-26 9,-6 8.3,24 7.4,36 4.5,45 1,50 0,50|p 6,-15 13.4,-16 13.4,-13 6,-11|p 6,19 13,18 13,20.5 10,21 9.5,25 6,25",
+  x1: "c 0,-50 0.7,-50 0.7,-40 1.5,-38 6.5,-25 5,-42 10.5,-19 12,4 11,26 9,50 7.5,50 3.5,23 0,23",
 };
 
 /** Début du class_name du jeu, une ligne par famille : « ANVL_Hornet » vaut pour toutes ses variantes.
@@ -164,6 +170,7 @@ const FAMILLES: [string, string][] = [
   ["RSI_Perseus", "perseus"], ["RSI_Polaris", "polaris"], ["RSI_Salvation", "salvation"], ["RSI_Scorpius", "scorpius"],
   ["RSI_Skylark", "skylark"], ["RSI_Zeus", "zeus"],
   ["VNCL_Blade", "blade"], ["VNCL_Glaive", "glaive"], ["VNCL_Scythe", "scythe"], ["VNCL_Stinger", "stinger"],
+  ["CNOU_HoverQuad", "hoverquad"], ["DRAK_Dragonfly", "dragonfly"], ["MRAI_Pulse", "pulse"], ["ORIG_X1", "x1"], ["XIAN_Nox", "nox"],
   ["XIAN_Scout", "khartu"], ["XNAA_SanTokYai", "santokyai"],
 ];
 
