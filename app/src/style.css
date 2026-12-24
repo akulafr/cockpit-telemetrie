@@ -301,6 +301,10 @@ body.mapfull .grid { display: none !important; }
 .map-pos { position: absolute; top: 46px; left: 10px; font-size: 15px; font-weight: 600; color: var(--amber); letter-spacing: 0.04em; text-shadow: 0 1px 4px #000; pointer-events: none; }
 @media (max-width: 600px) { .map-btn, .map-tab { padding: 6px 8px; } .map-tools { top: auto; bottom: 26px; } .map-layers { top: auto; bottom: 66px; } .map-card { bottom: 66px; } }
 .map-status.err { color: var(--amber); }
+.map-read { position: absolute; top: 72px; left: 10px; max-width: min(430px, calc(100% - 80px)); padding: 5px 34px 5px 10px; font-size: 14px; color: var(--txt); background: rgba(4, 12, 20, 0.85); border: 1px solid var(--cyan); }
+.maphud { container-type: inline-size; } @container (max-width: 720px) { [data-act="read"] span { display: none; } }
+.map-read[hidden], .map-btn[hidden] { display: none; }
+.map-read.err { border-color: var(--amber); }
 
 /* ── Navigation */
 .crumbs { font-size: 20px; font-weight: 600; display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; margin-bottom: 6px; }

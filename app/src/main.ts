@@ -1,4 +1,4 @@
-// Cockpit télémétrie — tableau de bord pour la télémétrie locale de Star Citizen.
+// STARPIT télémétrie — tableau de bord pour la télémétrie locale de Star Citizen.
 // Outil non officiel, non affilié à Cloud Imperium Games. Basé sur le Telemetry Viewer du SDK.
 // L'app lit le flux de télémétrie. Les seules actions envoyées au jeu viennent d'un clic du joueur (commandes.ts), et c'est éteint par défaut.
 
@@ -9,7 +9,7 @@ import type { TelemetryFrame, FieldReading, Availability } from "./types";
 import { commandeHint, commandesFrame, commandesStop, drawCommandes, setupCommandes } from "./commandes";
 import { demoFrame } from "./demo";
 import qrcode from "qrcode-generator";
-import { StarMap } from "./starmap";
+import { StarMap, type ReadPosition } from "./starmap";
 import { icon, type Icon } from "./icons";
 import { silhouetteVaisseau, voyantAiles } from "./silhouettes";
 import { silhouetteVehicule } from "./silhouettes-vehicules";
@@ -973,6 +973,8 @@ function setupView(): void {
   starmap = new StarMap($<HTMLCanvasElement>("map-canvas"), $("map-hud"), {
     toggleFull: () => { view.mapFull = !view.mapFull; saveView(); applyPanels(); return !!view.mapFull; },
     isFull: () => !!view.mapFull,
+    readPosition: IS_TAURI ? () => invoke<ReadPosition>("position_read") : undefined,
+    canRead: () => mode === "connected",
   });
   setupGrips(); buildToggles(); applyPanels(); setupIconTips();
   window.addEventListener("resize", scheduleFit);
@@ -1541,7 +1543,7 @@ async function main(): Promise<void> {
 
   await listen("tick", backgroundTick);
   await listen<string>("telemetry-connected", () => {
-    mode = "connected"; lastFrameAt = 0; lastSeq = -1; commandesStop();
+    mode = "connected"; lastFrameAt = 0; lastSeq = -1; commandesStop(); starmap?.clearReading();
     setStatus("ok", "Connecté · {0}", settings.address);
   });
   await listen<{ reason: string; message: string | null }>("telemetry-disconnected", (e) => {

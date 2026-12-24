@@ -1,4 +1,4 @@
-﻿# Construit Cockpit-telemetrie.exe sur ton PC Windows.
+﻿# Construit STARPIT télémétrie sur ton PC Windows.
 # Installe ce qui manque (Rust, Node.js, outils C++ de Visual Studio, protoc), puis compile.
 # Lancé par CONSTRUIRE.bat. Les installations passent par winget et peuvent demander une confirmation Windows.
 
@@ -81,7 +81,7 @@ if ($LASTEXITCODE -ne 0) { throw "La compilation Rust a échoué" }
 
 $exe = Join-Path $Racine "app\src-tauri\target\x86_64-pc-windows-msvc\release\cockpit-telemetrie.exe"
 $version = (Get-Content (Join-Path $Racine "app\src-tauri\tauri.conf.json") -Raw | ConvertFrom-Json).version
-$dest = Join-Path $Racine "Cockpit-telemetrie-v$version.exe"
+$dest = Join-Path $Racine "STARPIT-telemetrie-v$version.exe"
 Copy-Item -Force $exe $dest
 Titre "Terminé"
 Write-Host "  L'app est prête : $dest" -ForegroundColor Green

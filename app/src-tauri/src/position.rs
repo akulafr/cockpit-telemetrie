@@ -21,6 +21,69 @@ pub fn parse(text: &str) -> Option<[f64; 3]> {
     Some([decimal(x)?, decimal(y)?, decimal(z)?])
 }
 
+/// Résultat d'une lecture du presse-papiers, en mètres dans le repère du système.
+#[derive(serde::Serialize)]
+#[serde(tag = "status", rename_all = "snake_case")]
+pub enum Reading {
+    Ok { metres: [f64; 3] },
+    /// Vide, pas du texte, ou un autre texte.
+    NoPosition,
+    /// Une autre app tient le presse-papiers.
+    Busy,
+}
+
+pub fn read() -> Reading {
+    match clipboard_text() {
+        Err(()) => Reading::Busy,
+        Ok(text) => match text.as_deref().and_then(parse) {
+            Some(metres) => Reading::Ok { metres },
+            None => Reading::NoPosition,
+        },
+    }
+}
+
+/// Texte du presse-papiers, ou `None` s'il n'y en a pas ou s'il est trop long pour être une position.
+#[cfg(windows)]
+fn clipboard_text() -> Result<Option<String>, ()> {
+    use windows::Win32::Foundation::HGLOBAL;
+    use windows::Win32::System::DataExchange::{CloseClipboard, GetClipboardData, OpenClipboard};
+    use windows::Win32::System::Memory::{GlobalLock, GlobalSize, GlobalUnlock};
+    const CF_UNICODETEXT: u32 = 13;
+
+    struct Open;
+    impl Drop for Open {
+        fn drop(&mut self) {
+            // SAFETY: only built after a successful OpenClipboard on this thread.
+            let _ = unsafe { CloseClipboard() };
+        }
+    }
+    // SAFETY: the clipboard stays open (`_open`) while its memory is read; the read is bounded by GlobalSize.
+    unsafe {
+        OpenClipboard(None).map_err(|_| ())?;
+        let _open = Open;
+        let Ok(handle) = GetClipboardData(CF_UNICODETEXT) else { return Ok(None) };
+        let memory = HGLOBAL(handle.0);
+        let units = GlobalSize(memory) / 2;
+        // Windows peut réserver un peu plus que le texte : la vraie longueur est vérifiée par `parse`.
+        if units == 0 || units > 4096 {
+            return Ok(None);
+        }
+        let start = GlobalLock(memory) as *const u16;
+        if start.is_null() {
+            return Ok(None);
+        }
+        let all = std::slice::from_raw_parts(start, units);
+        let text = String::from_utf16(all.split(|&u| u == 0).next().unwrap_or_default()).ok();
+        let _ = GlobalUnlock(memory);
+        Ok(text)
+    }
+}
+
+#[cfg(not(windows))]
+fn clipboard_text() -> Result<Option<String>, ()> {
+    Ok(None)
+}
+
 #[cfg(test)]
 mod tests {
     use super::parse;

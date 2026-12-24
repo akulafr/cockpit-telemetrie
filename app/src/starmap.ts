@@ -8,6 +8,7 @@
 
 import { fond, fondCarte, pal } from "./theme";
 import { bodyTexture, paintTextures } from "./planets";
+import { relativePosition } from "./position";
 import { OLD_POIS } from "./releves2022";
 import { locale, t, tAny, type Key } from "./i18n";
 
@@ -270,6 +271,11 @@ function fmtDist(km: number): string {
   return `${(km / 1e6).toLocaleString(locale(), { maximumFractionDigits: 2 })} Gm`;
 }
 
+/** Réponse du programme à « Ma position » : coordonnées de /showlocation, en mètres. */
+export type ReadPosition = { status: "ok"; metres: [number, number, number] } | { status: "no_position" | "busy" };
+interface Reading { metres: [number, number, number]; x: number; y: number; at: number; sys: SysId; } // x, y en km ; at : heure de l'import
+const GROUND: Kind[] = ["city", "outpost", "poi", "site", "old"];
+
 export class StarMap {
   private ents: Ent[] = [];
   private loc: Locator | null = null;
@@ -293,7 +299,7 @@ export class StarMap {
   private W = 0; private H = 0; private px = 1; // taille du canevas en pixels réels, pixels réels par px CSS
 
   constructor(private canvas: HTMLCanvasElement, private hud: HTMLElement,
-    private host: { toggleFull: () => boolean; isFull: () => boolean }) {
+    private host: { toggleFull: () => boolean; isFull: () => boolean; readPosition?: () => Promise<ReadPosition>; canRead: () => boolean }) {
     this.ctx = canvas.getContext("2d")!;
     this.buildHud();
     new ResizeObserver(() => this.resize()).observe(canvas);
@@ -302,6 +308,7 @@ export class StarMap {
     const tick = (t: number) => { requestAnimationFrame(tick); this.frame(t); };
     requestAnimationFrame(tick);
     this.load();
+    window.setInterval(() => { if (this.reading) this.syncHud(); }, 10_000); // âge de la position importée
   }
 
   // ── Chargement
@@ -369,6 +376,7 @@ export class StarMap {
     this.hud.innerHTML = `
       <div class="map-tabs">${SYSTEMS.map((s) => `<button class="map-tab" data-sys="${s.id}">${s.name}</button>`).join("")}</div>
       <div class="map-tools">
+        <button class="map-btn" data-act="read" title="${t("Tape /showlocation dans le chat du jeu, puis clique ici : l'app lit une fois le presse-papiers")}" aria-label="${t("Ma position")}" hidden>⌖<span> ${t("Ma position")}</span></button>
         <button class="map-btn" data-act="follow" title="${t("Centrer sur ta position et la suivre")}">${t("◎ Suivre")}</button>
         <button class="map-btn" data-act="fit" title="${t("Voir tout le système")}">${t("⤢ Système")}</button>
         <button class="map-btn" data-act="places" title="${t("Choisir les lieux affichés sur les planètes et les lunes")}">${t("Lieux ▾")}</button>
@@ -384,6 +392,7 @@ export class StarMap {
         <button class="map-btn" data-act="out" title="${t("Dézoomer (molette, ou touche −)")}">−</button>
       </div>
       <div class="map-pos"></div>
+      <div class="map-read" role="status" hidden><span></span><button class="map-x" data-act="unread" title="${t("Effacer")}" aria-label="${t("Effacer")}">×</button></div>
       <div class="map-local" hidden></div>
       <div class="map-card" hidden></div>
       <div class="map-foot"><span class="map-status"></span></div>`;
@@ -406,6 +415,8 @@ export class StarMap {
         if (this.playerSys && this.playerSys !== this.sys) this.showSystem(this.playerSys);
         this.centerOnPlayer();
       }
+      if (act === "read" && e.isTrusted) void this.importReading();
+      if (act === "unread") this.clearReading();
       if (act === "in") this.zoomCenter(3);
       if (act === "out") this.zoomCenter(1 / 3);
       if (act === "fit") { this.follow = false; this.fitSystem(); }
@@ -425,6 +436,10 @@ export class StarMap {
     this.hud.querySelector<HTMLElement>(".map-layers")!.hidden = !this.layersOpen;
     for (const b of this.hud.querySelectorAll<HTMLElement>("[data-layer]")) b.setAttribute("aria-pressed", String(this.layers[b.dataset.layer as Layer]));
     this.hud.querySelector<HTMLElement>('[data-act="full"]')!.dataset.s = this.host.isFull() ? "on" : "";
+    this.hud.querySelector<HTMLElement>('[data-act="read"]')!.hidden = !this.host.readPosition || !this.host.canRead();
+    const read = this.hud.querySelector<HTMLElement>(".map-read")!, line = this.readingText();
+    read.hidden = !line; read.classList.toggle("err", !!this.readError);
+    if (read.firstElementChild!.textContent !== line) read.firstElementChild!.textContent = line;
     const pos = this.hud.querySelector<HTMLElement>(".map-pos")!;
     if (pos.textContent !== this.posText) pos.textContent = this.posText;
     const card = this.hud.querySelector<HTMLElement>(".map-card")!;
@@ -439,10 +454,71 @@ export class StarMap {
       const html = `<button class="map-x" data-act="close">×</button>
         <b>${esc(placeName(e))}</b><span>${esc(tAny(e.t ?? KIND[e.k]))}${e.p && e.k !== "planet" ? ` · ${esc(e.p)}` : ""}</span>
         <dl><dt>${t("Distance à l'étoile")}</dt><dd>${t("{0} UA", (fromStar * 1000 / AU).toLocaleString(locale(), { maximumFractionDigits: 3 }))}</dd>
-        ${me != null ? `<dt>${t("Distance de toi")}</dt><dd>${this.player!.approx ? "≈ " : ""}${fmtDist(me)}</dd>` : ""}</dl>${e.k === "old" ? `<em>${t("Relevé de mai 2022 (3.17), non vérifié depuis : ce lieu a pu bouger ou disparaître.")}</em>` : ""}`;
+        ${me != null ? `<dt>${t("Distance de toi")}</dt><dd>${this.player!.approx ? "≈ " : ""}${fmtDist(me)}</dd>` : ""}${this.readingRows(e)}</dl>${e.k === "old" ? `<em>${t("Relevé de mai 2022 (3.17), non vérifié depuis : ce lieu a pu bouger ou disparaître.")}</em>` : ""}`;
       // Réécrit seulement si le contenu change : sinon le bouton × est recréé sous le clic.
       if (html !== this.cardHtml) { card.innerHTML = html; this.cardHtml = html; }
     }
+  }
+
+  // ── Position importée : coordonnées de /showlocation, copiées par le joueur. Un instantané, jamais une position en direct.
+  private reading: Reading | null = null;
+  private readError: Key | null = null; private readBusy = false;
+  private errTimer: number | undefined;
+  clearReading(): void {
+    this.reading = null; this.readError = null; this.dirty = true; this.syncHud();
+  }
+  private async importReading(): Promise<void> {
+    if (this.readBusy || !this.host.readPosition) return;
+    this.readBusy = true;
+    let r: ReadPosition;
+    try { r = await this.host.readPosition(); } catch { r = { status: "busy" }; }
+    this.readBusy = false;
+    // Les coordonnées ne disent pas dans quel système elles sont : il vient de la télémétrie.
+    const sys = this.playerSys;
+    window.clearTimeout(this.errTimer);
+    this.readError = r.status === "busy" ? "Presse-papiers occupé par une autre app. Reclique dans un instant."
+      : r.status !== "ok" ? "Pas de position dans le presse-papiers. Tape /showlocation dans le chat du jeu, puis reclique."
+      : !sys || !this.host.canRead() ? "Le jeu n'indique pas encore ton système : position non importée." : null;
+    if (this.readError) this.errTimer = window.setTimeout(() => { this.readError = null; this.syncHud(); }, 8000);
+    else if (r.status === "ok" && sys) {
+      const [x, y] = r.metres;
+      this.reading = { metres: r.metres, x: x / 1000, y: y / 1000, at: Date.now(), sys };
+      if (sys !== this.sys) this.showSystem(sys);
+      this.follow = false;
+      const near = this.nearest();
+      this.target = { cx: this.reading.x, cy: this.reading.y, scale: Math.min(this.W, this.H) / 2 / Math.max(2000, Math.min(3e6, (near?.km ?? 0) * 1.5)) };
+    }
+    this.dirty = true; this.syncHud();
+  }
+  private from(e: Ent): number { return relativePosition(this.reading!.metres, [e.x, e.y, e.z]).distanceKm; }
+  /** Repère le plus proche hors des lieux au sol. `ground` : le relevé est à la surface de cet astre. */
+  private nearest(): { e: Ent; km: number; ground: boolean } | null {
+    let best: { e: Ent; km: number; ground: boolean } | null = null;
+    for (const e of this.ents) {
+      if (e.s !== this.reading?.sys || GROUND.includes(e.k)) continue;
+      const km = this.from(e), r = e.k === "planet" || e.k === "moon" ? this.bodyR.get(e.n) ?? 0 : 0;
+      if (km < r * 1.02) return { e, km, ground: true };
+      if (!best || km < best.km) best = { e, km, ground: false };
+    }
+    return best;
+  }
+  private readingText(): string {
+    if (this.readError) return t(this.readError);
+    const r = this.reading;
+    if (!r) return "";
+    const when = t("Position importée à {0} (il y a {1} min)", new Date(r.at).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" }), Math.floor((Date.now() - r.at) / 60000));
+    const n = this.nearest(), centre = n && ["planet", "moon", "star"].includes(n.e.k);
+    const where = !n ? "" : n.ground ? t("près de la surface de {0}", n.e.n) : t(centre ? "à {0} du centre de {1}" : "à {0} de {1}", fmtDist(n.km), n.e.n);
+    return `⌖ ${[when, where].filter(Boolean).join(" · ")}. ${this.selected ? "" : t("Clique un lieu pour voir sa distance.")}`.trim();
+  }
+  /** Distance et hauteur du lieu choisi. Rien pour un lieu au sol : l'astre tourne, et le jeu ne donne pas son angle. */
+  private readingRows(e: Ent): string {
+    if (this.reading?.sys !== e.s) return "";
+    const dt = `<dt>${t("Depuis ta position importée")}</dt>`;
+    if (GROUND.includes(e.k)) return `${dt}<dd>${t("non calculée : lieu au sol, l'astre tourne")}</dd>`;
+    const { distanceKm, direction } = relativePosition(this.reading.metres, [e.x, e.y, e.z]), up = (direction?.[2] ?? 0) * distanceKm;
+    const height = Math.abs(up) < 1 ? t("même hauteur") : t(up > 0 ? "{0} plus haut" : "{0} plus bas", fmtDist(Math.abs(up)));
+    return `${dt}<dd>${fmtDist(distanceKm)}</dd><dt>${t("Hauteur")}</dt><dd>${height}</dd>`;
   }
 
   // ── Position du joueur (appelé à chaque trame de télémétrie)
@@ -535,6 +611,7 @@ export class StarMap {
     }
     // Changement de système : la carte y va toujours, même si le suivi était coupé.
     if (here && here !== this.playerSys) {
+      if (this.playerSys) this.clearReading(); // les coordonnées ne valent que dans leur système
       this.playerSys = here;
       if (here !== this.sys) this.showSystem(here);
     }
@@ -957,6 +1034,27 @@ export class StarMap {
         if (off > 120 * px) label(placeName(e), x + 6 * px, y + 3 * px, 10, "#cfc38f", 500, false);
       }
       this.visibleEnts.push({ e, x, y });
+    }
+
+    // Position importée : réticule, et trait vers le lieu choisi.
+    if (this.reading?.sys === this.sys) {
+      const [x, y] = this.toScreen(this.reading.x, this.reading.y), e = this.selected;
+      if (e && e.s === this.sys && !GROUND.includes(e.k)) {
+        const [ex, ey] = this.toScreen(e.x, e.y);
+        ctx.save(); ctx.setLineDash([6 * px, 6 * px]); ctx.lineWidth = 1.5 * px; ctx.strokeStyle = pal.acc;
+        this.dashedLine(x, y, ex, ey, 12 * px, 0); ctx.restore();
+      }
+      if (onScreen(x, y)) {
+        const a = 5 * px, b = 13 * px;
+        ctx.strokeStyle = pal.acc; ctx.lineWidth = 2 * px;
+        ctx.beginPath(); ctx.arc(x, y, 9 * px, 0, Math.PI * 2);
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { ctx.moveTo(x + dx * a, y + dy * a); ctx.lineTo(x + dx * b, y + dy * b); }
+        ctx.stroke();
+        ctx.font = `700 ${12 * px}px "Saira Condensed", sans-serif`;
+        const txt = `${t("TA POSITION")} · ${new Date(this.reading.at).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" })}`, w = ctx.measureText(txt).width;
+        ctx.fillStyle = "rgba(3, 8, 14, 0.8)"; ctx.fillRect(x + 14 * px, y - 27 * px, w + 10 * px, 18 * px);
+        ctx.fillStyle = pal.acc; ctx.fillText(txt, x + 19 * px, y - 14 * px);
+      }
     }
 
     // Marqueur du joueur : losange ambre avec onde pulsée ; flèche au bord quand il est hors de la vue.

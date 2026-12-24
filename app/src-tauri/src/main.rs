@@ -13,6 +13,7 @@ mod grpc;
 mod lan;
 mod lang;
 mod maj;
+mod position;
 mod relay;
 mod proto;
 mod types;
@@ -114,7 +115,7 @@ fn get_latest_frame(state: tauri::State<'_, LatestFrame>) -> Option<JsTelemetryF
     grpc::lock_frame(state.inner()).clone()
 }
 
-// ── Commandes (essai : lumières) ──
+// ── Commandes ──
 
 #[tauri::command]
 fn commands_enable(enabled: tauri::State<'_, actions::Enabled>, on: bool) {
@@ -145,11 +146,18 @@ fn window_no_focus(window: tauri::WebviewWindow, on: bool) -> Result<(), String>
     window.set_focusable(!on).map_err(|e| e.to_string())
 }
 
+/// Position copiée par la commande de chat /showlocation. Le presse-papiers est lu une seule fois, au clic du joueur,
+/// et la page ne reçoit que les trois coordonnées : tout autre texte est ignoré, jamais transmis ni journalisé.
+#[tauri::command]
+fn position_read() -> position::Reading {
+    position::read()
+}
+
 /// Langue des messages d'erreur et du titre de la fenêtre ("fr" ou "en").
 #[tauri::command]
 fn set_lang(window: tauri::WebviewWindow, lang: String) -> Result<(), String> {
     lang::set(&lang);
-    let title = format!("{} v{}", lang::tr("Cockpit télémétrie", "Cockpit Telemetry"), window.app_handle().package_info().version);
+    let title = format!("{} v{}", lang::tr("STARPIT télémétrie", "STARPIT Telemetry"), window.app_handle().package_info().version);
     window.set_title(&title).map_err(|e| e.to_string())
 }
 
@@ -294,9 +302,9 @@ fn main() {
         .manage(relay::SharedRelay::default())
         .manage(maj::Pending::default())
         .manage(maj::Renamed::default())
-        .invoke_handler(tauri::generate_handler![connect, disconnect, get_latest_frame, commands_enable, command_send, commands_list, window_no_focus, open_repo, toggle_console, get_autoconnect, get_field_catalog, share_start, share_stop, share_status, share_new_code, lan_find, lan_get, game_detect, game_cfg_read, game_cfg_write, game_new_passphrase, maj_check, maj_install, maj_restart, set_lang])
+        .invoke_handler(tauri::generate_handler![connect, disconnect, get_latest_frame, commands_enable, command_send, commands_list, window_no_focus, position_read, open_repo, toggle_console, get_autoconnect, get_field_catalog, share_start, share_stop, share_status, share_new_code, lan_find, lan_get, game_detect, game_cfg_read, game_cfg_write, game_new_passphrase, maj_check, maj_install, maj_restart, set_lang])
         .setup(|app| {
-            // Titre de la fenêtre suivi de la version réelle, par exemple « Cockpit télémétrie v1.3.0 ».
+            // Titre de la fenêtre suivi de la version réelle, par exemple « STARPIT télémétrie v2.0.0 ».
             if let Some(window) = app.get_webview_window("main") {
                 window.set_title(&format!("{} v{}", window.title()?, app.package_info().version))?;
             }
