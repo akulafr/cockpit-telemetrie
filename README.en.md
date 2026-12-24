@@ -154,19 +154,19 @@ Start the game, then copy the passphrase from **Options > Comms, FOIP, VR & Head
 ## 2. Get the exe
 
 **Easiest way:** the [Releases](https://github.com/akulafr/cockpit-telemetrie/releases) page, latest version.
-Download the zip with the version in its name (e.g. `Cockpit-telemetrie-v1.4.3.zip`) and
+Download the zip with the version in its name (e.g. `Cockpit-telemetrie-v0.4.3.zip`) and
 extract it: it contains the exe and the license texts. The exe runs on its own, with no installation. It uses WebView2, already included in Windows 11.
 
-**Automatic updates** (from 1.3.0): at each launch, the app checks for a newer Release. If there is one, it downloads
+**Automatic updates** (from 0.3.0): at each launch, the app checks for a newer Release. If there is one, it downloads
 the zip, verifies its checksum, replaces the exe and the license texts in its folder, then restarts by itself. If you have already
 started using it, it offers to restart instead of doing it on its own.
-The window title shows the current version (e.g. "Cockpit Telemetry v1.3.1").
+The window title shows the current version (e.g. "Cockpit Telemetry v0.3.1").
 Offline, or if GitHub does not respond, it starts normally and tries again next time.
 To turn this off: on the connection screen, untick "Update the app automatically at launch". The app must be in a
-folder you can write to (Desktop, Documents, etc.), not in `Program Files`. Versions 1.1.0 and 1.2.0 do not have this feature:
+folder you can write to (Desktop, Documents, etc.), not in `Program Files`. Versions 0.1.0 and 0.2.0 do not have this feature:
 you have to download the next one by hand.
 
-**Name of the exe** (from 1.4.0): the exe you download carries its version, e.g. `Cockpit-telemetrie-v1.4.0.exe`. At each automatic
+**Name of the exe** (from 0.4.0): the exe you download carries its version, e.g. `Cockpit-telemetrie-v0.4.0.exe`. At each automatic
 update the number follows the new version: a shortcut to the old name has to be redone, and Windows may ask again for firewall
 permission for sharing. To avoid this, rename the exe without a number (e.g. `Cockpit-telemetrie.exe`): the app then keeps its name.
 The other file in the Release, `Cockpit-telemetrie.zip`, is for the automatic update (same app, no number in the name).
@@ -223,7 +223,7 @@ Click **Share** in the top bar, then tick "Share on the local network".
 
 ### On a second PC
 
-From 1.4.0 on, the app on another PC finds the gaming PC by itself. Both PCs need that version and must be on the same network.
+From 0.4.0 on, the app on another PC finds the gaming PC by itself. Both PCs need that version and must be on the same network.
 
 1. **On the gaming PC**, open the app, click **Share** and tick "Share on the local network". If Windows asks, allow the app
    on **private networks**. Keep the app open: the window shows the **6-digit access code**.
@@ -242,7 +242,7 @@ From 1.4.0 on, the app on another PC finds the gaming PC by itself. Both PCs nee
 If the code was changed with **New**, it asks for the code again.
 
 **The gaming PC does not show up?**
-- Check that the app is open there, in version 1.4.0 or later, with sharing on, and that both PCs are on the same network.
+- Check that the app is open there, in version 0.4.0 or later, with sharing on, and that both PCs are on the same network.
 - A firewall, a VPN or a guest Wi-Fi can block the search (UDP port 8420). Click "Not showing up? Enter its address" and
   type the one shown under **Share**, for example `192.168.1.20:8420`.
 
