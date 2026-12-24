@@ -203,6 +203,10 @@
   "Groupe {0}": "Group {0}", "prêtes au tir": "ready to fire", "armes prêtes": "weapons ready", "Prête à tirer": "Ready to fire",
   "Alimentée, pas prête": "Powered, not ready", "Non alimentée": "Not powered", "+ {0} autres": "+ {0} more",
 
+  "Déduit du train d'atterrissage": "Inferred from the landing gear",
+  "AILES OUVERTES": "WINGS OPEN", "AILES PLIÉES": "WINGS FOLDED", "AILES…": "WINGS…", "AILES ?": "WINGS ?",
+  "BRAS OUVERTS": "ARMS OPEN", "BRAS FERMÉS": "ARMS CLOSED", "BRAS…": "ARMS…", "BRAS ?": "ARMS ?",
+
   "Boucliers bas": "Shields low", "Coque endommagée": "Hull damaged", "Risque de décrochage": "Stall risk",
   "Carburant bas": "Fuel low", "Santé ou oxygène bas": "Health or oxygen low", "Température ou radiations": "Temperature or radiation",
   "Faim ou soif": "Hunger or thirst", "Fin de mission proche": "Contract ending soon", "CrimeStat en hausse": "CrimeStat increased",

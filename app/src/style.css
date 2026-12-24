@@ -155,6 +155,9 @@ h3 .tag { margin-left: 4px; }
 .sh-letter { fill: #e6f6ff; font-family: var(--font); font-size: 18px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
 .sh-cross { stroke: rgba(150, 215, 245, 0.55); stroke-width: 1.2; }
 .sh-ship { fill: rgba(79, 209, 255, 0.12); stroke: rgba(150, 215, 245, 0.8); stroke-width: 1.5; stroke-linejoin: round; }
+/* Silhouette par vaisseau : les bords dessous, les pleins dessus, pour ne garder que le contour de l'ensemble */
+.sh-bord { fill: none; stroke: #a9dcf2; stroke-width: 3; stroke-linejoin: round; }
+.sh-plein { fill: #2f7fa3; }
 
 /* ── Carte */
 .scroll { position: relative; }
@@ -351,6 +354,8 @@ label.check small { color: #5d7688; font-size: 13px; }
 [data-bad="on"].meter { outline-offset: 2px; } [data-bad="on"] .mbar { --c: var(--red); }
 [data-bad="on"].meter > span, [data-bad="on"].meter > b, [data-bad="on"].cell span, [data-bad="on"].cell b { color: #fff; font-weight: 700; }
 .shieldwrap[data-bad="on"] .sh-ship { fill: rgba(255, 50, 50, 0.65); stroke: #ff8080; }
+.shieldwrap[data-bad="on"] .sh-bord { stroke: #ff9a9a; }
+.shieldwrap[data-bad="on"] .sh-plein { fill: #c22f35; }
 .seuils { display: grid; grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); gap: 8px; margin-bottom: 8px; }
 .seuils .pw { align-items: center; } .seuils input { padding: 4px 6px; } #opt h3 { margin-top: 0; }
 .about { display: flex; flex-direction: column; gap: 4px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 15px; } .about a { color: var(--cyan); }

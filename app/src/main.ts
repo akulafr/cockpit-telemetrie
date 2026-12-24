@@ -10,6 +10,7 @@ import { demoFrame } from "./demo";
 import qrcode from "qrcode-generator";
 import { StarMap } from "./starmap";
 import { icon, type Icon } from "./icons";
+import { silhouetteVaisseau, voyantAiles } from "./silhouettes";
 import { groundSeat, isGroundType, type GroundKind } from "./vehicles";
 import { $, duration, el, escapeHtml, forgetNodes, show, state, text } from "./dom";
 import { armed, armesHtml, renderArmes } from "./armes";
@@ -197,7 +198,7 @@ function buildPanels(): void {
           ${cell("flt.g", "Facteur G")}${cell("flt.atmo", "Densité atmo")}${cell("flt.gear", "Train")}
         </div>
         ${meter("flt.h2", "Hydrogène")}${meter("flt.qf", "Carburant quantique")}${meter("flt.boost", "Boost (réserve)")}
-        <div class="chips"><span class="chip" data-k="flt.landed">${DASH}</span><span class="chip" data-k="flt.boosting">${t("BOOST")}</span><span class="chip" data-k="flt.spool">${DASH}</span>${has("vol") ? `<span class="chip" data-k="flt.vtol" hidden></span><span class="chip" data-k="flt.transfo" hidden></span><span class="chip" data-k="flt.night" data-s="on" hidden>${t("VISION NUIT")}</span>` : ""}</div>
+        <div class="chips"><span class="chip" data-k="flt.landed">${DASH}</span><span class="chip" data-k="flt.boosting">${t("BOOST")}</span><span class="chip" data-k="flt.spool">${DASH}</span><span class="chip" data-k="flt.pli" hidden></span>${has("vol") ? `<span class="chip" data-k="flt.vtol" hidden></span><span class="chip" data-k="flt.transfo" hidden></span><span class="chip" data-k="flt.night" data-s="on" hidden>${t("VISION NUIT")}</span>` : ""}</div>
         </div><div data-k="shp.ifcs"><h3>${t("IFCS")}</h3>
         <div class="icos">${icons(IFCS, "ifcs", "sys")}</div></div>
       </div>
@@ -327,10 +328,10 @@ const JET = `<path class="sh-ship" d="M ${C} ${C - 40} L ${C + 7} ${C - 14} L ${
 const WHEELS = `${[[-27, -33], [17, -33], [-27, 13], [17, 13]].map(([x, y]) => `<rect class="sh-ship" x="${C + x}" y="${C + y}" width="10" height="20" rx="3"/>`).join("")}`;
 const BODY = `<path class="sh-ship" d="M ${C - 12} ${C - 40} H ${C + 12} L ${C + 17} ${C - 30} V ${C + 38} H ${C - 17} V ${C - 30} Z M ${C - 11} ${C - 14} H ${C + 11} L ${C + 8} ${C - 2} H ${C - 8} Z"/>`;
 /** Silhouette vue de dessus : vaisseau, véhicule à roues, ou caisse seule (gravlev, bateau). */
-const silhouette = (kind: GroundKind | null): string => (kind === null ? JET : kind === "ground" ? WHEELS + BODY : BODY);
+const silhouette = (kind: GroundKind | null, modele = ""): string => (kind === null ? silhouetteVaisseau(modele, C) ?? JET : kind === "ground" ? WHEELS + BODY : BODY);
 
-let shieldLayout = 0, shieldKind: GroundKind | null = null;
-function buildShields(n: number, kind: GroundKind | null): void {
+let shieldLayout = 0, shieldKind: GroundKind | null = null, shieldModele = "";
+function buildShields(n: number, kind: GroundKind | null, modele: string): void {
   const svg = document.getElementById("shield-svg");
   if (!svg) return;
   const segs = LAYOUTS[n] ?? LAYOUTS[4];
@@ -352,13 +353,13 @@ function buildShields(n: number, kind: GroundKind | null): void {
     <circle class="sh-hub" cx="${C}" cy="${C}" r="${R_HUB}"/>
     ${letters.map(([l, a]) => { const [x, y] = pt(R_HUB, a).split(" "); return `<circle class="sh-lbg" cx="${x}" cy="${y}" r="10"/><text class="sh-letter" x="${x}" y="${y}">${l}</text>`; }).join("")}
     <path class="sh-cross" d="M ${C} ${C - 46} V ${C + 46} M ${C - 46} ${C} H ${C + 46}"/>
-    ${silhouette(kind)}`;
+    ${silhouette(kind, modele)}`;
   svg.innerHTML = segHtml + hub;
-  shieldLayout = n; shieldKind = kind;
+  shieldLayout = n; shieldKind = kind; shieldModele = modele;
 }
-function renderShields(faces: number[], kind: GroundKind | null): void {
+function renderShields(faces: number[], kind: GroundKind | null, modele: string): void {
   const n = faces.length >= 4 ? 4 : faces.length >= 2 ? 2 : 1;
-  if (n !== shieldLayout || kind !== shieldKind) buildShields(n, kind);
+  if (n !== shieldLayout || kind !== shieldKind || modele !== shieldModele) buildShields(n, kind, modele);
   const svg = document.getElementById("shield-svg");
   if (!svg) return;
   const segs = LAYOUTS[n];
@@ -438,6 +439,14 @@ function render(f: TelemetryFrame): void {
     show("flt.boost", boost); show("flt.boosting", boost);
     const sp = v.master_mode?.spooled;
     text("flt.spool", sp == null ? DASH : t(sp ? "MODE PRÊT" : "SPOOL…")); state("flt.spool", sp ? "on" : "warn");
+    const pli = ground ? null : voyantAiles(v.class_name, fl1.state);
+    show("flt.pli", !!pli);
+    if (pli) {
+      const mots: Record<typeof pli.etat, Key> = pli.piece === "ailes" ? { ouvert: "AILES OUVERTES", plie: "AILES PLIÉES", mouvement: "AILES…", inconnu: "AILES ?" }
+        : { ouvert: "BRAS OUVERTS", plie: "BRAS FERMÉS", mouvement: "BRAS…", inconnu: "BRAS ?" };
+      text("flt.pli", t(mots[pli.etat])); state("flt.pli", { ouvert: "on", plie: "info", mouvement: "warn", inconnu: "off" }[pli.etat]);
+      for (const n of el("flt.pli")) n.title = pli.deduit ? t("Déduit du train d'atterrissage") : "";
+    }
     if (has("vol")) {
       // Absent quand le vaisseau n'a pas la fonction : la puce n'apparaît alors pas.
       for (const [k, name, s] of [["flt.vtol", "VTOL", fl1.state.vtol], ["flt.transfo", "Transformation", fl1.state.transformation]] as const) {
@@ -460,7 +469,7 @@ function render(f: TelemetryFrame): void {
     text("shp.shld.t", ft("shields")); bar("shp.shld.b", v.shields?.level ?? null, fl("shields"));
     const faces = v.shields?.faces ?? [];
     show("shp.faces", faces.length > 0);
-    if (faces.length > 0) renderShields(faces, kind);
+    if (faces.length > 0) renderShields(faces, kind, v.class_name);
     // Au sol, un bloc que le jeu n'envoie pas est masqué au lieu de rester vide.
     show("shp.hull", !ground || v.health != null); show("shp.shld", !ground || !!v.shields);
     show("shp.lamps", !ground || !!v.annunciators); show("shp.power", !ground || !!v.power); show("shp.doors.c", !ground || !!v.doors);

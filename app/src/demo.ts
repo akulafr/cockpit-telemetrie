@@ -175,12 +175,16 @@ export function demoFrame(t: number, scene = ""): TelemetryFrame {
   else if (scene === "bouclier") ship(0.93, [0.98, 0, 0.9, 0.97], 0.62);
   else if (scene === "coque") ship(0.21, [0.98, 0.95, 1, 0.97], 0.62);
   else if (scene === "minage") {
-    v.name = "Prospector"; v.manufacturer = "MISC"; a.operator_mode = "mining"; ins.speed = 2; fl.state.vtol = "deployed";
+    v.name = "Prospector"; v.class_name = "MISC_Prospector"; v.manufacturer = "MISC"; a.operator_mode = "mining"; ins.speed = 2; fl.state.vtol = "deployed";
     set("alt", 1870, "m"); set("radar_alt", 34, "m"); set("vsi", 0.3, "m/s", 1); f.weapons.weapons = []; f.weapons.countermeasures = [];
   } else if (scene === "atterrissage") {
     ins.speed = 18; fl.state.gear = "deployed"; fl.state.vtol = "deployed"; fl.settings.flight_light_amplification = true;
     fl.settings.ifcs_wind_compensation = on; fl.settings.ifcs_command_behaviour = off; set("radar_alt", 62, "m"); set("vsi", -3.4, "m/s", 1);
-  } else if (scene === "pied") {
+  } else if (scene === "corsair" || scene === "corsair-pose") {
+    v.name = "Corsair"; v.class_name = "DRAK_Corsair";
+    if (scene === "corsair-pose") { fl.state.gear = "deployed"; fl.state.is_landed = true; ins.speed = 0; }
+  } else if (scene === "hull") { v.name = "Hull C"; v.class_name = "MISC_Hull_C"; v.manufacturer = "MISC"; }
+  else if (scene === "pied") {
     Object.assign(v, { name: "", class_name: "", manufacturer: "", flight: null, quantum_travel: null, master_mode: null, shields: null, power: null, annunciators: null, health: null });
     Object.assign(a, { locomotion: "on_foot", seat_name: "", crew_role: "unspecified", operator_mode: null });
     f.weapons.weapons = []; f.weapons.countermeasures = []; food(0.36, 0.52);
