@@ -14,7 +14,7 @@ import { locale, t, tAny, type Key } from "./i18n";
 const DATA_URL = "https://raw.githubusercontent.com/StarCitizenWiki/scunpacked-data/master/starmap_positions.json";
 // Lieux de Nyx I, absents de scunpacked-data même en 5.0 : relevés dans les fichiers du jeu par le projet Quantum (Sammmy1036).
 const NYX_URL = "https://raw.githubusercontent.com/Sammmy1036/Quantum/main/game_bodies.json";
-const NYX_KEY = "cockpit.nyx1.v1";
+const NYX_KEY = "cockpit.nyx1.v2"; // v2 : halls de guilde reconnus
 const CACHE_KEY = "cockpit.starmap.v2"; // v2 : installations souterraines et avant-postes abandonnés
 const LAYERS_KEY = "cockpit.map.layers";
 const REFRESH_AFTER_MS = 7 * 24 * 3600 * 1000;
@@ -113,13 +113,15 @@ const SITE_TYPES: Record<string, Key> = {
   agriculture: "Exploitation agricole", logistics: "Site logistique", communications: "Site de communications", cave: "Grotte",
   moisture: "Récupération d'eau",
 };
+/** Hall de guilde : modèle de site principal ("…_xl_hub_001", "…_m_hubremote_001"), hors annexes et camps fortifiés. */
+const isGuildHall = (model: string) => /_hub(remote)?(_|$)/.test(model) && !/sublocation|compound/.test(model);
 function compactNyx(raw: { places?: unknown }): Site[] {
   if (!Array.isArray(raw.places)) return [];
   return raw.places.flatMap((p): Site[] => {
     const l = p?.local;
     if (p?.body !== "Nyx I" || typeof p.name !== "string" || !Array.isArray(l) || l.length !== 3 || !l.every(Number.isFinite)) return [];
     const model = String(p.container ?? ""), zone = model.startsWith("cluster_"), km = (v: number) => Math.round(v / 100) / 10;
-    return [{ n: p.name, z: zone, t: zone ? "Zone" : SITE_TYPES[model.split("_")[3]] ?? "Site", x: km(l[0]), y: km(l[1]), zz: km(l[2]) }];
+    return [{ n: p.name, z: zone, t: zone ? "Zone" : isGuildHall(model) ? "Hall de guilde" : SITE_TYPES[model.split("_")[3]] ?? "Site", x: km(l[0]), y: km(l[1]), zz: km(l[2]) }];
   });
 }
 function readNyx(): { at: number; sites: Site[] } | null {
@@ -138,10 +140,9 @@ async function downloadNyx(): Promise<void> {
 function nyxSites(ents: Ent[]): Ent[] {
   const b = ents.find((e) => e.k === "planet" && e.s === "nyx" && e.n === "Nyx I");
   if (!b || ents.some((e) => e.p === b.n && e.k === "outpost")) return []; // scunpacked-data les fournit : inutile de les doubler
-  const caves = readCaves(), guilds = new Set(caves?.guilds);
-  return (readNyx()?.sites ?? []).filter((l) => !caves || l.t !== "Grotte") // grottes : liste plus complète dans grottes.ts
-    .map((l) => ({ n: l.n, k: l.z ? "outpost" as const : guilds.has(l.n) ? "poi" as const : "site" as const, s: b.s, p: b.n,
-      x: b.x + l.x, y: b.y + l.y, z: b.z + l.zz, t: guilds.has(l.n) ? "Hall de guilde" : l.t }));
+  const caves = readCaves(); // grottes : liste plus complète dans grottes.ts
+  return (readNyx()?.sites ?? []).filter((l) => !caves || l.t !== "Grotte").map((l) => ({ n: l.n, s: b.s, p: b.n,
+    k: l.z ? "outpost" as const : l.t === "Hall de guilde" ? "poi" as const : "site" as const, x: b.x + l.x, y: b.y + l.y, z: b.z + l.zz, t: l.t }));
 }
 
 async function download(): Promise<Cache> {
@@ -235,7 +236,7 @@ export interface MapInput {
   qtDest: { id: string; display_name: string } | null;
   qtRemainingM: number | null;
   playerName: string;
-  onFoot: boolean;
+  atGround: boolean; // à pied ou en véhicule au sol
 }
 
 /** Lieux au sol, affichables par famille. Les relevés anciens sont masqués par défaut car non vérifiés. */
@@ -499,7 +500,7 @@ export class StarMap {
   private unknown(l: { id: string }[]): string { const id = l[l.length - 1]?.id; return l.length > 1 && id ? ` [${id}]` : ""; }
   update(inp: MapInput | null): void {
     if (!this.loc || !inp) return;
-    const key = `${this.cacheAt}|${inp.location.map((l) => l.id + l.display_name).join(">")}|${inp.qtState}|${inp.qtDest?.id}|${inp.qtRemainingM}|${inp.onFoot}`;
+    const key = `${this.cacheAt}|${inp.location.map((l) => l.id + l.display_name).join(">")}|${inp.qtState}|${inp.qtDest?.id}|${inp.qtRemainingM}|${inp.atGround}`;
     if (key === this.inputKey) return; // rien de neuf pour la carte
     this.inputKey = key;
     const fix = this.loc.resolve(inp.location);
@@ -540,8 +541,8 @@ export class StarMap {
       this.playerSys = here;
       if (here !== this.sys) this.showSystem(here);
     }
-    // À pied, vue rapprochée à chaque nouvel endroit ; ensuite ton propre zoom est conservé.
-    const spot = inp.onFoot && this.player && fix?.ent ? fix.ent : null;
+    // À pied ou en véhicule au sol, vue rapprochée à chaque nouvel endroit ; ensuite ton propre zoom est conservé.
+    const spot = inp.atGround && this.player && fix?.ent ? fix.ent : null;
     const spotKey = spot ? `${spot.s}/${spot.p}/${spot.n}` : "";
     const enter = !!spot && spotKey !== this.spotKey, leave = !spot && !!this.spotKey;
     if (enter && !this.spotKey) this.cruiseScale = (this.target ?? this.view).scale;

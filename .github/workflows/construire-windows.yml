@@ -2,7 +2,9 @@
 # L'exe est toujours livré avec les textes de licence (dossier licences), comme le demande la licence du SDK.
 # - Chaque envoi sur main : exe et licences en artefact (onglet Actions, gardé 90 jours).
 # - Chaque Release publiée sur GitHub (Releases > Draft a new release, tag ex. v1.2.0) :
-#   Cockpit-telemetrie.zip (exe et licences) est joint automatiquement à la Release.
+#   deux zips (exe et licences) sont joints automatiquement à la Release :
+#   - Cockpit-telemetrie-v1.2.0.zip, à télécharger : l'exe porte la version dans son nom ;
+#   - Cockpit-telemetrie.zip, pour la mise à jour automatique : noms fixes, exigés par les apps déjà installées.
 name: Construire l'app Windows
 
 on:
@@ -94,24 +96,31 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force paquet/licences | Out-Null
-          Copy-Item app/src-tauri/target/x86_64-pc-windows-msvc/release/cockpit-telemetrie.exe "paquet/Cockpit-telemetrie$env:SUFFIXE.exe"
+          $version = (Get-Content app/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          $nom = "Cockpit-telemetrie$env:SUFFIXE-v$version"
+          "NOM=$nom" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          Copy-Item app/src-tauri/target/x86_64-pc-windows-msvc/release/cockpit-telemetrie.exe "paquet/$nom.exe"
           # .txt ajouté pour que ces deux fichiers s'ouvrent d'un double-clic sous Windows
           Copy-Item LICENSE paquet/licences/LICENSE.txt
           Copy-Item NOTICE paquet/licences/NOTICE.txt
           Copy-Item LICENCES-AJOUTS.txt, THIRD_PARTY_LICENSES.md, THIRD_PARTY_NOTICES.txt paquet/licences/
-          Compress-Archive -Path paquet/* -DestinationPath Cockpit-telemetrie.zip -Force
+          Compress-Archive -Path paquet/* -DestinationPath "$nom.zip" -Force
+          Copy-Item -Recurse paquet maj
+          Rename-Item "maj/$nom.exe" Cockpit-telemetrie.exe
+          Compress-Archive -Path maj/* -DestinationPath Cockpit-telemetrie.zip -Force
+          tar -tf "$nom.zip"
           tar -tf Cockpit-telemetrie.zip
       - uses: actions/upload-artifact@v7
         with:
-          name: Cockpit-telemetrie${{ env.SUFFIXE }}
+          name: ${{ env.NOM }}
           path: paquet/
           if-no-files-found: error
-      - name: Joindre le zip à la Release
+      - name: Joindre les zips à la Release
         if: github.event_name == 'release'
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload "${{ github.event.release.tag_name }}" Cockpit-telemetrie.zip --clobber --repo "${{ github.repository }}"
+        run: gh release upload "${{ github.event.release.tag_name }}" "$env:NOM.zip" Cockpit-telemetrie.zip --clobber --repo "${{ github.repository }}"
 
       # Après l'envoi de l'artefact : ces deux exe d'essai lisent une fausse page de Release locale et ne sont jamais livrés.
       - name: Essai de la mise à jour automatique
@@ -132,6 +141,6 @@ jobs:
           cargo build --release
           Copy-Item $exe "$env:RUNNER_TEMP/nouveau.exe"
           Pop-Location
-          Copy-Item "$env:RUNNER_TEMP/nouveau.exe" paquet/Cockpit-telemetrie.exe -Force
-          Compress-Archive -Path paquet/* -DestinationPath "$env:RUNNER_TEMP/essai.zip" -Force
-          node app/essai-maj.mjs "$env:RUNNER_TEMP/ancien.exe" "$env:RUNNER_TEMP/nouveau.exe" "$env:RUNNER_TEMP/essai.zip"
+          Copy-Item "$env:RUNNER_TEMP/nouveau.exe" maj/Cockpit-telemetrie.exe -Force
+          Compress-Archive -Path maj/* -DestinationPath "$env:RUNNER_TEMP/essai.zip" -Force
+          node app/essai-maj.mjs "$env:RUNNER_TEMP/ancien.exe" "$env:RUNNER_TEMP/nouveau.exe" "$env:RUNNER_TEMP/essai.zip" $env:NOM.Replace("Cockpit-telemetrie-v", "")

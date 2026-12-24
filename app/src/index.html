@@ -38,6 +38,13 @@
       <p class="hint">Le plus simple : <b>Configurer le jeu automatiquement</b> ci-dessous. Sinon, active la télémétrie dans <code>user.cfg</code>
         (<code>server.game.telemetry.enabled = 1</code>), lance le jeu, puis copie la phrase de passe dans
         <b>Options &gt; Comms, FOIP, VR &amp; Head Tracking</b>.</p>
+      <div id="lan" class="lan" hidden>
+        <p class="hint">Le jeu tourne sur un autre PC ? Ouvre l'app là-bas et active <b>Partage</b>. Ce PC apparaîtra ici.</p>
+        <div id="lan-list" class="urls"></div>
+        <button type="button" id="lan-manual" class="linkbtn">Il n'apparaît pas ? Entrer son adresse</button>
+        <span id="lan-form" class="pw" hidden><input id="lan-addr" placeholder="192.168.1.20:8420" spellcheck="false" />
+          <button type="button" id="lan-open" class="ghost small">Ouvrir</button></span>
+      </div>
       <label>Adresse <input id="in-addr" value="127.0.0.1:2942" spellcheck="false" /></label>
       <label>Phrase de passe
         <span class="pw"><input id="in-pass" type="password" autocomplete="off" spellcheck="false" />
@@ -59,8 +66,8 @@
   <div id="share" class="overlay" hidden>
     <div class="card">
       <h1>Partage réseau local</h1>
-      <p class="hint">Affiche ce tableau de bord sur un téléphone, une tablette ou un Steam Deck connecté au même
-        réseau. Lecture seule : la page ne peut rien envoyer au jeu.</p>
+      <p class="hint">Affiche ce tableau de bord sur un téléphone, une tablette, un Steam Deck ou un autre PC connecté au même
+        réseau. Lecture seule : rien ne peut être envoyé au jeu.</p>
       <p class="hint unoff">La licence du SDK demande de garder la télémétrie sur ton appareil et tes périphériques
         locaux ; ce relais n'est pas un mode prévu par la documentation. À utiliser chez toi, en connaissance de cause.
         La page n'est pas chiffrée : le code d'accès empêche seulement les autres appareils du réseau de la lire.</p>
@@ -76,6 +83,7 @@
         <div>
           <p class="hint">Scanne le QR code avec le téléphone. S'il ne répond pas, clique sur une autre adresse&nbsp;:</p>
           <div id="sh-urls" class="urls"></div>
+          <p id="sh-lan" class="hint"></p>
           <p class="hint unoff">Au premier partage, Windows demande d'autoriser l'app dans le pare-feu :
             coche « Réseaux privés ».</p>
         </div>
@@ -123,7 +131,8 @@
       <p class="hint">Entre le code à 6 chiffres affiché sur le PC, dans <b>Partage</b>.</p>
       <input id="in-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" spellcheck="false" />
       <div id="code-error" class="error"></div>
-      <div class="row"><button type="submit">Valider</button></div>
+      <div class="row"><button type="submit">Valider</button>
+        <button type="button" id="code-back" class="ghost" hidden>Retour</button></div>
       <button type="button" class="linkbtn" data-lang-switch></button>
     </form>
   </div>

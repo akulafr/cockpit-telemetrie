@@ -1,4 +1,4 @@
-// Grottes de Stanton, Pyro et Nyx I, et halls de guilde de Nyx I (Star Citizen 5.0).
+// Grottes de Stanton, Pyro et Nyx I (Star Citizen 5.0).
 //
 // Source : public/map-sites.json du projet starorg-lab (voidput), extrait des fichiers du jeu, propriété de Cloud
 // Imperium Games. Le fichier est téléchargé par l'app puis gardé en cache ; il n'est pas inclus dans ce dépôt.
@@ -47,26 +47,25 @@ const TYPES: readonly [RegExp, Key][] = [
 
 /** Grotte : code de l'astre, type (rang dans TYPES), x, y, z en km dans le repère de la source. */
 type Row = [body: string, type: number, x: number, y: number, z: number];
-export interface Caves { at: number; rows: Row[]; guilds: string[]; }
+export interface Caves { at: number; rows: Row[]; }
 
 export function readCaves(): Caves | null {
-  try { const c = JSON.parse(localStorage.getItem(CACHE) ?? "null"); return c && Array.isArray(c.rows) && Array.isArray(c.guilds) ? c : null; }
+  try { const c = JSON.parse(localStorage.getItem(CACHE) ?? "null"); return c && Array.isArray(c.rows) ? c : null; }
   catch { return null; }
 }
 
 function compact(raw: { bodies?: Record<string, { sites?: unknown }> }): Omit<Caves, "at"> {
-  const rows: Row[] = [], guilds: string[] = [], km = (v: number) => Math.round(v / 100) / 10;
+  const rows: Row[] = [], km = (v: number) => Math.round(v / 100) / 10;
   for (const [body, v] of Object.entries(raw.bodies ?? {})) {
     if (!BODIES[body] || !Array.isArray(v?.sites)) continue;
     for (const s of v.sites) {
       const l = s?.loc, n = s?.n;
       if (typeof n !== "string" || !Array.isArray(l) || l.length !== 3 || !l.every(Number.isFinite)) continue;
-      if (s.gh) guilds.push(n);
       const type = s.c === "cave" ? TYPES.findIndex(([re]) => re.test(n)) : -1;
       if (type >= 0) rows.push([body, type, km(l[0]), km(l[1]), km(l[2])]);
     }
   }
-  return { rows, guilds };
+  return { rows };
 }
 /** Un échec n'empêche jamais la carte de s'afficher : on garde les dernières données connues. */
 export async function downloadCaves(): Promise<void> {

@@ -248,15 +248,22 @@ body.mapfull .grid { display: none !important; }
 .cobj { margin-top: 2px; font-size: 16px; color: var(--amber); }
 
 /* ── Personnage */
-.pilot { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
-.pilot b { font-size: 26px; font-weight: 700; }
 .stars { font-size: 16px; font-weight: 600; color: var(--amber); }
 .stars s { text-decoration: none; color: #2d3e4b; }
 .stars em { font-style: normal; color: var(--green); }
 .stars[data-s="critical"] { color: var(--red); }
-.uec { display: flex; justify-content: space-between; align-items: baseline; margin: 4px 0 6px; }
-.uec span { color: var(--dim); text-transform: uppercase; font-size: 14px; letter-spacing: 0.1em; }
-.uec b { font-size: 22px; color: var(--cyan); font-variant-numeric: tabular-nums; }
+/* Pseudo et solde aux bords ; au milieu, le véhicule au sol : symbole au-dessus du nom */
+.who { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+.who > div { display: flex; flex-direction: column; justify-content: space-between; min-width: 0; }
+.who > div:last-child { align-items: flex-end; }
+.who b { font-size: 26px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.who > div > span:not(.stars) { font-size: 14px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.06em; }
+.who .uec { font-size: 22px; color: var(--cyan); white-space: nowrap; }
+.who .ride { align-items: center; min-width: min-content; }
+.who > div:first-child { flex-shrink: 0; max-width: 50%; } /* le nom du véhicule passe à la ligne avant le pseudo */
+.ride svg { height: 46px; width: 44px; }
+.ride .sh-ship { stroke: var(--cyan); stroke-width: 3; }
+.ride b { font-size: 16px; line-height: 1.1; color: var(--cyan); text-align: center; }
 .seat { color: var(--dim); font-size: 15px; }
 
 /* ── État de connexion */
@@ -264,8 +271,8 @@ body[data-conn="stale"] .panel .body, body[data-conn="stale"] .panel .qt, body[d
 body[data-conn="off"] .scroll, body[data-conn="wait"] .scroll { opacity: 0.35; }
 
 /* ── Écran de connexion */
-.overlay { position: fixed; inset: 0; background: rgba(2, 6, 10, 0.8); display: grid; place-items: center; backdrop-filter: blur(3px); }
-.card { width: min(520px, 92vw); background: #08131c; border: 1px solid var(--line2); padding: 26px 28px; display: flex; flex-direction: column; gap: 14px;
+.overlay { position: fixed; z-index: 45; inset: 0; background: rgba(2, 6, 10, 0.8); display: grid; place-items: center; backdrop-filter: blur(3px); }
+.card { width: min(520px, 92vw); max-height: 98vh; overflow-y: auto; background: #08131c; border: 1px solid var(--line2); padding: 26px 28px; display: flex; flex-direction: column; gap: 14px;
   clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%, 0 16px); }
 .card h1 { margin: 0; color: var(--cyan); letter-spacing: 0.14em; text-transform: uppercase; font-size: 24px; }
 .hint.unoff { color: #6f8799; font-size: 13px; }
@@ -279,6 +286,14 @@ input[type="checkbox"] { width: auto; accent-color: var(--cyan); }
 .pw { display: flex; gap: 6px; }
 .row { display: flex; gap: 10px; }
 .error { color: var(--red); min-height: 1em; font-size: 15px; }
+
+/* ── PC de jeu trouvés sur le réseau */
+.lan { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); }
+.lan[hidden], .lan [hidden] { display: none; }
+.lan .urls { margin: 0; }
+.lan .urls:empty { display: none; }
+.lan .peer { text-align: left; }
+.lan .peer small { opacity: 0.75; margin-left: 6px; }
 
 /* ── Partage réseau */
 #btn-share[data-s="on"] { color: var(--green); border-color: rgba(94, 227, 138, 0.5); }
