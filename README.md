@@ -49,8 +49,10 @@ Pour voir l'interface sans le jeu : **Mode démo**, sur l'écran de connexion.
 <td align="center">Demi-écran (zoom auto)</td><td align="center">Téléphone (partage)</td><td align="center">Boucliers par face</td>
 </tr></table>
 
-**Couleurs :** le menu **Options** (engrenage) propose cinq thèmes : bleu, rouge, violet, jaune et vert. Les alertes sont en rouge, ou en bleu dans le thème rouge.
+**Couleurs :** le menu **Options** (engrenage) propose six thèmes : bleu, rouge, violet, jaune, vert et clair (fond blanc, contraste élevé ; la carte reste sombre). Les alertes sont en rouge, ou en bleu dans le thème rouge.
 Le fond de la carte se choisit à part, pour chaque système (Stanton, Pyro, Nyx). Les choix sont gardés sur chaque appareil.
+
+<img src="docs/captures/theme-clair.png" alt="Thème clair" width="420">
 
 ### Commander le vaisseau
 
@@ -179,18 +181,18 @@ Lance le jeu, puis copie la phrase de passe dans **Options > Comms, FOIP, VR & H
 ## 2. Obtenir l'exe
 
 **Le plus simple :** page [Releases](https://github.com/akulafr/cockpit-telemetrie/releases), dernière version.
-Télécharge le zip dont le nom contient la version (ex. `STARPIT-telemetrie-v1.0.0.zip`) et
+Télécharge le zip dont le nom contient la version (ex. `STARPIT-telemetrie-v1.0.1.zip`) et
 extrais-le : il contient l'exe et les textes de licence. L'exe fonctionne seul, sans installation. Il utilise WebView2, déjà présent dans Windows 11.
 
 **Mises à jour automatiques** : à chaque lancement, l'app regarde s'il existe une Release plus
 récente. Si oui, elle télécharge le zip, vérifie son empreinte, remplace l'exe et les textes de licence dans son dossier,
 puis redémarre toute seule. Si tu as déjà commencé à t'en servir, elle te propose de redémarrer au lieu de le faire d'office.
-Le titre de la fenêtre indique la version en cours (ex. « STARPIT télémétrie v1.0.0 »).
+Le titre de la fenêtre indique la version en cours (ex. « STARPIT télémétrie v1.0.1 »).
 Hors ligne, ou si GitHub ne répond pas, elle se lance normalement et réessaie la fois suivante.
 Pour désactiver : écran de connexion, décoche « Mettre l'app à jour automatiquement au lancement ». L'app doit être dans un
 dossier où tu peux écrire (Bureau, Documents, etc.), pas dans `Program Files`.
 
-**Nom de l'exe** : l'exe téléchargé porte sa version, ex. `STARPIT-telemetrie-v1.0.0.exe`. À chaque mise à jour
+**Nom de l'exe** : l'exe téléchargé porte sa version, ex. `STARPIT-telemetrie-v1.0.1.exe`. À chaque mise à jour
 automatique, le numéro suit la nouvelle version : un raccourci vers l'ancien nom est à refaire, et Windows peut redemander l'autorisation
 du pare-feu pour le partage. Pour l'éviter, renomme l'exe sans numéro (ex. `STARPIT.exe`) : l'app ne change alors plus son nom.
 L'autre fichier de la Release, `Cockpit-telemetrie.zip`, sert à la mise à jour automatique (même app, sans numéro dans le nom).
@@ -227,7 +229,7 @@ Windows SmartScreen peut avertir que l'exe n'est pas signé : « Informations co
   français, anglais sinon. Le menu **Options** (engrenage) change de langue et le choix est mémorisé, séparément sur chaque appareil.
   Les noms de lieux et les textes envoyés par le jeu (missions, sièges) restent dans la langue du jeu.
 - **Mode démo** (écran de connexion) : données fictives, pour voir l'interface sans le jeu.
-- Autre port, ou autre PC sans passer par le [partage](#sur-un-second-pc) (avancé) : `STARPIT-telemetrie-v1.0.0.exe --endpoint 192.168.1.20:2942`. Pour un autre PC, active d'abord
+- Autre port, ou autre PC sans passer par le [partage](#sur-un-second-pc) (avancé) : `STARPIT-telemetrie-v1.0.1.exe --endpoint 192.168.1.20:2942`. Pour un autre PC, active d'abord
   **Local Services Access > External** dans le jeu. La connexion n'est pas chiffrée : à réserver à ton réseau local.
 
 ## Partage sur téléphone / tablette (réseau local)
@@ -310,7 +312,7 @@ le dossier `crates/` par le sien, puis reconstruis.
 - Chaque envoi de code sur `main` compile l'exe (environ 3 min avec le cache, 11 min sans) et le garde 90 jours en artefact, avec les licences. Une modification
   limitée à la documentation ne lance rien. Pour relancer à la main : onglet **Actions** > **Run workflow**.
 - Pour une nouvelle version : change le numéro dans `app/src-tauri/tauri.conf.json` (et `Cargo.toml`, `package.json`), puis
-  **Releases** > **Draft a new release**, crée le tag du même numéro (ex. `v1.0.0`) et publie. Si les deux diffèrent, la compilation s'arrête.
+  **Releases** > **Draft a new release**, crée le tag du même numéro (ex. `v1.0.1`) et publie. Si les deux diffèrent, la compilation s'arrête.
   Deux zips (exe et licences) y sont joints à la fin de la compilation : celui à télécharger, avec la version dans son nom, et
   `Cockpit-telemetrie.zip` pour la mise à jour automatique. Ne renomme ni ce dernier ni l'exe qu'il contient : les apps installées les cherchent sous ces noms.
 - **Publier une Release l'envoie à tous les utilisateurs** à leur prochain lancement, dès que le zip est joint. Pour un essai,
@@ -327,5 +329,5 @@ Tout texte affiché passe par `t("…")`. `npm run build` échoue si une traduct
 
 ```
 cargo run -p sc-telemetry-mock --example serve_demo     # affiche MOCK_ADDR=127.0.0.1:xxxxx
-STARPIT-telemetrie-v1.0.0.exe --endpoint 127.0.0.1:xxxxx        # phrase de passe : demo-pass
+STARPIT-telemetrie-v1.0.1.exe --endpoint 127.0.0.1:xxxxx        # phrase de passe : demo-pass
 ```
