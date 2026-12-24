@@ -6,8 +6,6 @@ import { escapeHtml, html, show, state, text } from "./dom";
 import { t } from "./i18n";
 import type { WeaponsFrame } from "./types";
 
-const ROWS = 5; // au-delà, les modèles suivants sont résumés sur une ligne : la carte garde sa place
-
 export const armesHtml = (): string => `
   <div class="panel arms" data-k="arm" hidden>
     <h2>${t("Armes")} <small class="tag" data-k="arm.preset"></small></h2>
@@ -20,7 +18,6 @@ export const armesHtml = (): string => `
   </div>`;
 
 // Une instance peut porter un identifiant numérique après la taille.
-// Garder le fabricant dans la clé pour distinguer les modèles de même type.
 function modeleArme(name: string): string {
   return name.trim().replace(/([_ ]S\d+)[_ ]\d{10,}$/, "$1");
 }
@@ -49,18 +46,13 @@ export function renderArmes(w: WeaponsFrame, on: boolean): void {
   state("arm.ready", counted.length && ready === counted.length ? "on" : ready ? "warn" : "off");
   show("arm.gimbal", w.settings.gimbals_locked); show("arm.stagger", w.settings.staggered_fire);
 
-  const models = new Map<string, { dots: string; n: number; used: boolean }>();
-  for (const x of w.weapons) {
-    const key = `${modeleArme(x.name)}|${x.contained_in_preset}`, m = models.get(key) ?? { dots: "", n: 0, used: !inGroup.length || x.contained_in_preset };
+  // Conserver l'ordre du flux, même quand le groupe actif change.
+  html("arm.list", w.weapons.map((x, index) => {
+    const used = !inGroup.length || x.contained_in_preset;
     const s = x.ready_to_fire ? "on" : x.is_powered ? "wait" : "off";
     const label = t(s === "on" ? "Prête à tirer" : s === "wait" ? "Alimentée, pas prête" : "Non alimentée");
-    m.dots += `<i data-s="${s}" title="${label}"></i>`; m.n++;
-    models.set(key, m);
-  }
-  const rows = [...models].sort((a, b) => Number(b[1].used) - Number(a[1].used));
-  const shown = rows.length > ROWS ? rows.slice(0, ROWS - 1) : rows, rest = rows.slice(shown.length).reduce((s, r) => s + r[1].n, 0);
-  html("arm.list", shown.map(([key, m]) => `<li${m.used ? "" : ` class="idle"`}><em>${m.n}×</em><span>${escapeHtml(nomArme(key.slice(0, key.lastIndexOf("|"))))}</span><u>${m.dots}</u></li>`).join("")
-    + (rest ? `<li class="idle"><span>${t("+ {0} autres", rest)}</span></li>` : ""));
+    return `<li${used ? "" : ' class="idle"'}><em>#${index + 1}</em><span>${escapeHtml(nomArme(x.name))}</span><u><i data-s="${s}" title="${label}"></i></u></li>`;
+  }).join(""));
 
   for (const [k, type] of [["arm.decoy", "Decoy"], ["arm.noise", "Noise"]] as const) {
     const pods = w.countermeasures.filter((c) => c.cm_type === type), left = pods.reduce((s, c) => s + c.amount, 0);
