@@ -19,7 +19,7 @@ mod types;
 use std::sync::Arc;
 #[cfg_attr(not(windows), allow(unused_imports))]
 use std::sync::atomic::{AtomicBool, Ordering};
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 use tokio::sync::Mutex;
 
 use grpc::{GrpcClient, LatestFrame, SharedGrpcClient};
@@ -97,6 +97,13 @@ async fn disconnect(
 #[tauri::command]
 fn get_field_catalog() -> Vec<catalog::JsFieldDef> {
     catalog::definitions()
+}
+
+/// Ouvre la page GitHub du projet dans le navigateur. Adresse fixe : la page ne peut pas en demander une autre.
+#[tauri::command]
+fn open_repo() -> Result<(), String> {
+    let opener = if cfg!(windows) { "explorer" } else { "xdg-open" };
+    std::process::Command::new(opener).arg("https://github.com/akulafr/cockpit-telemetrie").spawn().map(|_| ()).map_err(|e| e.to_string())
 }
 
 // Modified: the frame is copied, not taken, so the network relay can read it too.
@@ -254,12 +261,21 @@ fn main() {
         .manage(relay::SharedRelay::default())
         .manage(maj::Pending::default())
         .manage(maj::Renamed::default())
-        .invoke_handler(tauri::generate_handler![connect, disconnect, get_latest_frame, toggle_console, get_autoconnect, get_field_catalog, share_start, share_stop, share_status, share_new_code, lan_find, lan_get, game_detect, game_cfg_read, game_cfg_write, game_new_passphrase, maj_check, maj_install, maj_restart, set_lang])
+        .invoke_handler(tauri::generate_handler![connect, disconnect, get_latest_frame, open_repo, toggle_console, get_autoconnect, get_field_catalog, share_start, share_stop, share_status, share_new_code, lan_find, lan_get, game_detect, game_cfg_read, game_cfg_write, game_new_passphrase, maj_check, maj_install, maj_restart, set_lang])
         .setup(|app| {
             // Titre de la fenêtre suivi de la version réelle, par exemple « Cockpit télémétrie v1.3.0 ».
             if let Some(window) = app.get_webview_window("main") {
                 window.set_title(&format!("{} v{}", window.title()?, app.package_info().version))?;
             }
+            // Fenêtre réduite : la page ne dessine plus et ses minuteurs ralentissent. Ce battement, sans aucune donnée,
+            // lui fait relire la dernière trame pour que le journal de session continue.
+            let handle = app.handle().clone();
+            std::thread::spawn(move || loop {
+                std::thread::sleep(std::time::Duration::from_secs(1));
+                if handle.emit("tick", ()).is_err() {
+                    break;
+                }
+            });
             Ok(())
         })
         .run(tauri::generate_context!())

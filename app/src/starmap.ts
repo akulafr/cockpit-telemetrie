@@ -6,6 +6,7 @@
 // La télémétrie ne donne que des noms de lieux : la position du joueur est donc celle du lieu reconnu
 // (approximative pour une planète ou une lune), et estimée le long de la trajectoire en saut quantique.
 
+import { fond, fondCarte, pal } from "./theme";
 import { bodyTexture, paintTextures } from "./planets";
 import { OLD_POIS } from "./releves2022";
 import { locale, t, tAny, type Key } from "./i18n";
@@ -25,8 +26,8 @@ interface Cache { at: number; ents: Ent[]; }
 
 export const SYSTEMS = [
   { id: "stanton", name: "Stanton", star: "#fff1c9", glow: "255, 214, 140", tint: ["#0b1c2e", "#06101a"] },
-  { id: "pyro", name: "Pyro", star: "#ffb27a", glow: "255, 120, 60", tint: ["#2a0e0a", "#0e0607"] },
-  { id: "nyx", name: "Nyx", star: "#e4f0ff", glow: "170, 200, 255", tint: ["#1a1030", "#08060f"] },
+  { id: "pyro", name: "Pyro", star: "#ffb27a", glow: "255, 120, 60", tint: ["#33260a", "#110c05"] },
+  { id: "nyx", name: "Nyx", star: "#e4f0ff", glow: "170, 200, 255", tint: ["#121a3c", "#080b1a"] },
 ] as const;
 type SysId = (typeof SYSTEMS)[number]["id"];
 
@@ -673,10 +674,10 @@ export class StarMap {
     const k = Math.min((r - l) / 2 / (Math.abs(dx) || 1), (d - u) / 2 / (Math.abs(dy) || 1));
     const bx = cx + dx * k, by = cy + dy * k, a = Math.atan2(dy, dx), ax = bx - w / 2 + 13 * px;
     ctx.fillStyle = "rgba(20, 12, 2, 0.85)"; ctx.fillRect(bx - w / 2, by - h / 2, w, h);
-    ctx.strokeStyle = "rgba(255, 179, 71, 0.7)"; ctx.lineWidth = px; ctx.strokeRect(bx - w / 2, by - h / 2, w, h);
-    ctx.save(); ctx.translate(ax, by); ctx.rotate(a); ctx.fillStyle = "#ffb347";
+    ctx.strokeStyle = `rgba(${pal.warnRgb}, 0.7)`; ctx.lineWidth = px; ctx.strokeRect(bx - w / 2, by - h / 2, w, h);
+    ctx.save(); ctx.translate(ax, by); ctx.rotate(a); ctx.fillStyle = pal.warn;
     ctx.beginPath(); ctx.moveTo(7 * px, 0); ctx.lineTo(-5 * px, 5 * px); ctx.lineTo(-2 * px, 0); ctx.lineTo(-5 * px, -5 * px); ctx.closePath(); ctx.fill(); ctx.restore();
-    ctx.fillStyle = "#ffcf8a"; ctx.fillText(txt, ax + 13 * px, by + 4 * px);
+    ctx.fillStyle = pal.warnSoft; ctx.fillText(txt, ax + 13 * px, by + 4 * px);
     this.edge = { x: bx - w / 2, y: by - h / 2, w, h };
   }
   private pick(sx: number, sy: number): void {
@@ -745,12 +746,13 @@ export class StarMap {
 
   /** Fond (dégradé, nébuleuse, étoiles) dessiné une seule fois par système et par taille. */
   private background(def: (typeof SYSTEMS)[number]): HTMLCanvasElement {
-    const { W, H } = this, key = `${def.id}|${W}|${H}`;
+    const { W, H } = this, key = `${def.id}|${W}|${H}|${fond(def.id)}`;
     if (this.bg && this.bgSys === key) return this.bg;
     const c = this.bg ?? document.createElement("canvas"); c.width = W; c.height = H;
     const g = c.getContext("2d")!;
     const base = g.createRadialGradient(W * 0.3, H * 0.2, 0, W * 0.5, H * 0.5, Math.max(W, H));
-    base.addColorStop(0, def.tint[0]); base.addColorStop(1, def.tint[1]);
+    const [near, far] = fondCarte(def.id) ?? def.tint;
+    base.addColorStop(0, near); base.addColorStop(1, far);
     g.fillStyle = base; g.fillRect(0, 0, W, H);
     const neb = g.createRadialGradient(W * 0.75, H * 0.7, 0, W * 0.75, H * 0.7, Math.max(W, H) * 0.6);
     neb.addColorStop(0, `rgba(${def.glow}, 0.07)`); neb.addColorStop(1, "rgba(0,0,0,0)");
@@ -819,7 +821,7 @@ export class StarMap {
     // Anneaux de distance (UA).
     const step = [0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1].find((a) => a * AU / 1000 * sc > 90 * px) ?? 1;
     ctx.save();
-    ctx.setLineDash([2 * px, 6 * px]); ctx.lineWidth = px; ctx.strokeStyle = "rgba(120, 200, 240, 0.13)";
+    ctx.setLineDash([2 * px, 6 * px]); ctx.lineWidth = px; ctx.strokeStyle = `rgba(${pal.tick}, 0.13)`;
     ctx.font = `${10 * px}px "Saira Condensed", sans-serif`; ctx.fillStyle = "rgba(140, 190, 215, 0.45)";
     // Seulement les anneaux qui passent par l'écran.
     const ringPx = step * AU / 1000 * sc, dStar = Math.hypot(ox - W / 2, oy - H / 2), reach = Math.hypot(W, H) / 2;
@@ -856,14 +858,14 @@ export class StarMap {
         const rPx = Math.hypot(e.x, e.y) * sc, fade = Math.max(0, Math.min(1, 1 - (rPx / Math.max(W, H) - 3) / 5));
         if (fade <= 0.02) continue;
         ctx.globalAlpha = fade;
-        ctx.strokeStyle = highlight ? "rgba(255, 179, 71, 0.45)" : "rgba(90, 190, 240, 0.28)";
+        ctx.strokeStyle = highlight ? `rgba(${pal.warnRgb}, 0.45)` : `rgba(${pal.edge}, 0.28)`;
         ctx.lineWidth = (highlight ? 1.6 : 1) * px;
         this.circle(ox, oy, rPx);
         ctx.globalAlpha = 1;
       }
       if (e.k === "moon" && offsetPx(e) > 14 * px) {
         const p = byName.get(e.p)!; const [cx, cy] = this.toScreen(p.x, p.y);
-        ctx.strokeStyle = "rgba(90, 190, 240, 0.2)"; ctx.lineWidth = px;
+        ctx.strokeStyle = `rgba(${pal.edge}, 0.2)`; ctx.lineWidth = px;
         this.circle(cx, cy, offsetPx(e));
       }
     }
@@ -874,16 +876,16 @@ export class StarMap {
       const [mx, my] = this.player ? this.toScreen(this.player.x, this.player.y) : [bx, by];
       ctx.save(); ctx.lineWidth = 2 * px; ctx.lineCap = "round";
       if (this.qt.hasOrigin) {
-        ctx.strokeStyle = "rgba(255, 179, 71, 0.9)"; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(mx, my); ctx.stroke();
-        ctx.setLineDash([6 * px, 6 * px]); ctx.strokeStyle = "rgba(255, 179, 71, 0.55)";
+        ctx.strokeStyle = `rgba(${pal.warnRgb}, 0.9)`; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(mx, my); ctx.stroke();
+        ctx.setLineDash([6 * px, 6 * px]); ctx.strokeStyle = `rgba(${pal.warnRgb}, 0.55)`;
         this.dashedLine(mx, my, bx, by, 12 * px, -t / 40);
       } else {
         // Point de départ inconnu : cercle des positions possibles à la distance restante.
-        ctx.setLineDash([4 * px, 6 * px]); ctx.strokeStyle = "rgba(255, 179, 71, 0.45)";
+        ctx.setLineDash([4 * px, 6 * px]); ctx.strokeStyle = `rgba(${pal.warnRgb}, 0.45)`;
         this.circle(bx, by, this.qt.remKm * sc, 10 * px);
       }
       ctx.restore();
-      ctx.strokeStyle = "rgba(255, 179, 71, 0.9)"; ctx.lineWidth = 1.5 * px;
+      ctx.strokeStyle = `rgba(${pal.warnRgb}, 0.9)`; ctx.lineWidth = 1.5 * px;
       ctx.beginPath(); ctx.arc(bx, by, 9 * px, 0, Math.PI * 2); ctx.stroke();
     }
 
@@ -906,37 +908,37 @@ export class StarMap {
       } else if (k === "planet") {
         const real = (this.bodyR.get(e.n) ?? 0) * sc, r = Math.max(7 * px, real);
         this.body(e, x, y, r, real > 20 * px);
-        ctx.strokeStyle = sel ? "#ffb347" : "rgba(160, 220, 255, 0.6)"; ctx.lineWidth = (sel ? 2 : 1) * px; this.circle(x, y, r);
+        ctx.strokeStyle = sel ? pal.warn : `rgba(${pal.tick}, 0.6)`; ctx.lineWidth = (sel ? 2 : 1) * px; this.circle(x, y, r);
         label(e.n, x + 11 * px, y - 8 * px, 14, "#e6f6ff", 700);
       } else if (k === "moon") {
         if (off < 8 * px) continue;
         const real = (this.bodyR.get(e.n) ?? 0) * sc, r = Math.max(4 * px, real);
         this.body(e, x, y, r, real > 20 * px);
-        if (sel) { ctx.strokeStyle = "#ffb347"; ctx.lineWidth = 2 * px; this.circle(x, y, r); }
+        if (sel) { ctx.strokeStyle = pal.warn; ctx.lineWidth = 2 * px; this.circle(x, y, r); }
         label(e.n, x + 7 * px, y - 5 * px, 12, "#b9d4e3", 600);
       } else if (k === "station") {
         if (off < 10 * px) continue;
         const s = 4 * px;
-        ctx.fillStyle = sel ? "#ffb347" : "#4fd1ff";
+        ctx.fillStyle = sel ? pal.warn : pal.acc;
         ctx.beginPath(); ctx.moveTo(x, y - s); ctx.lineTo(x + s, y); ctx.lineTo(x, y + s); ctx.lineTo(x - s, y); ctx.closePath(); ctx.fill();
-        if (sc * 4e5 > 60 * px || byName.get(e.p)?.k === "star") label(e.n, x + 7 * px, y + 4 * px, 11, "#7fd8ff", 500, false);
+        if (sc * 4e5 > 60 * px || byName.get(e.p)?.k === "star") label(e.n, x + 7 * px, y + 4 * px, 11, pal.station, 500, false);
       } else if (k === "city") {
         if (off < 10 * px) continue;
-        ctx.fillStyle = sel ? "#ffb347" : "#5ee38a"; ctx.fillRect(x - 3 * px, y - 3 * px, 6 * px, 6 * px);
-        label(e.n, x + 7 * px, y + 4 * px, 12, "#8ff0b0", 600);
+        ctx.fillStyle = sel ? pal.warn : pal.city; ctx.fillRect(x - 3 * px, y - 3 * px, 6 * px, 6 * px);
+        label(e.n, x + 7 * px, y + 4 * px, 12, pal.citySoft, 600);
       } else if (k === "jump") {
-        ctx.strokeStyle = "rgba(200, 160, 255, 0.85)"; ctx.lineWidth = 2 * px; ctx.shadowColor = "#b58cff"; ctx.shadowBlur = 10 * px;
+        ctx.strokeStyle = pal.jump; ctx.lineWidth = 2 * px; ctx.shadowColor = pal.jump; ctx.shadowBlur = 10 * px;
         ctx.beginPath(); ctx.arc(x, y, 6 * px, 0, Math.PI * 2); ctx.stroke(); ctx.shadowBlur = 0;
-        label(e.n.replace(/ Jump Point$/i, ""), x + 10 * px, y + 4 * px, 11, "#cdb4ff", 600, false);
+        label(e.n.replace(/ Jump Point$/i, ""), x + 10 * px, y + 4 * px, 11, pal.jumpSoft, 600, false);
       } else if (k === "outpost") {
         if (!this.layers.outpost || off < 24 * px) continue;
         ctx.fillStyle = HALO; ctx.fillRect(x - 2.6 * px, y - 2.6 * px, 5.2 * px, 5.2 * px); // détache le point des textures claires
-        ctx.fillStyle = sel ? "#ffb347" : "#eef4fa"; ctx.fillRect(x - 1.5 * px, y - 1.5 * px, 3 * px, 3 * px);
+        ctx.fillStyle = sel ? pal.warn : "#eef4fa"; ctx.fillRect(x - 1.5 * px, y - 1.5 * px, 3 * px, 3 * px);
         if (off > 120 * px) label(e.n, x + 5 * px, y + 3 * px, 10, "#a9bccb", 500, false);
       } else if (k === "poi") {
         if (!this.layers.poi || off < 24 * px) continue;
         const s = 2.8 * px; // triangle : installation, avant-poste abandonné, point remarquable
-        ctx.fillStyle = sel ? "#ffb347" : "#ff8fa3";
+        ctx.fillStyle = sel ? pal.warn : pal.poi;
         ctx.beginPath(); ctx.moveTo(x, y - s); ctx.lineTo(x + s, y + s * 0.8); ctx.lineTo(x - s, y + s * 0.8); ctx.closePath();
         ctx.strokeStyle = HALO; ctx.lineWidth = 2.4 * px; ctx.stroke(); ctx.fill();
         if (off > 120 * px) label(e.n, x + 6 * px, y + 3 * px, 10, "#f0b3be", 500, false);
@@ -945,13 +947,13 @@ export class StarMap {
         const s = 2.4 * px; // losange creux : site rattaché à une zone de Nyx I
         ctx.beginPath(); ctx.moveTo(x, y - s); ctx.lineTo(x + s, y); ctx.lineTo(x, y + s); ctx.lineTo(x - s, y); ctx.closePath();
         ctx.strokeStyle = HALO; ctx.lineWidth = 3.2 * px; ctx.stroke();
-        ctx.strokeStyle = sel ? "#ffb347" : "#8fe3d0"; ctx.lineWidth = 1.2 * px; ctx.stroke();
+        ctx.strokeStyle = sel ? pal.warn : "#8fe3d0"; ctx.lineWidth = 1.2 * px; ctx.stroke();
         if (sc / px > 3) label(e.n, x + 6 * px, y + 3 * px, 10, "#a9d8cd", 500, false);
       } else if (k === "old") {
         if (!this.layers.old || off < 24 * px) continue;
         ctx.beginPath(); ctx.arc(x, y, 2.6 * px, 0, Math.PI * 2); // cercle creux : relevé ancien
         ctx.strokeStyle = HALO; ctx.lineWidth = 3.4 * px; ctx.stroke();
-        ctx.strokeStyle = sel ? "#ffb347" : "#f0dc84"; ctx.lineWidth = 1.2 * px; ctx.stroke();
+        ctx.strokeStyle = sel ? pal.warn : pal.old; ctx.lineWidth = 1.2 * px; ctx.stroke();
         if (off > 120 * px) label(placeName(e), x + 6 * px, y + 3 * px, 10, "#cfc38f", 500, false);
       }
       this.visibleEnts.push({ e, x, y });
@@ -964,21 +966,21 @@ export class StarMap {
     else if (this.player && at) {
       const [x, y] = at;
       const ph = (now % 1800) / 1800;
-      ctx.strokeStyle = `rgba(255, 179, 71, ${0.7 * (1 - ph)})`; ctx.lineWidth = 2 * px;
+      ctx.strokeStyle = `rgba(${pal.warnRgb}, ${0.7 * (1 - ph)})`; ctx.lineWidth = 2 * px;
       ctx.beginPath(); ctx.arc(x, y, (10 + ph * 26) * px, 0, Math.PI * 2); ctx.stroke();
       if (this.player.approx) {
-        ctx.setLineDash([3 * px, 4 * px]); ctx.strokeStyle = "rgba(255, 179, 71, 0.5)"; ctx.lineWidth = px;
+        ctx.setLineDash([3 * px, 4 * px]); ctx.strokeStyle = `rgba(${pal.warnRgb}, 0.5)`; ctx.lineWidth = px;
         ctx.beginPath(); ctx.arc(x, y, 16 * px, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
       }
       const s = 7 * px;
-      ctx.fillStyle = "#ffb347"; ctx.shadowColor = "#ffb347"; ctx.shadowBlur = 14 * px;
+      ctx.fillStyle = pal.warn; ctx.shadowColor = pal.warn; ctx.shadowBlur = 14 * px;
       ctx.beginPath(); ctx.moveTo(x, y - s); ctx.lineTo(x + s, y); ctx.lineTo(x, y + s); ctx.lineTo(x - s, y); ctx.closePath(); ctx.fill();
       ctx.shadowBlur = 0;
       ctx.font = `700 ${12 * px}px "Saira Condensed", sans-serif`;
       const txt = `${t("TOI")}${this.player.approx ? " ≈" : ""} · ${this.player.label}`;
       const w = ctx.measureText(txt).width;
       ctx.fillStyle = "rgba(20, 12, 2, 0.75)"; ctx.fillRect(x + 12 * px, y + 12 * px, w + 10 * px, 18 * px);
-      ctx.fillStyle = "#ffcf8a"; ctx.fillText(txt, x + 17 * px, y + 25 * px);
+      ctx.fillStyle = pal.warnSoft; ctx.fillText(txt, x + 17 * px, y + 25 * px);
     }
 
     // Échelle en bas à gauche.
