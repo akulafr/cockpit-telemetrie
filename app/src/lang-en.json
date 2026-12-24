@@ -27,7 +27,7 @@
   "Se connecter": "Connect",
   "Mode démo": "Demo mode",
   "Partage réseau local": "Local network sharing",
-  "Affiche ce tableau de bord sur un téléphone, une tablette ou un Steam Deck connecté au même réseau. Lecture seule : la page ne peut rien envoyer au jeu.": "Shows this dashboard on a phone, tablet or Steam Deck connected to the same network. Read-only: the page cannot send anything to the game.",
+  "Affiche ce tableau de bord sur un téléphone, une tablette, un Steam Deck ou un autre PC connecté au même réseau. Lecture seule : rien ne peut être envoyé au jeu.": "Shows this dashboard on a phone, tablet, Steam Deck or another PC connected to the same network. Read-only: nothing can be sent to the game.",
   "La licence du SDK demande de garder la télémétrie sur ton appareil et tes périphériques locaux ; ce relais n'est pas un mode prévu par la documentation. À utiliser chez toi, en connaissance de cause. La page n'est pas chiffrée : le code d'accès empêche seulement les autres appareils du réseau de la lire.": "The SDK license asks you to keep telemetry on your own device and local peripherals; this relay is not a mode described in the documentation. Use it at home, knowing this. The page is not encrypted: the access code only stops other devices on the network from reading it.",
   "Partager sur le réseau local": "Share on the local network",
   "Port": "Port",
@@ -183,5 +183,16 @@
   "Relevé de mai 2022 (3.17), non vérifié depuis : ce lieu a pu bouger ou disparaître.": "Surveyed in May 2022 (3.17), not checked since: this place may have moved or disappeared.",
   "Lieux proches de {0}": "Places near {0}", "Alentours": "Nearby",
   "{0} · départ inconnu": "{0} · unknown origin", "{0} · position inconnue": "{0} · unknown position", "{0} · lieu absent de la carte": "{0} · location not on the map",
-  "TOI": "YOU"
+  "TOI": "YOU",
+
+  "Le jeu tourne sur un autre PC ? Ouvre l'app là-bas et active": "Is the game running on another PC? Open the app there and turn on",
+  ". Ce PC apparaîtra ici.": ". That PC will appear here.",
+  "Il n'apparaît pas ? Entrer son adresse": "Not showing up? Enter its address",
+  "Ouvrir": "Open",
+  "Retour": "Back",
+  "PC de jeu trouvé : {0}": "Gaming PC found: {0}",
+  "{0} · en direct": "{0} · live",
+  "Adresse attendue : celle affichée dans Partage, par exemple 192.168.1.20:8420.": "Expected: the address shown under Share, for example 192.168.1.20:8420.",
+  "Sur un autre PC : ouvre l'app, ce PC apparaît dans l'écran de connexion sous le nom « {0} ».": "On another PC: open the app, and this PC appears on the connection screen as \"{0}\".",
+  "Sur un autre PC, il faudra taper l'adresse ci-dessus : un autre programme occupe le port de recherche (UDP 8420).": "On another PC, you will have to type the address above: another program is using the search port (UDP 8420)."
 }

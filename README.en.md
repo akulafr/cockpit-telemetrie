@@ -111,7 +111,7 @@ Start the game, then copy the passphrase from **Options > Comms, FOIP, VR & Head
 ## 2. Get the exe
 
 **Easiest way:** the [Releases](https://github.com/akulafr/cockpit-telemetrie/releases) page, latest version.
-Download `Cockpit-telemetrie.zip` and
+Download the zip with the version in its name (e.g. `Cockpit-telemetrie-v1.4.0.zip`) and
 extract it: it contains the exe and the license texts. The exe runs on its own, with no installation. It uses WebView2, already included in Windows 11.
 
 **Automatic updates** (from 1.3.0): at each launch, the app checks for a newer Release. If there is one, it downloads
@@ -123,14 +123,19 @@ To turn this off: on the connection screen, untick "Update the app automatically
 folder you can write to (Desktop, Documents, etc.), not in `Program Files`. Versions 1.1.0 and 1.2.0 do not have this feature:
 you have to download the next one by hand.
 
+**Name of the exe** (from 1.4.0): the exe you download carries its version, e.g. `Cockpit-telemetrie-v1.4.0.exe`. At the first automatic
+update that number would be wrong: the app removes it, the exe becomes `Cockpit-telemetrie.exe`, and its name no longer changes.
+Create your shortcut after that update, or remove the number yourself. Windows may ask for firewall permission again that one time.
+The other file in the Release, `Cockpit-telemetrie.zip`, is for the automatic update (same app, no number in the name).
+
 **The version being tested, with nothing to install:** the
 [Actions](https://github.com/akulafr/cockpit-telemetrie/actions/workflows/construire-windows.yml) tab, latest successful run
-of "Construire l'app Windows", artifact `Cockpit-telemetrie` (a zip with the exe and the licenses, kept for 90 days).
+of "Construire l'app Windows", artifact `Cockpit-telemetrie-v…` (a zip with the exe and the licenses, kept for 90 days).
 You need to be signed in to GitHub to download it.
 
 **Build it on your PC:** double-click `CONSTRUIRE.bat`. The script (in French) installs what is missing
 (Visual Studio C++ tools, Rust, Node.js, protoc), then builds. The first time, allow 20 to 40 minutes
-and several GB because of the Visual Studio tools. At the end, `Cockpit-telemetrie.exe` appears at the root
+and several GB because of the Visual Studio tools. At the end, `Cockpit-telemetrie-v….exe` appears at the root
 of the folder.
 
 Windows SmartScreen may warn that the exe is not signed: "More info" > "Run anyway".
@@ -172,6 +177,20 @@ Click **Share** in the top bar, then tick "Share on the local network".
 - **New** changes the code: devices already connected will have to enter the new one.
 - Read-only: the page cannot send anything to the game. The PC must keep the app open.
 - The page is not encrypted: the code only stops other devices on the network from reading it.
+
+### On a second PC
+
+From 1.4.0 on, the app on another PC finds the gaming PC by itself. Both PCs need that version.
+
+1. On the gaming PC, turn on **Share** (above).
+2. On the other PC, open the app: the connection screen shows "Gaming PC found". Click it and type the 6-digit code.
+3. On later launches it reconnects by itself (if "Remember" is ticked), even if the gaming PC's address has changed.
+
+- Nothing to set in the game, and no passphrase to copy to the second PC.
+- Not showing up? A firewall, a VPN or a guest Wi-Fi can block the search: click "Enter its address" and type
+  the one shown under **Share**. The search uses UDP port 8420.
+- While sharing is on, the gaming PC gives its Windows name to devices on the network that look for it, never the code or the telemetry.
+  With sharing off, it does not answer.
 
 **Please note:** the SDK license asks you to keep telemetry on the player's device and its local
 peripherals, unless the documentation expressly provides for a transfer. This relay is not a mode

@@ -9,6 +9,7 @@
 // sans rien changer d'autre. Aucune route d'action n'existe aujourd'hui.
 
 use std::collections::HashMap;
+use std::future::IntoFuture;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -26,6 +27,7 @@ use tokio::sync::Mutex;
 use tokio_util::sync::CancellationToken;
 
 use crate::grpc::{lock_frame, LatestFrame};
+use crate::lan;
 use crate::lang::tr;
 
 /// L'interface construite (dossier dist), embarquée dans l'exe.
@@ -43,6 +45,21 @@ struct Running {
     task: tokio::task::JoinHandle<()>,
     port: u16,
     code: String,
+    id: String,
+    discoverable: bool,
+}
+
+impl Running {
+    fn info(&self) -> RelayInfo {
+        RelayInfo {
+            running: true,
+            port: self.port,
+            code: self.code.clone(),
+            urls: lan_urls(self.port),
+            name: lan::computer_name(),
+            discoverable: self.discoverable,
+        }
+    }
 }
 
 /// Essais de code ratés par appareil : au-delà de MAX_FAILS, l'appareil attend BLOCK.
@@ -58,6 +75,10 @@ pub struct RelayInfo {
     pub port: u16,
     pub code: String,
     pub urls: Vec<String>,
+    /// Nom sous lequel l'app d'un autre PC trouve celui-ci.
+    pub name: String,
+    /// Faux si le port de recherche est déjà pris : le partage marche, mais il faut taper l'adresse.
+    pub discoverable: bool,
 }
 
 #[derive(Clone)]
@@ -169,7 +190,8 @@ async fn static_file(uri: Uri) -> Response {
 }
 
 /// Démarre (ou redémarre) le relais sur toutes les interfaces, au port donné.
-pub async fn start(relay: &SharedRelay, latest: &LatestFrame, port: u16, code: String) -> Result<RelayInfo, String> {
+/// `id` : identifiant stable de cette app, pour que les autres PC la retrouvent si son adresse change.
+pub async fn start(relay: &SharedRelay, latest: &LatestFrame, port: u16, code: String, id: String) -> Result<RelayInfo, String> {
     stop(relay).await;
     if code.len() != 6 || !code.chars().all(|c| c.is_ascii_digit()) {
         return Err(tr("Le code d'accès doit faire 6 chiffres.", "The access code must have 6 digits.").into());
@@ -184,6 +206,12 @@ pub async fn start(relay: &SharedRelay, latest: &LatestFrame, port: u16, code: S
             )
         })?;
 
+    let search = tokio::net::UdpSocket::bind((Ipv4Addr::UNSPECIFIED, lan::DISCOVERY_PORT))
+        .await
+        .inspect_err(|e| eprintln!("[lan] Port de recherche indisponible : {e}"))
+        .ok();
+    let discoverable = search.is_some();
+
     let ctx = Ctx { code: Arc::new(code.clone()), latest: Arc::clone(latest), fails: Fails::default() };
     let api = Router::new()
         .route("/info", get(api_info))
@@ -196,13 +224,27 @@ pub async fn start(relay: &SharedRelay, latest: &LatestFrame, port: u16, code: S
 
     let token = CancellationToken::new();
     let stop_token = token.clone();
+    let search_id = id.clone();
     let task = tokio::spawn(async move {
-        let _ = axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>())
+        let serve = axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>())
             .with_graceful_shutdown(async move { stop_token.cancelled().await })
-            .await;
+            .into_future();
+        let search = async {
+            match search {
+                Some(socket) => lan::answer(socket, search_id, lan::computer_name(), port).await,
+                None => std::future::pending().await,
+            }
+        };
+        // La recherche s'arrête avec le partage, et son port est libéré en même temps.
+        tokio::select! {
+            _ = serve => {}
+            () = search => {}
+        }
     });
-    relay.lock().await.running = Some(Running { token, task, port, code: code.clone() });
-    Ok(RelayInfo { running: true, port, code, urls: lan_urls(port) })
+    let running = Running { token, task, port, code, id, discoverable };
+    let info = running.info();
+    relay.lock().await.running = Some(running);
+    Ok(info)
 }
 
 pub async fn stop(relay: &SharedRelay) {
@@ -219,9 +261,14 @@ pub async fn stop(relay: &SharedRelay) {
 
 pub async fn status(relay: &SharedRelay) -> RelayInfo {
     match &relay.lock().await.running {
-        Some(r) => RelayInfo { running: true, port: r.port, code: r.code.clone(), urls: lan_urls(r.port) },
-        None => RelayInfo { running: false, port: 0, code: String::new(), urls: vec![] },
+        Some(r) => r.info(),
+        None => RelayInfo { running: false, port: 0, code: String::new(), urls: vec![], name: lan::computer_name(), discoverable: false },
     }
+}
+
+/// Identifiant annoncé par cette app, si elle partage.
+pub async fn own_id(relay: &SharedRelay) -> Option<String> {
+    relay.lock().await.running.as_ref().map(|r| r.id.clone())
 }
 
 #[cfg(test)]
@@ -245,10 +292,16 @@ mod tests {
         let port = 18420;
         for i in 0..5 {
             let code = format!("00000{i}");
-            start(&relay, &latest, port, code.clone()).await.expect("redémarrage sur le même port");
+            let info = start(&relay, &latest, port, code.clone(), "abcdef0123456789".into()).await.expect("redémarrage sur le même port");
+            assert!(info.discoverable, "le port de recherche doit être libéré à chaque arrêt");
             assert_eq!(get(port, &code).await, 200);
         }
-        for _ in 0..MAX_FAILS {
+        // Lecture depuis un autre PC (lan.rs), avec le bon code puis un mauvais.
+        let address = format!("127.0.0.1:{port}");
+        let frame = lan::get(&address, "frame", "000004").await.unwrap();
+        assert_eq!((frame.status, frame.body.as_str()), (200, "null"));
+        assert_eq!(lan::get(&address, "frame", "123456").await.unwrap().status, 401);
+        for _ in 1..MAX_FAILS {
             assert_eq!(get(port, "999999").await, 401);
         }
         assert_eq!(get(port, "999999").await, 429);
