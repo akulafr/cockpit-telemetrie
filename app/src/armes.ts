@@ -4,6 +4,7 @@
 
 import { escapeHtml, html, show, state, text } from "./dom";
 import { t } from "./i18n";
+import catalogue from "./catalogue-armes.json";
 import type { WeaponsFrame } from "./types";
 
 export const armesHtml = (): string => `
@@ -17,28 +18,17 @@ export const armesHtml = (): string => `
     </div>
   </div>`;
 
-// Classes vérifiées sur https://api.star-citizen.wiki/items/omnisky-vi-cannon
-// et les fiches des autres modèles. Chaque liste va de S1 à S6.
-const canonsLaser = new Map([
-  ["AMRS", ["Omnisky III", "Omnisky VI", "Omnisky IX", "Omnisky XII", "Omnisky XV", "Omnisky XVIII"]],
-  ["BEHR", ["M3A", "M4A", "M5A", "M6A", "M7A", "M8A"]],
-  ["ESPR", ["Lightstrike I", "Lightstrike II", "Lightstrike III", "Lightstrike IV", "Lightstrike V", "Lightstrike VI"]],
-]);
+// La classe complète conserve le fabricant et les variantes de série.
+const nomsArmes = new Map(Object.entries(catalogue.armes));
 
-// Une instance peut porter un identifiant numérique après la taille.
-function modeleArme(name: string): string {
-  return name.trim().replace(/([_ ]S\d+)[_ ]\d{10,}$/, "$1");
-}
-
-/** Le jeu envoie parfois l'identifiant interne au lieu du nom : « APAR_BallisticScatterGun_S1 » devient « Ballistic Scatter Gun · S1 ».
-    Un nom lisible conserve son libellé et sa taille. */
+/** Cherche le modèle exact, puis rend lisible une classe inconnue. */
 export function nomArme(name: string): string {
-  const modele = modeleArme(name);
-  const canon = /^([A-Z]{4})_LaserCannon_S([1-6])$/i.exec(modele);
-  if (canon) {
-    const nom = canonsLaser.get(canon[1].toUpperCase())?.[Number(canon[2]) - 1];
-    if (nom) return `${nom} · S${canon[2]}`;
-  }
+  const brut = name.trim();
+  const classe = brut.replace(/[_ ]\d{10,}$/, "");
+  const nom = nomsArmes.get(classe.toLowerCase());
+  if (nom) return nom;
+  // Sans correspondance, ne pas tronquer les références commerciales numériques.
+  const modele = /[_ ]S\d+$/i.test(classe) ? classe : brut;
   const m = /^[A-Z]{3,4}_(\w+?)(?:_S(\d+))?$/.exec(modele);
   if (!m) return modele.replace(/(?: ·)? S(\d+)$/, " · S$1");
   const mots = m[1].replace(/_+/g, " ").replace(/([a-z\d])([A-Z])/g, "$1 $2").replace(/([A-Z])([A-Z][a-z])/g, "$1 $2").trim();
