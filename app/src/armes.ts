@@ -17,6 +17,14 @@ export const armesHtml = (): string => `
     </div>
   </div>`;
 
+// Classes vérifiées sur https://api.star-citizen.wiki/items/omnisky-vi-cannon
+// et les fiches des autres modèles. Chaque liste va de S1 à S6.
+const canonsLaser = new Map([
+  ["AMRS", ["Omnisky III", "Omnisky VI", "Omnisky IX", "Omnisky XII", "Omnisky XV", "Omnisky XVIII"]],
+  ["BEHR", ["M3A", "M4A", "M5A", "M6A", "M7A", "M8A"]],
+  ["ESPR", ["Lightstrike I", "Lightstrike II", "Lightstrike III", "Lightstrike IV", "Lightstrike V", "Lightstrike VI"]],
+]);
+
 // Une instance peut porter un identifiant numérique après la taille.
 function modeleArme(name: string): string {
   return name.trim().replace(/([_ ]S\d+)[_ ]\d{10,}$/, "$1");
@@ -26,6 +34,11 @@ function modeleArme(name: string): string {
     Un nom lisible conserve son libellé et sa taille. */
 export function nomArme(name: string): string {
   const modele = modeleArme(name);
+  const canon = /^([A-Z]{4})_LaserCannon_S([1-6])$/i.exec(modele);
+  if (canon) {
+    const nom = canonsLaser.get(canon[1].toUpperCase())?.[Number(canon[2]) - 1];
+    if (nom) return `${nom} · S${canon[2]}`;
+  }
   const m = /^[A-Z]{3,4}_(\w+?)(?:_S(\d+))?$/.exec(modele);
   if (!m) return modele.replace(/(?: ·)? S(\d+)$/, " · S$1");
   const mots = m[1].replace(/_+/g, " ").replace(/([a-z\d])([A-Z])/g, "$1 $2").replace(/([A-Z])([A-Z][a-z])/g, "$1 $2").trim();
