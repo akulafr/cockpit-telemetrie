@@ -190,7 +190,7 @@ export function demoFrame(t: number, scene = ""): TelemetryFrame {
     Object.assign(v.annunciators!, { cool: "off", qdrv: "off", shld: "off", hit: "nominal", misl: "nominal", prox: "nominal" });
     Object.assign(v.power!, { gravity_generators: false, life_support: false, shield_emitters: false, shield_generators: false, coolers: true, engines: true, powerplants: true, sensors: true, weapons: true });
     Object.assign(ins, { speed: 23.87, heading: 315.2, altitude: null, radar_altitude: 7.17, hydrogen_fuel: 1, quantum_fuel: null, g_meter: { current: 1.45, max: 2.28 }, boost: { engaged: false, output: 0, reserves: 1, critical: false } });
-    delete f.fields.shields; set("hull", 100, "%"); set("h2_fuel", 100, "%");
+    delete f.fields.shields; set("hull", 100, "%"); set("h2_fuel", 100, "%"); set("radar_alt", 7, "m");
     Object.assign(a, { seat_name: "DRAK_Dragonfly_SCItem_Seat_Pilot_Pink_1", operator_mode: "combat" });
     f.weapons.weapons = f.weapons.weapons.slice(0, 2).map((w) => ({ ...w, name: "APAR_BallisticScatterGun_S1", contained_in_preset: true, ready_to_fire: true }));
     f.weapons.countermeasures = [{ cm_type: "Decoy", amount: 5 }, { cm_type: "Noise", amount: 1 }];

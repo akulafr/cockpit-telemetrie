@@ -425,7 +425,8 @@ function render(f: TelemetryFrame): void {
     text("flt.landed", t(fl1.state.is_landed ? "POSÉ" : "EN VOL")); state("flt.landed", fl1.state.is_landed ? "on" : "info");
     state("flt.boosting", ins.boost.engaged ? "warn" : "off");
     // Au sol, rien de ce qui ne sert qu'en vol. Réservoirs et boost : seulement s'ils contiennent quelque chose.
-    for (const k of ["flt.alt.c", "flt.ralt.c", "flt.vsi.c", "flt.atmo.c", "flt.gear.c", "flt.landed", "flt.spool", "shp.ifcs"]) show(k, !ground);
+    for (const k of ["flt.alt.c", "flt.vsi.c", "flt.atmo.c", "flt.gear.c", "flt.landed", "flt.spool", "shp.ifcs"]) show(k, !ground);
+    show("flt.ralt.c", !ground || (kind === "gravlev" && ins.radar_altitude != null)); // une moto volante envoie sa hauteur au-dessus du sol
     show("flt.g.c", !ground || !!ins.g_meter);
     show("flt.h2", !ground || ins.hydrogen_fuel > 0); show("flt.qf", !ground || !!ins.quantum_fuel);
     const boost = !ground || ins.boost.engaged || ins.boost.reserves > 0;

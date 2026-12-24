@@ -19,6 +19,15 @@ export const armesHtml = (): string => `
     </div>
   </div>`;
 
+/** Le jeu envoie parfois l'identifiant interne au lieu du nom : « APAR_BallisticScatterGun_S1 » devient « Ballistic Scatter Gun · S1 ».
+    Un nom déjà lisible (avec des espaces, ou sans préfixe de fabricant) reste tel quel. */
+export function nomArme(name: string): string {
+  const m = /^[A-Z]{3,4}_(\w+?)(?:_S(\d+))?$/.exec(name);
+  if (!m) return name;
+  const mots = m[1].replace(/_+/g, " ").replace(/([a-z\d])([A-Z])/g, "$1 $2").replace(/([A-Z])([A-Z][a-z])/g, "$1 $2").trim();
+  return m[2] ? `${mots} · S${m[2]}` : mots;
+}
+
 /** Le jeu envoie-t-il de quoi remplir le panneau ? */
 export const armed = (w: WeaponsFrame): boolean => w.weapons.length > 0 || w.countermeasures.length > 0;
 export function renderArmes(w: WeaponsFrame, on: boolean): void {
@@ -43,7 +52,7 @@ export function renderArmes(w: WeaponsFrame, on: boolean): void {
   }
   const rows = [...models].sort((a, b) => Number(b[1].used) - Number(a[1].used));
   const shown = rows.length > ROWS ? rows.slice(0, ROWS - 1) : rows, rest = rows.slice(shown.length).reduce((s, r) => s + r[1].n, 0);
-  html("arm.list", shown.map(([key, m]) => `<li${m.used ? "" : ` class="idle"`}><em>${m.n}×</em><span>${escapeHtml(key.slice(0, key.lastIndexOf("|")))}</span><u>${m.dots}</u></li>`).join("")
+  html("arm.list", shown.map(([key, m]) => `<li${m.used ? "" : ` class="idle"`}><em>${m.n}×</em><span>${escapeHtml(nomArme(key.slice(0, key.lastIndexOf("|"))))}</span><u>${m.dots}</u></li>`).join("")
     + (rest ? `<li class="idle"><span>${t("+ {0} autres", rest)}</span></li>` : ""));
 
   for (const [k, type] of [["arm.decoy", "Decoy"], ["arm.noise", "Noise"]] as const) {
