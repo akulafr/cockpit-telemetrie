@@ -124,7 +124,7 @@ let starmap: StarMap | null = null;
 
 // Dangers extérieurs, à la fin de la rangée Énergie.
 const ANN: [string, Icon, Key][] = [["misl", "missile", "Missile en approche"], ["hit", "hit", "Impact reçu"], ["prox", "proximity", "Alerte de proximité"]];
-/** Système de la rangée Énergie → voyant du jeu. Le voyant fait foi : un système peut être éteint alors que son interrupteur est sur marche. */
+/** Système de la rangée Énergie → voyant du jeu. Le voyant colore les pannes ; marche ou arrêt vient de `power` (le voyant des refroidisseurs reste éteint alors qu'ils tournent). */
 const VOYANT: Record<string, string> = { weapons: "wpn", engines: "thr", shield_generators: "shld", quantum: "qdrv", sensors: "radr", coolers: "cool", powerplants: "pwr" };
 // Ordre de l'écran d'énergie du jeu, puis ce que l'API ajoute. Le rayon tracteur n'est pas dans l'API.
 const POWER: [string, Icon, Key][] = [["weapons", "weapon", "Armes"], ["engines", "thruster", "Moteurs"], ["shield_generators", "shield", "Générateurs de bouclier"],
@@ -474,14 +474,14 @@ function render(f: TelemetryFrame): void {
     const a = v.annunciators as unknown as Record<string, string> | null;
     for (const [k] of ANN) iconState(`ann.${k}`, a?.[k] ?? "na", SYS_STATE);
     const p = v.power;
-    // Pas d'interrupteur quantique dans l'API : on le déduit de l'état du moteur (absent = pas de moteur quantique).
+    // Pas d'interrupteur quantique dans l'API : état du moteur (absent = pas de moteur quantique), et voyant, éteint en mode combat.
     const qd = v.quantum_travel?.state;
-    const power = { ...p, quantum: !!qd && qd !== "off" } as unknown as Record<string, boolean>;
+    const power = { ...p, quantum: !!qd && qd !== "off" && a?.qdrv !== "off" } as unknown as Record<string, boolean>;
     for (const [k] of POWER) {
       const known = k === "quantum" ? !!qd && qd !== "unspecified" : !!p;
       const lamp = a?.[VOYANT[k]] ?? "";
       const panne = lamp in PANNES;
-      iconState(`pwr.${k}`, panne ? lamp : !known ? "na" : power[k] && lamp !== "off" ? "on" : "off", SYS_STATE);
+      iconState(`pwr.${k}`, panne ? lamp : !known ? "na" : power[k] ? "on" : "off", SYS_STATE);
     }
     const st = fl1?.settings as unknown as Record<string, Availability> | undefined;
     for (const [k] of IFCS) iconState(`ifcs.${k}`, st ? avail(st[k]) : "off", SYS_STATE);

@@ -192,7 +192,7 @@ export function demoFrame(t: number, scene = ""): TelemetryFrame {
     if (scene === "corsair-pose") { fl.state.gear = "deployed"; fl.state.is_landed = true; ins.speed = 0; }
   } else if (scene === "hull") { v.name = "Hull C"; v.class_name = "MISC_Hull_C"; v.manufacturer = "MISC"; }
   else if (scene === "m60") {
-    // États vus en jeu le 24 décembre 2026, en mode combat : quantique et refroidissement éteints sur le voyant, en marche ailleurs.
+    // États vus en jeu le 24 décembre 2026, en mode combat : voyants quantique et refroidissement éteints, alors que les refroidisseurs tournent.
     v.name = "Origin M60"; v.class_name = "ORIG_m60"; v.manufacturer = "Origin Jumpworks"; a.operator_mode = "combat"; ship(0.96, [1, 1, 1, 1], 0.62);
     Object.assign(v.annunciators!, { wpn: "minor_on", cool: "off", qdrv: "off", prox: "nominal", hit: "nominal", misl: "nominal" });
   } else if (scene === "dragonfly") {
