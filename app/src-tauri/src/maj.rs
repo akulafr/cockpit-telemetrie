@@ -27,6 +27,8 @@ const LATEST: &str = match option_env!("COCKPIT_MAJ_API") {
     None => "https://api.github.com/repos/akulafr/cockpit-telemetrie/releases/latest",
 };
 const ZIP_NAME: &str = "Cockpit-telemetrie.zip";
+/// Nom de l'exe dans ce zip. Les versions 1.3.0 et 1.3.1 l'exigent : ne pas y mettre de numéro de version.
+/// L'exe à télécharger à la main, lui, porte sa version (autre zip de la Release).
 const EXE_NAME: &str = "Cockpit-telemetrie.exe";
 const MAX_SIZE: u64 = 200 * 1024 * 1024;
 
@@ -53,6 +55,10 @@ pub struct Update {
 /// Mise à jour trouvée par la dernière vérification, en attente d'installation.
 #[derive(Default)]
 pub struct Pending(pub Mutex<Option<Update>>);
+
+/// Exe mis en place par maj_install, s'il a changé de nom : c'est lui qu'il faut relancer.
+#[derive(Default)]
+pub struct Renamed(pub Mutex<Option<PathBuf>>);
 
 /// Mise à jour à installer, si la Release est plus récente et complète.
 /// Une Release sans zip est ignorée : le zip n'arrive qu'à la fin de la compilation.
@@ -117,8 +123,18 @@ fn with_suffix(exe: &Path, suffix: &str) -> PathBuf {
     PathBuf::from(name)
 }
 
+/// Emplacement de l'exe après la mise à jour. Un exe téléchargé s'appelle « …-v1.4.0.exe » : ce numéro deviendrait faux,
+/// il est donc retiré. Le nom ne change plus ensuite, ce qui garde les raccourcis et l'autorisation du pare-feu.
+fn updated_path(exe: &Path, current: &Version) -> PathBuf {
+    let name = exe.file_name().and_then(|n| n.to_str()).unwrap_or_default();
+    let target = exe.with_file_name(name.replacen(&format!("-v{current}"), "", 1));
+    // Un autre fichier porte déjà ce nom : on ne l'écrase pas.
+    if target == exe || target.exists() { exe.to_owned() } else { target }
+}
+
 /// Remplace `exe` par celui du zip et met à jour les licences à côté. En cas d'échec, l'exe actuel reste en place.
-pub fn install(zip_data: &[u8], exe: &Path) -> Result<(), String> {
+/// Renvoie l'emplacement du nouvel exe.
+pub fn install(zip_data: &[u8], exe: &Path, current: &Version) -> Result<PathBuf, String> {
     let unreadable = |e: &dyn std::fmt::Display| tr(format!("zip illisible ({e})"), format!("unreadable zip ({e})"));
     let dir = exe.parent().ok_or_else(|| tr("dossier de l'app introuvable", "app folder not found"))?;
     let mut zip = zip::ZipArchive::new(Cursor::new(zip_data)).map_err(|e| unreadable(&e))?;
@@ -158,17 +174,19 @@ pub fn install(zip_data: &[u8], exe: &Path) -> Result<(), String> {
         fs::write(lic_dir.join(name), data).map_err(refused)?;
     }
 
-    let fresh = with_suffix(exe, ".nouveau");
-    let old = with_suffix(exe, ".ancien");
+    let target = updated_path(exe, current);
+    let fresh = with_suffix(&target, ".nouveau");
+    let old = with_suffix(&target, ".ancien"); // d'après le nouveau nom : c'est le nouvel exe qui le supprimera
     let swap = fs::write(&fresh, new_exe).and_then(|()| fs::rename(exe, &old)).and_then(|()| {
-        fs::rename(&fresh, exe).inspect_err(|_| {
+        fs::rename(&fresh, &target).inspect_err(|_| {
             let _ = fs::rename(&old, exe);
         })
     });
     swap.map_err(|e| {
         let _ = fs::remove_file(&fresh);
         refused(e)
-    })
+    })?;
+    Ok(target)
 }
 
 /// Supprime l'exe d'avant la mise à jour. Il peut rester verrouillé un instant, le temps que l'ancienne app se ferme.
@@ -237,12 +255,34 @@ mod tests {
         let exe = dir.join("Mon cockpit.exe"); // l'utilisateur a pu renommer l'exe
         fs::write(&exe, b"MZ ancien").unwrap();
         let zip = make_zip(&[(EXE_NAME, b"MZ nouveau"), ("licences/LICENSE.txt", b"L"), ("licences/../pirate.txt", b"X")]);
-        install(&zip, &exe).unwrap();
+        assert_eq!(install(&zip, &exe, &Version::new(1, 3, 1)).unwrap(), exe);
         assert_eq!(fs::read(&exe).unwrap(), b"MZ nouveau");
         assert_eq!(fs::read(dir.join("licences/LICENSE.txt")).unwrap(), b"L");
         assert!(!dir.join("pirate.txt").exists());
         cleanup(&exe);
         assert_eq!(fs::read_dir(&dir).unwrap().count(), 2); // exe et licences, aucun reste
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn outdated_number_leaves_the_name() {
+        let dir = temp_dir("nom");
+        let cur = Version::parse("1.4.0-essai.1").unwrap();
+        let exe = dir.join("Cockpit-telemetrie-v1.4.0-essai.1.exe");
+        let plain = dir.join(EXE_NAME);
+        fs::write(&exe, b"MZ ancien").unwrap();
+        let zip = make_zip(&[(EXE_NAME, b"MZ nouveau"), ("licences/LICENSE.txt", b"L")]);
+        assert_eq!(install(&zip, &exe, &cur).unwrap(), plain);
+        assert_eq!(fs::read(&plain).unwrap(), b"MZ nouveau");
+        cleanup(&plain);
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 2);
+
+        // Le nom sans numéro est déjà pris (une autre copie de l'app) : elle reste intacte.
+        fs::write(&exe, b"MZ ancien").unwrap();
+        fs::write(&plain, b"MZ autre").unwrap();
+        assert_eq!(install(&zip, &exe, &cur).unwrap(), exe);
+        assert_eq!(fs::read(&plain).unwrap(), b"MZ autre");
+        assert_eq!(fs::read(&exe).unwrap(), b"MZ nouveau");
         fs::remove_dir_all(dir).unwrap();
     }
 
@@ -257,7 +297,7 @@ mod tests {
             make_zip(&[(EXE_NAME, b"<html>"), ("licences/LICENSE.txt", b"L")]),
             make_zip(&[(EXE_NAME, b"MZ nouveau")]),
         ] {
-            assert!(install(&bad, &exe).is_err());
+            assert!(install(&bad, &exe, &Version::new(1, 3, 1)).is_err());
         }
         assert_eq!(fs::read(&exe).unwrap(), b"MZ ancien");
         assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);

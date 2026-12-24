@@ -111,7 +111,7 @@ Lance le jeu, puis copie la phrase de passe dans **Options > Comms, FOIP, VR & H
 ## 2. Obtenir l'exe
 
 **Le plus simple :** page [Releases](https://github.com/akulafr/cockpit-telemetrie/releases), dernière version.
-Télécharge `Cockpit-telemetrie.zip` et
+Télécharge le zip dont le nom contient la version (ex. `Cockpit-telemetrie-v1.4.0.zip`) et
 extrais-le : il contient l'exe et les textes de licence. L'exe fonctionne seul, sans installation. Il utilise WebView2, déjà présent dans Windows 11.
 
 **Mises à jour automatiques** (à partir de la 1.3.0) : à chaque lancement, l'app regarde s'il existe une Release plus
@@ -123,14 +123,19 @@ Pour désactiver : écran de connexion, décoche « Mettre l'app à jour automat
 dossier où tu peux écrire (Bureau, Documents, etc.), pas dans `Program Files`. Les versions 1.1.0 et 1.2.0 n'ont pas cette fonction :
 il faut télécharger la suivante à la main.
 
+**Nom de l'exe** (à partir de la 1.4.0) : l'exe téléchargé porte sa version, ex. `Cockpit-telemetrie-v1.4.0.exe`. À la première mise à jour
+automatique, ce numéro serait faux : l'app le retire et l'exe s'appelle `Cockpit-telemetrie.exe`, puis ne change plus de nom.
+Crée ton raccourci après cette mise à jour, ou retire toi-même le numéro. Windows peut redemander l'autorisation du pare-feu cette fois-là.
+L'autre fichier de la Release, `Cockpit-telemetrie.zip`, sert à la mise à jour automatique (même app, sans numéro dans le nom).
+
 **La version en cours de test, sans rien installer :** onglet
 [Actions](https://github.com/akulafr/cockpit-telemetrie/actions/workflows/construire-windows.yml), dernière exécution
-réussie de « Construire l'app Windows », artefact `Cockpit-telemetrie` (un zip qui contient l'exe et les licences, gardé 90 jours).
+réussie de « Construire l'app Windows », artefact `Cockpit-telemetrie-v…` (un zip qui contient l'exe et les licences, gardé 90 jours).
 Il faut être connecté à GitHub pour le télécharger.
 
 **Compiler sur ton PC :** double-clique sur `CONSTRUIRE.bat`. Le script installe ce qui manque
 (outils C++ de Visual Studio, Rust, Node.js, protoc), puis compile. La première fois, compte 20 à 40 min
-et plusieurs Go à cause des outils Visual Studio. À la fin, `Cockpit-telemetrie.exe` apparaît à la racine
+et plusieurs Go à cause des outils Visual Studio. À la fin, `Cockpit-telemetrie-v….exe` apparaît à la racine
 du dossier.
 
 Windows SmartScreen peut avertir que l'exe n'est pas signé : « Informations complémentaires » >
@@ -220,7 +225,8 @@ le dossier `crates/` par le sien, puis reconstruis.
   limitée à la documentation ne lance rien. Pour relancer à la main : onglet **Actions** > **Run workflow**.
 - Pour une nouvelle version : change le numéro dans `app/src-tauri/tauri.conf.json` (et `Cargo.toml`, `package.json`), puis
   **Releases** > **Draft a new release**, crée le tag du même numéro (ex. `v1.3.0`) et publie. Si les deux diffèrent, la compilation s'arrête.
-  Le zip (exe et licences) y est joint automatiquement à la fin de la compilation.
+  Deux zips (exe et licences) y sont joints à la fin de la compilation : celui à télécharger, avec la version dans son nom, et
+  `Cockpit-telemetrie.zip` pour la mise à jour automatique. Ne renomme ni ce dernier ni l'exe qu'il contient : les apps installées les cherchent sous ces noms.
 - **Publier une Release l'envoie à tous les utilisateurs** à leur prochain lancement, dès que le zip est joint. Pour un essai,
   coche « Set as a pre-release » : la mise à jour automatique ignore les préversions.
 - Pour essayer la mise à jour automatique sous Windows : **Actions** > **Run workflow**, case « Essayer la mise à jour automatique »

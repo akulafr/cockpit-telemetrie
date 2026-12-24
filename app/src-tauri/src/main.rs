@@ -195,17 +195,24 @@ async fn maj_check(app: tauri::AppHandle, pending: tauri::State<'_, maj::Pending
 
 /// Télécharge et met en place la version trouvée par maj_check. Elle sert au prochain lancement.
 #[tauri::command]
-async fn maj_install(pending: tauri::State<'_, maj::Pending>) -> Result<(), String> {
+async fn maj_install(app: tauri::AppHandle, pending: tauri::State<'_, maj::Pending>, renamed: tauri::State<'_, maj::Renamed>) -> Result<(), String> {
     let update = pending.0.lock().unwrap_or_else(|e| e.into_inner()).take().ok_or_else(|| lang::tr("aucune mise à jour en attente", "no update pending"))?;
     let data = maj::download(&update).await?;
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-    tokio::task::spawn_blocking(move || maj::install(&data, &exe)).await.map_err(|e| e.to_string())?
+    let (from, current) = (exe.clone(), app.package_info().version.clone());
+    let target = tokio::task::spawn_blocking(move || maj::install(&data, &from, &current)).await.map_err(|e| e.to_string())??;
+    *renamed.0.lock().unwrap_or_else(|e| e.into_inner()) = (target != exe).then_some(target);
+    Ok(())
 }
 
 /// Relance l'app avec les mêmes arguments.
 #[tauri::command]
-fn maj_restart(app: tauri::AppHandle) {
-    app.restart();
+fn maj_restart(app: tauri::AppHandle, renamed: tauri::State<'_, maj::Renamed>) -> Result<(), String> {
+    let target = renamed.0.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let Some(target) = target else { app.restart() };
+    std::process::Command::new(target).args(std::env::args_os().skip(1)).spawn().map_err(|e| e.to_string())?;
+    app.exit(0);
+    Ok(())
 }
 
 #[tauri::command]
@@ -246,6 +253,7 @@ fn main() {
         .manage(AutoConnect(parse_autoconnect()))
         .manage(relay::SharedRelay::default())
         .manage(maj::Pending::default())
+        .manage(maj::Renamed::default())
         .invoke_handler(tauri::generate_handler![connect, disconnect, get_latest_frame, toggle_console, get_autoconnect, get_field_catalog, share_start, share_stop, share_status, share_new_code, lan_find, lan_get, game_detect, game_cfg_read, game_cfg_write, game_new_passphrase, maj_check, maj_install, maj_restart, set_lang])
         .setup(|app| {
             // Titre de la fenêtre suivi de la version réelle, par exemple « Cockpit télémétrie v1.3.0 ».

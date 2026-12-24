@@ -80,7 +80,8 @@ cargo build --release
 if ($LASTEXITCODE -ne 0) { throw "La compilation Rust a échoué" }
 
 $exe = Join-Path $Racine "app\src-tauri\target\x86_64-pc-windows-msvc\release\cockpit-telemetrie.exe"
-$dest = Join-Path $Racine "Cockpit-telemetrie.exe"
+$version = (Get-Content (Join-Path $Racine "app\src-tauri\tauri.conf.json") -Raw | ConvertFrom-Json).version
+$dest = Join-Path $Racine "Cockpit-telemetrie-v$version.exe"
 Copy-Item -Force $exe $dest
 Titre "Terminé"
 Write-Host "  L'app est prête : $dest" -ForegroundColor Green
