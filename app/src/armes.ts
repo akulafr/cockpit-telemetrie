@@ -19,11 +19,18 @@ export const armesHtml = (): string => `
     </div>
   </div>`;
 
+// Une instance peut porter un identifiant numérique après la taille.
+// Garder le fabricant dans la clé pour distinguer les modèles de même type.
+function modeleArme(name: string): string {
+  return name.trim().replace(/([_ ]S\d+)[_ ]\d{10,}$/, "$1");
+}
+
 /** Le jeu envoie parfois l'identifiant interne au lieu du nom : « APAR_BallisticScatterGun_S1 » devient « Ballistic Scatter Gun · S1 ».
-    Un nom déjà lisible (avec des espaces, ou sans préfixe de fabricant) reste tel quel. */
+    Un nom lisible conserve son libellé et sa taille. */
 export function nomArme(name: string): string {
-  const m = /^[A-Z]{3,4}_(\w+?)(?:_S(\d+))?$/.exec(name);
-  if (!m) return name;
+  const modele = modeleArme(name);
+  const m = /^[A-Z]{3,4}_(\w+?)(?:_S(\d+))?$/.exec(modele);
+  if (!m) return modele.replace(/(?: ·)? S(\d+)$/, " · S$1");
   const mots = m[1].replace(/_+/g, " ").replace(/([a-z\d])([A-Z])/g, "$1 $2").replace(/([A-Z])([A-Z][a-z])/g, "$1 $2").trim();
   return m[2] ? `${mots} · S${m[2]}` : mots;
 }
@@ -44,7 +51,7 @@ export function renderArmes(w: WeaponsFrame, on: boolean): void {
 
   const models = new Map<string, { dots: string; n: number; used: boolean }>();
   for (const x of w.weapons) {
-    const key = `${x.name}|${x.contained_in_preset}`, m = models.get(key) ?? { dots: "", n: 0, used: !inGroup.length || x.contained_in_preset };
+    const key = `${modeleArme(x.name)}|${x.contained_in_preset}`, m = models.get(key) ?? { dots: "", n: 0, used: !inGroup.length || x.contained_in_preset };
     const s = x.ready_to_fire ? "on" : x.is_powered ? "wait" : "off";
     const label = t(s === "on" ? "Prête à tirer" : s === "wait" ? "Alimentée, pas prête" : "Non alimentée");
     m.dots += `<i data-s="${s}" title="${label}"></i>`; m.n++;
