@@ -15,10 +15,10 @@ export function drawOptions(): void {
   const on = (b: boolean) => `data-s="${b ? "on" : "off"}" aria-pressed="${b}"`;
   $("opt-themes").innerHTML = THEMES.map(([id, l, c]) =>
     `<button type="button" class="tog" data-theme-id="${id}" ${on(id === theme())}><i style="--p:${c}"></i>${t(l)}</button>`).join("");
-  // Une ligne par système : « Origine », puis les autres couleurs en pastilles (leur nom au survol).
-  $("opt-fonds").innerHTML = FOND_SYSTEMES.map(([sys, name, like]) => `<div class="themes" role="group" aria-label="${name}"><span>${name}</span>${
+  // Une ligne par système : « Défaut », puis les autres couleurs en pastilles (leur nom au survol).
+  $("opt-fonds").innerHTML = FOND_SYSTEMES.map(([sys, name, like, dot]) => `<div class="themes" role="group" aria-label="${name}"><span>${name}</span>${
     [...THEMES].sort((a, b) => Number(b[0] === like) - Number(a[0] === like)).map(([id, l, c]) => { const v = id === like ? "" : id;
-      return `<button type="button" class="tog" data-fond-sys="${sys}" data-fond-id="${v}" title="${t(v ? l : "Origine")}" aria-label="${name} : ${t(v ? l : "Origine")}" ${on(fond(sys) === v)}><i style="--p:${c}"></i>${v ? "" : t("Origine")}</button>`; }).join("")}</div>`).join("");
+      return `<button type="button" class="tog" data-fond-sys="${sys}" data-fond-id="${v}" title="${t(v ? l : "Défaut")}" aria-label="${name} : ${t(v ? l : "Défaut")}" ${on(fond(sys) === v)}><i style="--p:${v ? c : dot}"></i>${v ? "" : t("Défaut")}</button>`; }).join("")}</div>`).join("");
   $("opt-seuils").innerHTML = CHAMPS.map(([k, l]) =>
     `<label>${t(l)} <span class="pw"><input type="number" min="0" max="100" data-seuil="${k}" value="${seuils[k]}" />%</span></label>`).join("");
 }

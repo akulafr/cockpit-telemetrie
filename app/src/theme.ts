@@ -23,13 +23,13 @@ function apply(id: string): void {
   readPal();
 }
 
-// Fond de la carte : un réglage par système, le thème n'y touche pas. Sans choix, chaque système garde son fond d'origine.
+// Fond de la carte : un réglage par système, le thème n'y touche pas. Sans choix, chaque système a son fond par défaut.
 const FOND_KEY = "cockpit.fondcarte";
 const FONDS: Record<string, [string, string]> = { bleu: ["#0b1c2e", "#06101a"], rouge: ["#2a1012", "#100708"], violet: ["#1a1030", "#0a0714"], jaune: ["#211d0c", "#0d0c07"], vert: ["#0c2215", "#070e0a"] };
-/** Système, nom, et la couleur à laquelle son fond d'origine ressemble : elle n'est pas proposée en double. */
-export const FOND_SYSTEMES: [string, string, string][] = [["stanton", "Stanton", "bleu"], ["pyro", "Pyro", "rouge"], ["nyx", "Nyx", "violet"]];
+/** Système, nom, et la couleur à laquelle son fond par défaut ressemble : elle n'est pas proposée en double. Puis la pastille de ce fond. */
+export const FOND_SYSTEMES: [string, string, string, string][] = [["stanton", "Stanton", "bleu", "#4fd1ff"], ["pyro", "Pyro", "jaune", "#f0b429"], ["nyx", "Nyx", "bleu", "#4a6bff"]];
 const fonds: Record<string, string> = {};
-/** Couleur choisie pour ce système, ou "" pour l'origine. */
+/** Couleur choisie pour ce système, ou "" pour celle par défaut. */
 export const fond = (sys: string): string => fonds[sys] ?? "";
 /** Les deux teintes du dégradé, ou null pour garder celles du système. */
 export const fondCarte = (sys: string): [string, string] | null => FONDS[fond(sys)] ?? null;
