@@ -47,7 +47,7 @@ To see the interface without the game: **Demo mode**, on the connection screen.
 </tr></table>
 
 **Colours:** the **Options** menu (gear) offers five themes: blue, red, purple, yellow and green. Alerts are red, or blue in the red theme.
-The choice is kept on each device.
+The map background is a separate setting; by default, each system keeps its own. Your choices are kept on each device.
 
 ### System map
 

@@ -47,7 +47,7 @@ Pour voir l'interface sans le jeu : **Mode démo**, sur l'écran de connexion.
 </tr></table>
 
 **Couleurs :** le menu **Options** (engrenage) propose cinq thèmes : bleu, rouge, violet, jaune et vert. Les alertes sont en rouge, ou en bleu dans le thème rouge.
-Le choix est gardé sur chaque appareil.
+Le fond de la carte se choisit à part ; par défaut, chaque système garde le sien. Les choix sont gardés sur chaque appareil.
 
 ### Carte des systèmes
 

@@ -11,6 +11,7 @@
   --amber: #ffb347;
   --orange: #ff8a3d;
   --red: #ff4d4d;
+  --gauge: var(--cyan); /* jauge sans alerte */
   /* Mêmes teintes en « r, g, b », pour les transparences */
   --acc-rgb: 79, 209, 255; --edge-rgb: 90, 190, 240; --soft-rgb: 150, 215, 245; --tick-rgb: 120, 210, 255; --shield-rgb: 108, 196, 230;
   --ok-rgb: 94, 227, 138; --warn-rgb: 255, 179, 71; --danger-rgb: 255, 138, 61; --alert-rgb: 255, 60, 60;
@@ -18,7 +19,7 @@
   --ship: #2f7fa3; --ship-edge: #a9dcf2;
   /* Gris et fonds */
   --n1: #5d7688; --n2: #40586a; --n3: #1d2c37; --n4: #2c3d49; --n5: #3c4e5b; --n6: #4f7a90;
-  --card: #08131c; --field: #030a10; --glow1: #0d2233; --glow2: #0b1c2a; --map1: #0b1c2e; --map2: #06101a;
+  --card: #08131c; --field: #030a10; --glow1: #0d2233; --glow2: #0b1c2a;
   /* Carte */
   --station: #7fd8ff; --warn-soft: #ffcf8a; --poi: #ff8fa3; --old: #f0dc84; --city: #5ee38a; --city-soft: #8ff0b0; --jump: #c8a0ff; --jump-soft: #cdb4ff;
   --font: "Saira Condensed", "Bahnschrift", "Segoe UI", sans-serif;
@@ -34,30 +35,31 @@
   --card: color-mix(in srgb, var(--cyan) 5%, #0d0d11); --field: color-mix(in srgb, var(--cyan) 3%, #060608);
   --glow1: color-mix(in srgb, var(--cyan) 14%, #0c0c10); --glow2: color-mix(in srgb, var(--cyan) 10%, #0c0c10);
 }
-/* Rouge : les alertes passent en bleu, « bas » en bleu clair */
+/* Rouge : les alertes passent en bleu, « bas » en bleu clair. Jauges, boucliers et silhouette sans alerte en gris clair :
+   en rouge, ils ressembleraient à un problème */
 :root[data-theme="rouge"] {
-  --cyan: #ff5f57; --acc-rgb: 255, 95, 87; --edge-rgb: 240, 110, 100; --soft-rgb: 255, 185, 178; --tick-rgb: 255, 140, 130; --shield-rgb: 240, 122, 112;
-  --ship: #a33a36; --ship-edge: #ffc4be; --station: #ff9c94; --map1: #2a1012; --map2: #100708;
+  --cyan: #ff5f57; --acc-rgb: 255, 95, 87; --edge-rgb: 240, 110, 100; --soft-rgb: 255, 185, 178; --tick-rgb: 255, 140, 130; --shield-rgb: 214, 205, 203;
+  --gauge: #e2d9d7; --ship: #6f6765; --ship-edge: #ece4e2; --station: #ff9c94;
   --amber: #ffc24a; --warn-rgb: 255, 194, 74; --warn-soft: #ffdc94; --orange: #6fc3ff; --danger-rgb: 111, 195, 255;
   --red: #2b8cff; --alert-rgb: 43, 140, 255; --bad1-rgb: 14, 48, 110; --bad2-rgb: 9, 29, 68; --alert-soft: #9accff; --alert-ship: #2468c0;
   --poi: #e7a0ff;
 }
 :root[data-theme="violet"] {
   --cyan: #b794ff; --acc-rgb: 183, 148, 255; --edge-rgb: 165, 130, 240; --soft-rgb: 212, 195, 250; --tick-rgb: 190, 165, 255; --shield-rgb: 169, 138, 240;
-  --ship: #6a4bb0; --ship-edge: #ddccff; --station: #d0b8ff; --map1: #1a1030; --map2: #0a0714;
+  --ship: #6a4bb0; --ship-edge: #ddccff; --station: #d0b8ff;
   --jump: #6ee1ff; --jump-soft: #a8ecff;
 }
 /* Jaune : « attention » passe à l'orange franc et l'alerte à un rouge plus froid */
 :root[data-theme="jaune"] {
   --cyan: #f7e14b; --acc-rgb: 247, 225, 75; --edge-rgb: 225, 205, 80; --soft-rgb: 245, 235, 170; --tick-rgb: 245, 230, 120; --shield-rgb: 232, 211, 74;
-  --ship: #8f8020; --ship-edge: #fff3b0; --station: #fbeb8a; --map1: #211d0c; --map2: #0d0c07;
+  --ship: #8f8020; --ship-edge: #fff3b0; --station: #fbeb8a;
   --amber: #ff9130; --warn-rgb: 255, 145, 48; --warn-soft: #ffbd85; --orange: #ff6536; --danger-rgb: 255, 101, 54;
   --red: #ff3d55; --alert-rgb: 255, 61, 85; --old: #9fc8ff;
 }
 /* Vert : « actif » passe au bleu clair, sinon il se confondrait avec l'accent */
 :root[data-theme="vert"] {
   --cyan: #4fe07f; --acc-rgb: 79, 224, 127; --edge-rgb: 95, 215, 135; --soft-rgb: 170, 240, 195; --tick-rgb: 130, 235, 165; --shield-rgb: 95, 212, 136;
-  --ship: #25844a; --ship-edge: #b5f5cb; --station: #8ff0b0; --map1: #0c2215; --map2: #070e0a;
+  --ship: #25844a; --ship-edge: #b5f5cb; --station: #8ff0b0;
   --green: #55c8ff; --ok-rgb: 85, 200, 255; --city: #6fd0ff; --city-soft: #a5e0ff;
 }
 
@@ -145,11 +147,11 @@ h3 .tag { margin-left: 4px; }
 .ship > * { min-width: 0; }
 /* IFCS et Énergie en bas de chaque moitié : leurs icônes restent à la même hauteur */
 .half { display: grid; grid-template: 1fr auto / minmax(0, 1fr); }
-.mbar { --v: 0%; --c: var(--cyan); height: 8px; background: rgba(var(--acc-rgb), 0.08); position: relative;
+.mbar { --v: 0%; --c: var(--gauge); height: 8px; background: rgba(var(--acc-rgb), 0.08); position: relative;
   background-image: repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), rgba(5, 9, 14, 0.9) calc(10% - 2px) 10%); }
 .mbar i { position: absolute; inset: 0 auto 0 0; width: var(--v); background: var(--c); box-shadow: 0 0 10px var(--c); transition: width 0.15s linear; }
 .mbar[data-s="on"] { --c: var(--green); }
-.mbar[data-s="info"] { --c: var(--cyan); }
+.mbar[data-s="info"] { --c: var(--gauge); }
 .mbar[data-s="warning"] { --c: var(--amber); }
 .mbar[data-s="danger"] { --c: var(--orange); }
 .mbar[data-s="critical"] { --c: var(--red); }

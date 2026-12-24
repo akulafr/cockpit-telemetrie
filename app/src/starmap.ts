@@ -6,7 +6,7 @@
 // La télémétrie ne donne que des noms de lieux : la position du joueur est donc celle du lieu reconnu
 // (approximative pour une planète ou une lune), et estimée le long de la trajectoire en saut quantique.
 
-import { pal } from "./theme";
+import { fond, fondCarte, pal } from "./theme";
 import { bodyTexture, paintTextures } from "./planets";
 import { OLD_POIS } from "./releves2022";
 import { locale, t, tAny, type Key } from "./i18n";
@@ -746,13 +746,12 @@ export class StarMap {
 
   /** Fond (dégradé, nébuleuse, étoiles) dessiné une seule fois par système et par taille. */
   private background(def: (typeof SYSTEMS)[number]): HTMLCanvasElement {
-    const { W, H } = this, key = `${def.id}|${W}|${H}|${pal.map1}`;
+    const { W, H } = this, key = `${def.id}|${W}|${H}|${fond()}`;
     if (this.bg && this.bgSys === key) return this.bg;
     const c = this.bg ?? document.createElement("canvas"); c.width = W; c.height = H;
     const g = c.getContext("2d")!;
     const base = g.createRadialGradient(W * 0.3, H * 0.2, 0, W * 0.5, H * 0.5, Math.max(W, H));
-    // Pyro et Nyx gardent leur ambiance ; celle de Stanton suit le thème.
-    const [near, far] = def.id === "stanton" ? [pal.map1, pal.map2] : def.tint;
+    const [near, far] = fondCarte() ?? def.tint;
     base.addColorStop(0, near); base.addColorStop(1, far);
     g.fillStyle = base; g.fillRect(0, 0, W, H);
     const neb = g.createRadialGradient(W * 0.75, H * 0.7, 0, W * 0.75, H * 0.7, Math.max(W, H) * 0.6);
