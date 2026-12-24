@@ -33,6 +33,7 @@ pub enum System {
     Shields,
     Doors,
     Locks,
+    Ports,
     Gear,
     Nav,
     Coupled,
@@ -46,8 +47,8 @@ pub enum System {
 }
 
 impl System {
-    const ALL: [System; 16] = [
-        System::Lights, System::Weapons, System::Engines, System::Shields, System::Doors, System::Locks, System::Gear, System::Nav,
+    const ALL: [System; 17] = [
+        System::Lights, System::Weapons, System::Engines, System::Shields, System::Doors, System::Locks, System::Ports, System::Gear, System::Nav,
         System::Coupled, System::Cruise, System::Gsafe, System::Esp, System::Limiter, System::Proximity, System::Gravity, System::Stability,
     ];
 
@@ -61,6 +62,8 @@ impl System {
             System::Shields => ("v_power_set_shields_on", "v_power_set_shields_off"),
             System::Doors => ("v_open_all_doors", "v_close_all_doors"),
             System::Locks => ("v_lock_all_doors", "v_unlock_all_doors"),
+            // Emplacements d'armes et de composants. Le jeu ne donne pas leur état.
+            System::Ports => ("v_lock_all_ports", "v_unlock_all_ports"),
             System::Gear => ("v_deploy_landing_system", "v_retract_landing_system"),
             System::Nav => ("v_master_mode_set_nav", "v_master_mode_set_scm"),
             // Le jeu commande le découplage : le sens est inversé.

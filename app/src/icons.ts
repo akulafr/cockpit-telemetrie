@@ -24,8 +24,12 @@ const PATHS = {
   stability: "M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM2.5 12h6M15.5 12h6M12 4v4.5",
   gear: "M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM10.3 3h3.4l.5 2.6 2 1.1 2.5-.9 1.7 3-2 1.7v3l2 1.7-1.7 3-2.5-.9-2 1.1-.5 2.6h-3.4l-.5-2.6-2-1.1-2.5.9-1.7-3 2-1.7v-3l-2-1.7 1.7-3 2.5.9 2-1.1z",
   log: "M6 3h12v18H6zM9 8h6M9 12h6M9 16h3.5",
-  doorClosed: "M6 21V3h12v18M3.5 21h17M14.5 11.5v2",
-  doorOpen: "M6 21V3h12v18M3.5 21H6M18 21h2.5M6 3l7 3v17.5L6 21M10.5 12.5v2",
+  // Sas à deux panneaux, choix de Kevin.
+  doorClosed: "M7 2.5h10L21.5 7v10L17 21.5H7L2.5 17V7zM12 2.5V8l-2.5 2.5v3L12 16v5.5M12 8l2.5 2.5v3L12 16",
+  doorOpen: "M7 2.5h10L21.5 7v10L17 21.5H7L2.5 17V7zM8.5 2.5V8l-2 2.5v3l2 2.5v5.5M15.5 2.5V8l2 2.5v3l-2 2.5v5.5",
+  // Port d'arme : le canon entre deux mâchoires, serrées ou écartées.
+  portLocked: "M10 21V8.5L12 3l2 5.5V21zM2.5 8.5h5v3H10M2.5 17.5h5v-3H10M21.5 8.5h-5v3H14M21.5 17.5h-5v-3H14",
+  portUnlocked: "M10 21V8.5L12 3l2 5.5V21zM6 8L2.5 11.5V15L6 18.5M18 8l3.5 3.5V15L18 18.5",
   locked: "M5 11h14v10H5zM8 11V7.5a4 4 0 0 1 8 0V11M12 15v2.5",
   unlocked: "M5 11h14v10H5zM8 11V7.5a4 4 0 0 1 7.6-1.8M12 15v2.5",
   clock: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7.5V12l3.2 2",

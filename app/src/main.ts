@@ -212,8 +212,9 @@ function buildPanels(): void {
         </div>
         </div><div data-k="shp.power"><h3>${t("Énergie")}</h3>
         <div class="icos">${icons(POWER, "pwr")}${icons(LUMIERES, "shp")}</div>
-        <div class="doorline" data-k="shp.doors.c"><div class="cell doors"><span>${t("Portes")}</span><b data-k="shp.doors">${DASH}</b></div>
-          <button type="button" class="sys" data-k="cmd.doors" data-name="${t("Portes")}" aria-label="${t("Portes")}" hidden></button><button type="button" class="sys" data-k="cmd.locks" data-name="${t("Verrous")}" aria-label="${t("Verrous")}" hidden></button></div></div>
+        <div class="doorline" data-k="shp.doors.c"><div class="cell doors"><span>${t("Portes")}</span><b data-k="shp.doors">${DASH}</b><b class="lockt" data-k="shp.doors.lock"></b></div>
+          <button type="button" class="sys" data-k="cmd.doors" data-name="${t("Portes")}" aria-label="${t("Portes")}" hidden></button><button type="button" class="sys" data-k="cmd.locks" data-name="${t("Verrous")}" aria-label="${t("Verrous")}" hidden></button>
+          <span class="ports"><button type="button" class="sys" data-k="cmd.ports.unlock" data-name="${t("Ports d'armes")}" data-state="${t("état non donné par le jeu")}" aria-label="${t("Ports d'armes")} : ${t("déverrouiller")}" hidden>${icon("portUnlocked")}</button><button type="button" class="sys" data-k="cmd.ports.lock" data-name="${t("Ports d'armes")}" data-state="${t("état non donné par le jeu")}" aria-label="${t("Ports d'armes")} : ${t("verrouiller")}" hidden>${icon("portLocked")}</button></span></div></div>
       </div>
     </div>
     </div>
@@ -493,8 +494,10 @@ function render(f: TelemetryFrame): void {
     const st = fl1?.settings as unknown as Record<string, Availability> | undefined;
     for (const [k] of IFCS) iconState(`ifcs.${k}`, st ? avail(st[k]) : "off", SYS_STATE);
     iconState("shp.lights", v.lights_enabled ? "on" : "off", { on: "Allumées", off: "Éteintes" });
-    text("shp.doors", v.doors ? [tr("door", v.doors.open_state), tr("lock", v.doors.lock_state).toLowerCase()].filter(Boolean).join(" · ") : DASH);
-    // Boutons des portes : l'icône montre l'état actuel, la bulle dit ce que fait le clic.
+    const lock = v.doors ? tr("lock", v.doors.lock_state).toLowerCase() : "";
+    text("shp.doors", tr("door", v.doors?.open_state)); text("shp.doors.lock", lock && `· ${lock}`);
+    // Boutons des portes : l'icône et la couleur montrent l'état actuel (jaune : ouvertes, rouge : déverrouillées), la bulle dit ce que fait le clic.
+    state("cmd.doors", v.doors?.open_state === "opened" ? "open" : ""); state("cmd.locks", v.doors?.lock_state === "unlocked" ? "unlocked" : "");
     html("cmd.doors", icon(v.doors?.open_state === "opened" ? "doorOpen" : "doorClosed")); html("cmd.locks", icon(v.doors?.lock_state === "locked" ? "locked" : "unlocked"));
     for (const n of el("cmd.doors")) n.dataset.state = tr("door", v.doors?.open_state);
     for (const n of el("cmd.locks")) n.dataset.state = tr("lock", v.doors?.lock_state);

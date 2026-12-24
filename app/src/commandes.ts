@@ -11,8 +11,9 @@ import type { Availability, TelemetryFrame, VehicleState } from "./types";
 type Invoke = <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
 type Source = "game" | "relay" | "demo" | "none";
 interface Report { status: string; detail: string | null; }
-/** Un voyant : `sys` est le nom connu du programme natif, `get` l'état voulu lisible dans la trame (null = inconnu ou absent). */
-interface Cible { sys: string; k: string; label: Key; on: Key; off: Key; get: (v: VehicleState) => boolean | null; hold?: boolean; wait?: number; }
+/** Un voyant : `sys` est le nom connu du programme natif, `get` son état dans la trame (null = inconnu ou absent).
+    `fixed` : le jeu ne donne pas l'état, le bouton a donc toujours le même sens. */
+interface Cible { sys: string; k: string; label: Key; on: Key; off: Key; get: (v: VehicleState) => boolean | null; fixed?: boolean; hold?: boolean; wait?: number; }
 
 const KEY = "cockpit.commandes";
 /** Au-delà, la dernière trame ne dit plus assez sûrement dans quel état est le vaisseau. */
@@ -37,6 +38,8 @@ const CIBLES: Cible[] = [
     get: (v) => ({ opened: true, closed: false } as Record<string, boolean>)[v.doors?.open_state ?? ""] ?? null },
   { sys: "locks", k: "cmd.locks", label: "Verrous", on: "Clic : verrouiller", off: "Clic : déverrouiller",
     get: (v) => ({ locked: true, unlocked: false } as Record<string, boolean>)[v.doors?.lock_state ?? ""] ?? null },
+  { sys: "ports", k: "cmd.ports.lock", label: "Ports d'armes", on: "Clic : verrouiller", off: "Clic : verrouiller", get: () => null, fixed: true },
+  { sys: "ports", k: "cmd.ports.unlock", label: "Ports d'armes", on: "Clic : déverrouiller", off: "Clic : déverrouiller", get: () => null, fixed: false },
   { sys: "gear", k: "flt.gear.c", label: "Train", on: "Clic : sortir", off: "Clic : rentrer", wait: 10000,
     get: (v) => ({ deployed: true, deploying: true, retracted: false, retracting: false } as Record<string, boolean>)[v.flight?.state.gear ?? ""] ?? null },
   { sys: "nav", k: "flt.mode", label: "Mode SCM / NAV", on: "Clic : passer en NAV", off: "Clic : passer en SCM", wait: 10000,
@@ -70,6 +73,9 @@ let toastTimer: number | undefined;
 
 const ship = (f: TelemetryFrame): string => `${f.vehicle.state.class_name}|${f.vehicle.state.name}`;
 const fresh = (): boolean => !!frame && performance.now() - frameAt < STALE_MS;
+const known = (c: Cible, v: VehicleState): boolean => c.fixed !== undefined || c.get(v) !== null;
+/** Sens d'un clic. */
+const goal = (c: Cible, v: VehicleState): boolean => c.fixed ?? !c.get(v);
 const cibleOf = (e: Event | Element | null): Cible | undefined => {
   const k = ((e instanceof Event ? e.target : e) as Element | null)?.closest?.<HTMLElement>(SELECTOR)?.dataset.k;
   return CIBLES.find((c) => c.k === k);
@@ -91,7 +97,7 @@ function blocked(c: Cible): Key | null {
   if (s === "demo") return "rien envoyé : c'est la démonstration";
   if (s !== "game" || !frame) return RESULTS.not_connected;
   if (!fresh()) return "rien envoyé : les données du jeu sont en retard, réessaie";
-  if (c.get(frame.vehicle.state) === null || ship(frame) === "|") return "rien envoyé : absent de ce véhicule, ou état inconnu";
+  if (!known(c, frame.vehicle.state) || ship(frame) === "|") return "rien envoyé : absent de ce véhicule, ou état inconnu";
   if (!listed?.size) return LISTE;
   if (!listed.has(c.sys)) return RESULTS.not_listed;
   return waits.has(c.sys) ? "déjà en attente du jeu" : null;
@@ -102,16 +108,16 @@ export function commandeHint(n: Element): string {
   const c = cibleOf(n);
   if (!invoke || !c || source() !== "game" || !frame) return "";
   if (!on) return t("Pour cliquer : Options, « Commandes »");
-  const now = c.get(frame.vehicle.state);
-  return now === null || !listed?.has(c.sys) ? "" : t(now ? c.off : c.on);
+  const v = frame.vehicle.state;
+  return !known(c, v) || !listed?.has(c.sys) ? "" : t(goal(c, v) ? c.on : c.off);
 }
 
 /** Apparence des voyants : cliquable, appui en cours, en attente. */
 function draw(): void {
   const live = on && source() === "game" && !!frame;
-  for (const k of ["cmd.doors", "cmd.locks"]) show(k, live);
+  for (const k of ["cmd.doors", "cmd.locks", "cmd.ports.lock", "cmd.ports.unlock"]) show(k, live);
   for (const c of CIBLES) {
-    const s = !live ? "" : waits.has(c.sys) ? "wait" : press?.c === c && c.hold && !press.target ? "hold" : c.get(frame!.vehicle.state) !== null && listed?.has(c.sys) ? "on" : "";
+    const s = !live ? "" : waits.has(c.sys) ? "wait" : press?.c === c && c.hold && !press.target ? "hold" : known(c, frame!.vehicle.state) && listed?.has(c.sys) ? "on" : "";
     for (const n of el(c.k)) {
       if ((n.dataset.cmd ?? "") !== s) { if (s) n.dataset.cmd = s; else delete n.dataset.cmd; }
       if (n.classList.contains("sys")) continue; // les icônes ont leur bulle
@@ -138,6 +144,7 @@ async function send(c: Cible, target: boolean): Promise<void> {
   draw();
   const r = await invoke!<Report>("command_send", { command: { system: c.sys, on: target } }).catch((e): Report => ({ status: "unknown", detail: String(e) }));
   if (waits.get(c.sys) !== mine) return; // véhicule ou connexion changés, ou délai dépassé
+  if (r.status === "ok" && c.fixed !== undefined) { waits.delete(c.sys); toast(c, "commande acceptée. Le jeu ne donne pas l'état des ports, vérifie en jeu."); draw(); return; }
   if (r.status === "ok") { mine.accepted = true; if (mine.seen) waits.delete(c.sys); draw(); return; }
   waits.delete(c.sys);
   if (r.status === "not_listed" || r.status === "error") void loadList();
@@ -190,7 +197,7 @@ export function setupCommandes(call: Invoke | null, from: () => Source): void {
     const why = blocked(c);
     if (why) { toast(c, why); return; }
     $("cmd-toast").hidden = true;
-    press = { id: e.pointerId, c, target: !c.get(frame!.vehicle.state), ship: ship(frame!), at: performance.now() };
+    press = { id: e.pointerId, c, target: goal(c, frame!.vehicle.state), ship: ship(frame!), at: performance.now() };
     draw();
   });
   document.addEventListener("pointerup", (e) => {
@@ -209,7 +216,7 @@ export function setupCommandes(call: Invoke | null, from: () => Source): void {
     const c = on && e.detail === 0 ? cibleOf(e) : undefined;
     if (!c || c.hold) return;
     const why = blocked(c);
-    if (why) toast(c, why); else void send(c, !c.get(frame!.vehicle.state));
+    if (why) toast(c, why); else void send(c, goal(c, frame!.vehicle.state));
   });
   document.addEventListener("pointercancel", cancel);
   document.addEventListener("visibilitychange", cancel);
