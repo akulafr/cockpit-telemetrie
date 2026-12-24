@@ -131,7 +131,7 @@ h3 .tag { margin-left: 4px; }
 /* ── Cellules */
 .cells { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin: 8px 0; }
 .cells.two { grid-template-columns: repeat(2, 1fr); }
-.cells.doors { grid-template-columns: 2fr 5fr; margin-bottom: 0; }
+.cells.doors { flex: 1; min-width: 0; margin: 0; grid-template-columns: 1fr; align-content: center; }
 .cell { background: rgba(var(--acc-rgb), 0.05); border-left: 2px solid var(--line2); padding: 3px 4px 3px 7px; min-width: 0; }
 .cell span { display: block; font-size: 12px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.05em; }
 .cell b { display: block; font-size: 18px; letter-spacing: 0; font-weight: 600; line-height: 1.15; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
@@ -168,25 +168,22 @@ h3 .tag { margin-left: 4px; }
 .ghostchip { border: 0; padding-left: 0; text-transform: none; color: var(--dim); }
 /* Icônes d'état : le nom complet apparaît dans .icotip, au survol ou au toucher */
 .icos { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; }
-.lamps { flex: 1; display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; }
-.lamp, .sys { display: grid; place-items: center; min-height: 32px; border: 1px solid var(--n3); color: var(--n2); background: #070d13; cursor: help; }
-.ico { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
-.lamp .ico { width: 24px; height: 24px; }
+.sys { display: grid; place-items: center; min-height: 32px; border: 1px solid var(--n3); color: var(--n2); background: #070d13; cursor: help; }
+.ico { width: 22px; max-width: 90%; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 .sys[data-s="on"] { color: var(--green); border-color: rgba(var(--ok-rgb), 0.45); background: rgba(var(--ok-rgb), 0.08); }
 .sys[data-s="na"] { color: var(--n4); border-style: dashed; background: linear-gradient(to top right, transparent calc(50% - 1px), var(--n4) 50%, transparent calc(50% + 1px)); }
 .icotip { position: fixed; z-index: 40; padding: 5px 10px; font-size: 15px; color: var(--txt); background: var(--card); border: 1px solid var(--line2); pointer-events: none; width: max-content; max-width: calc(100vw - 8px); }
 .icotip b { font-weight: 600; } .icotip span { margin-left: 8px; color: var(--dim); }
-.lamp[data-s="nominal"] { color: var(--green); border-color: rgba(var(--ok-rgb), 0.45); }
-.lamp[data-s="minor_on"] { color: #1b1200; background: var(--amber); border-color: var(--amber); }
-.lamp[data-s="minor_flashing"] { color: #1b1200; background: var(--amber); animation: blink 0.9s infinite; }
-.lamp[data-s="major_on"] { color: #fff; background: var(--red); border-color: var(--red); }
-.lamp[data-s="major_flashing"] { color: #fff; background: var(--red); animation: blink 0.5s infinite; }
+.sys[data-s="minor_on"] { color: #1b1200; background: var(--amber); border-color: var(--amber); }
+.sys[data-s="minor_flashing"] { color: #1b1200; background: var(--amber); animation: blink 0.9s infinite; }
+.sys[data-s="major_on"] { color: #fff; background: var(--red); border-color: var(--red); }
+.sys[data-s="major_flashing"] { color: #fff; background: var(--red); animation: blink 0.5s infinite; }
 
 /* ── Vaisseau */
 .shipname { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 10px; margin-bottom: 6px; }
 .shipname b { font-size: 26px; font-weight: 700; line-height: 1.1; }
 .shipname span { color: var(--dim); font-size: 15px; }
-.shipstate { display: flex; gap: 14px; margin: 10px 0 0; }
+.shipstate { display: flex; align-items: center; gap: 14px; margin: 10px 0 0; }
 .shieldwrap { flex: 0 0 52%; }
 .shield { display: block; width: 100%; max-width: 280px; height: auto; overflow: visible; }
 .sh-thin { fill: none; stroke: rgba(var(--soft-rgb), 0.75); stroke-width: 2; }

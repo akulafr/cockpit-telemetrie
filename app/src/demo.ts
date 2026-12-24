@@ -191,7 +191,11 @@ export function demoFrame(t: number, scene = ""): TelemetryFrame {
     v.name = "Corsair"; v.class_name = "DRAK_Corsair";
     if (scene === "corsair-pose") { fl.state.gear = "deployed"; fl.state.is_landed = true; ins.speed = 0; }
   } else if (scene === "hull") { v.name = "Hull C"; v.class_name = "MISC_Hull_C"; v.manufacturer = "MISC"; }
-  else if (scene === "dragonfly") {
+  else if (scene === "m60") {
+    // États vus en jeu le 24 décembre 2026, en mode combat : quantique et refroidissement éteints sur le voyant, en marche ailleurs.
+    v.name = "Origin M60"; v.class_name = "ORIG_m60"; v.manufacturer = "Origin Jumpworks"; a.operator_mode = "combat"; ship(0.96, [1, 1, 1, 1], 0.62);
+    Object.assign(v.annunciators!, { wpn: "minor_on", cool: "off", qdrv: "off", prox: "nominal", hit: "nominal", misl: "nominal" });
+  } else if (scene === "dragonfly") {
     // Valeurs relevées en jeu le 24 décembre 2026 : ni boucliers, ni moteur quantique, ni portes.
     Object.assign(v, { name: "Drake Dragonfly Star Kitten", class_name: "DRAK_Dragonfly_Pink", vehicle_type: "gravlev", health: 1, shields: null, doors: null, quantum_travel: null });
     Object.assign(v.annunciators!, { cool: "off", qdrv: "off", shld: "off", hit: "nominal", misl: "nominal", prox: "nominal" });
