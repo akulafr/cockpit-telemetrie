@@ -180,7 +180,7 @@ Windows SmartScreen peut avertir que l'exe n'est pas signé : « Informations co
   sans défilement. `Ctrl + molette` ou `Ctrl +` / `Ctrl −` pour régler à la main, `Ctrl 0` pour revenir en auto.
 - **Auto** (activé par défaut) : à pied, Vaisseau se masque ; il revient quand tu montes à bord
   (le jeu n'envoie que le véhicule que tu contrôles : comme passager, il peut rester masqué). En pointillés = masqué automatiquement.
-- **Véhicules au sol** (rovers, chars) : le véhicule est reconnu à son siège et son symbole et son nom s'affichent dans Personnage,
+- **Véhicules au sol** (rovers, chars) : le véhicule est reconnu à son siège et sa silhouette et son nom s'affichent dans Personnage,
   sans la variante exacte (« Anvil HM6 » pour Ballista, Centurion, Spartan et Auxilia).
   Pour la vitesse, la coque et le reste, voir [Véhicules terrestres](#véhicules-terrestres).
 - **Vaisseau / Nav / Perso / Carte** : masquer ou afficher un panneau à la main (prioritaire sur Auto). La carte prend la place libérée.

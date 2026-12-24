@@ -8,7 +8,8 @@ import type { VehicleFlightState } from "./types";
       c  contour à cheval sur l'axe : seule la moitié droite est écrite, de l'avant à l'arrière, le reste est son miroir
       p  pièce de droite, répétée à gauche
       s  pièce seule, pour les vaisseaux asymétriques
-      h  trou à cheval sur l'axe (moitié droite écrite) ; q  trou répété des deux côtés */
+      h  trou à cheval sur l'axe (moitié droite écrite) ; q  trou répété des deux côtés ; t  trou seul
+      o  rond : centre, puis rayon (roues) */
 const DESSINS: Record<string, string> = {
   // Aegis
   avenger: "c 0,-50 1,-44 6,-38 8,-28 20,-8 30,12 34,24 31,34 10,46 8,50 0,50",
@@ -206,7 +207,11 @@ export function voyantAiles(className: string, vol: VehicleFlightState | null | 
     Les contours passent dessous et les remplissages dessus : seul le bord de l'ensemble reste visible, sans couture entre les pièces. */
 export function silhouetteVaisseau(className: string, c: number): string | null {
   const dessin = DESSINS[cleSilhouette(className) ?? ""];
-  if (!dessin) return null;
+  return dessin ? dessine(dessin, c) : null;
+}
+
+/** SVG d'un dessin écrit comme dans DESSINS. */
+export function dessine(dessin: string, c: number): string {
   const pieces: string[] = [];
   let trous = "";
   for (const morceau of dessin.split("|")) {
@@ -215,6 +220,8 @@ export function silhouetteVaisseau(className: string, c: number): string | null 
     if (genre === "c") pieces.push(trace(entier(p), c));
     else if (genre === "p") pieces.push(trace(p, c), trace(miroir(p), c));
     else if (genre === "s") pieces.push(trace(p, c));
+    else if (genre === "o") { const [[x, y], [r]] = p; pieces.push(`M${c + x - r} ${c + y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`); }
+    else if (genre === "t") trous += trace(p, c);
     else if (genre === "h") trous += trace(entier(p), c);
     else trous += trace(p, c) + trace(miroir(p), c);
   }

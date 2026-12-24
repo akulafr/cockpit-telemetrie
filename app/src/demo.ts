@@ -142,6 +142,13 @@ function guns(live: boolean) {
     g("CF-227 Badger Repeater", false), g("CF-227 Badger Repeater", false)];
 }
 
+/** Sièges des scènes au sol. ATLS, Spartan et Dragonfly : relevés en jeu ; Nova et Ursa : noms supposés, sur le même modèle.
+    La Dragonfly n'envoie que son siège pendant les 2 premières secondes. */
+const SIEGES: Record<string, string> = {
+  atls: "ARGO_ATLS_PowerSuit_SCItem_Seat_Driver_1", rover: "ANVL_Spartan_SCItem_Seat_Driver_1", dragonflysiege: "DRAK_Dragonfly_SCItem_Seat_Pilot_Pink_1",
+  char: "TMBL_Nova_SCItem_Seat_Driver_1", ursa: "RSI_Ursa_SCItem_Seat_Driver_1", inconnu: "ABCD_Essai_SCItem_Seat_Driver_1",
+};
+
 /** Trame de démonstration. `scene` (?demo=…) montre une situation précise ; vide, le saut quantique habituel. */
 export function demoFrame(t: number, scene = ""): TelemetryFrame {
   const f = cruise(t);
@@ -194,6 +201,12 @@ export function demoFrame(t: number, scene = ""): TelemetryFrame {
     Object.assign(a, { seat_name: "DRAK_Dragonfly_SCItem_Seat_Pilot_Pink_1", operator_mode: "combat" });
     f.weapons.weapons = f.weapons.weapons.slice(0, 2).map((w) => ({ ...w, name: "APAR_BallisticScatterGun_S1", contained_in_preset: true, ready_to_fire: true }));
     f.weapons.countermeasures = [{ cm_type: "Decoy", amount: 5 }, { cm_type: "Noise", amount: 1 }];
+  }
+  else if (scene in SIEGES) {
+    // Comme en jeu (rovers et ATLS relevés le 24 décembre 2026) : l'état du véhicule est vide, seul le siège arrive.
+    Object.assign(v, { name: "", class_name: "", manufacturer: "", vehicle_type: "", flight: null, quantum_travel: null, master_mode: null, shields: null, doors: null, power: null, annunciators: null, health: null });
+    Object.assign(a, { seat_name: SIEGES[scene], crew_role: scene === "atls" ? "unspecified" : "pilot", operator_mode: "combat" });
+    f.weapons.weapons = []; f.weapons.countermeasures = [];
   }
   else if (scene === "pied") {
     Object.assign(v, { name: "", class_name: "", manufacturer: "", flight: null, quantum_travel: null, master_mode: null, shields: null, power: null, annunciators: null, health: null });

@@ -11,6 +11,7 @@ import qrcode from "qrcode-generator";
 import { StarMap } from "./starmap";
 import { icon, type Icon } from "./icons";
 import { silhouetteVaisseau, voyantAiles } from "./silhouettes";
+import { silhouetteVehicule } from "./silhouettes-vehicules";
 import { groundSeat, isGroundType, type GroundKind } from "./vehicles";
 import { $, duration, el, escapeHtml, forgetNodes, show, state, text } from "./dom";
 import { armed, armesHtml, renderArmes } from "./armes";
@@ -326,6 +327,15 @@ const BODY = `<path class="sh-ship" d="M ${C - 12} ${C - 40} H ${C + 12} L ${C +
 /** Silhouette vue de dessus : celle du modèle si elle est dessinée, sinon une forme générale (vaisseau, roues, ou caisse seule). */
 const silhouette = (kind: GroundKind | null, modele = ""): string => silhouetteVaisseau(modele, C) ?? (kind === null ? JET : kind === "ground" ? WHEELS + BODY : BODY);
 
+/** Symbole au-dessus du nom, d'après le siège : dessin du véhicule, sinon de la moto volante, sinon forme générale. */
+function rideSymbol(kind: GroundKind, siege: string): { svg: string; cadre: string } {
+  const v = silhouetteVehicule(siege);
+  if (v) return v;
+  // Les motos dessinées montent jusqu'à 50 du centre, les formes générales jusqu'à 40.
+  const moto = silhouetteVaisseau(siege, C);
+  return moto ? { svg: moto, cadre: "98 95 104 110" } : { svg: silhouette(kind), cadre: "108 106 84 88" };
+}
+
 let shieldLayout = -1, shieldKind: GroundKind | null = null, shieldModele = "";
 function buildShields(n: number, kind: GroundKind | null, modele: string): void {
   const svg = document.getElementById("shield-svg");
@@ -579,7 +589,11 @@ function render(f: TelemetryFrame): void {
     show("act.ride", !!ride);
     if (ride) {
       text("act.ride.n", ride.name);
-      for (const n of el("act.ride.s")) if (n.dataset.kind !== ride.kind) { n.dataset.kind = ride.kind; n.innerHTML = silhouette(ride.kind); }
+      const siege = act.state.seat_name;
+      for (const n of el("act.ride.s")) if (n.dataset.siege !== siege) {
+        const { svg, cadre } = rideSymbol(ride.kind, siege);
+        n.dataset.siege = siege; n.setAttribute("viewBox", cadre); n.innerHTML = svg;
+      }
     }
     const seatName = seat ? "" : act.state.seat_name; // siège reconnu : son nom remplace l'identifiant brut
     const op = act.state.operator_mode;
