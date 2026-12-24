@@ -69,7 +69,6 @@ const DESSINS: Record<string, string> = {
   // Esperia et vanduul
   blade: "c 0,-32 3,-30 5,-16 14,-12 28,-14 38,-20 45,-42 47,-42 47,-20 36,-4 24,4 14,10 11,26 11,38 4,43 0,43",
   glaive: "c 0,-6 2,-12 4,-4 14,-2 23,-6 22,-46 28,-48 29,-20 31,-50 34,-48 46,-6 46,14 36,8 30,2 26,12 14,16 10,22 10,48 0,48",
-  mauler: "c 0,-26 1,-34 4,-22 7,-30 5,-49 11,-40 13,-20 13,4 10,24 4,36 2,50 0,50|p 19,-10 21,2 15,24 6,32 14,14",
   prowler: "c 0,-49 4,-42 5,-33 34,-30 36,-38 40,-32 46,-4 43,4 34,-20 20,-20 12,-10 7,14 5,27 8,38 18,37 19,43 13,48 4,42 1,26 0,26",
   scythe: "s -9,-12 -5,-12 -4,-2 4,2 13,-6 12,-44 18,-46 19,-20 21,-50 26,-44 37,-14 38,28 36,28 34,6 28,10 22,2 16,10 8,14 4,20 4,48 -16,48 -16,20 -26,14 -33,2 -34,-22 -30,-22 -28,-2 -22,6 -10,-2",
   stinger: "c 0,-38 4,-40 6,-30 14,-16 30,-22 41,-46 44,-42 46,-18 38,0 28,8 27,20 24,12 18,16 14,50 8,28 5,30 6,48 3,34 0,27",
@@ -158,7 +157,7 @@ const FAMILLES: [string, string][] = [
   ["RSI_Constellation", "constellation"], ["RSI_Galaxy", "galaxy"], ["RSI_Hermes", "apollo"], ["RSI_Mantis", "mantis"], ["RSI_Meteor", "meteor"],
   ["RSI_Perseus", "perseus"], ["RSI_Polaris", "polaris"], ["RSI_Salvation", "salvation"], ["RSI_Scorpius", "scorpius"],
   ["RSI_Skylark", "skylark"], ["RSI_Zeus", "zeus"],
-  ["VNCL_Blade", "blade"], ["VNCL_Glaive", "glaive"], ["VNCL_Mauler", "mauler"], ["VNCL_Scythe", "scythe"], ["VNCL_Stinger", "stinger"],
+  ["VNCL_Blade", "blade"], ["VNCL_Glaive", "glaive"], ["VNCL_Scythe", "scythe"], ["VNCL_Stinger", "stinger"],
   ["XIAN_Scout", "khartu"], ["XNAA_SanTokYai", "santokyai"],
 ];
 
