@@ -209,6 +209,8 @@ h3 .tag { margin-left: 4px; }
 .sh-bord { fill: none; stroke: var(--ship-edge); stroke-width: 3; stroke-linejoin: round; }
 .sh-plein { fill: var(--ship); }
 
+.shield.nu { max-width: 172px; margin: 0 auto; }
+
 /* ── Carte */
 .scroll { position: relative; }
 .grid.nest, .grid.rails { grid-template-rows: max-content 1fr; align-content: stretch; }

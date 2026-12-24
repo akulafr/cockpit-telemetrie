@@ -322,14 +322,16 @@ const level = (v: number): string => (v <= 0.01 ? "critical" : v < 0.25 ? "dange
 const JET = `<path class="sh-ship" d="M ${C} ${C - 40} L ${C + 7} ${C - 14} L ${C + 9} ${C + 2} L ${C + 34} ${C + 20} L ${C + 34} ${C + 27} L ${C + 9} ${C + 21} L ${C + 6} ${C + 34} L ${C + 15} ${C + 40} L ${C + 15} ${C + 44} L ${C} ${C + 41} L ${C - 15} ${C + 44} L ${C - 15} ${C + 40} L ${C - 6} ${C + 34} L ${C - 9} ${C + 21} L ${C - 34} ${C + 27} L ${C - 34} ${C + 20} L ${C - 9} ${C + 2} L ${C - 7} ${C - 14} Z"/>`;
 const WHEELS = `${[[-27, -33], [17, -33], [-27, 13], [17, 13]].map(([x, y]) => `<rect class="sh-ship" x="${C + x}" y="${C + y}" width="10" height="20" rx="3"/>`).join("")}`;
 const BODY = `<path class="sh-ship" d="M ${C - 12} ${C - 40} H ${C + 12} L ${C + 17} ${C - 30} V ${C + 38} H ${C - 17} V ${C - 30} Z M ${C - 11} ${C - 14} H ${C + 11} L ${C + 8} ${C - 2} H ${C - 8} Z"/>`;
-/** Silhouette vue de dessus : vaisseau, véhicule à roues, ou caisse seule (gravlev, bateau). */
-const silhouette = (kind: GroundKind | null, modele = ""): string => (kind === null ? silhouetteVaisseau(modele, C) ?? JET : kind === "ground" ? WHEELS + BODY : BODY);
+/** Silhouette vue de dessus : celle du modèle si elle est dessinée, sinon une forme générale (vaisseau, roues, ou caisse seule). */
+const silhouette = (kind: GroundKind | null, modele = ""): string => silhouetteVaisseau(modele, C) ?? (kind === null ? JET : kind === "ground" ? WHEELS + BODY : BODY);
 
-let shieldLayout = 0, shieldKind: GroundKind | null = null, shieldModele = "";
+let shieldLayout = -1, shieldKind: GroundKind | null = null, shieldModele = "";
 function buildShields(n: number, kind: GroundKind | null, modele: string): void {
   const svg = document.getElementById("shield-svg");
   if (!svg) return;
-  const segs = LAYOUTS[n] ?? LAYOUTS[4];
+  const segs = n ? LAYOUTS[n] : [];
+  // Sans bouclier : la silhouette seule, cadrée au plus près.
+  svg.setAttribute("viewBox", n ? "0 0 300 300" : "72 72 156 156"); svg.classList.toggle("nu", !n);
   const showLabel = (i: number) => n !== 1 || i === 0; // bulle : un seul chiffre
   const segHtml = segs.map((g, i) => {
     const mid = (g.a0 + g.a1) / 2;
@@ -353,12 +355,11 @@ function buildShields(n: number, kind: GroundKind | null, modele: string): void 
   shieldLayout = n; shieldKind = kind; shieldModele = modele;
 }
 function renderShields(faces: number[], kind: GroundKind | null, modele: string): void {
-  const n = faces.length >= 4 ? 4 : faces.length >= 2 ? 2 : 1;
+  const n = faces.length >= 4 ? 4 : faces.length >= 2 ? 2 : faces.length;
   if (n !== shieldLayout || kind !== shieldKind || modele !== shieldModele) buildShields(n, kind, modele);
   const svg = document.getElementById("shield-svg");
   if (!svg) return;
-  const segs = LAYOUTS[n];
-  segs.forEach((g, i) => {
+  (LAYOUTS[n] ?? []).forEach((g, i) => {
     const v = Math.max(0, Math.min(1, faces[g.face] ?? 0));
     const mid = (g.a0 + g.a1) / 2, half = ((g.a1 - g.a0) / 2) * v;
     const fill = svg.querySelector<SVGPathElement>(`[data-sf="${i}"]`);
@@ -394,7 +395,7 @@ function render(f: TelemetryFrame): void {
   const hasVehicle = !!(v.name || fl1 || groundType);
   const ground = groundType || (!!seat && !(hasVehicle && v.vehicle_type === "spaceship"));
   const kind: GroundKind | null = !ground ? null : isGroundType(v.vehicle_type) ? v.vehicle_type : seat!.kind;
-  noteAboard({ vehicle: hasVehicle, flight: !!fl1, ground, mini: f.has_actor && hasVehicle && !ground && f.actor.state.locomotion === "seated" && armed(f.weapons) });
+  noteAboard({ vehicle: hasVehicle, flight: !!fl1, ground, mini: f.has_actor && hasVehicle && (!ground || kind === "gravlev") && f.actor.state.locomotion === "seated" && armed(f.weapons) });
 
   // Barre du haut
   $("top-game").textContent = f.game.menu_open ? t("{0} · menu ouvert", tr("game", f.game.state)) : tr("game", f.game.state);
@@ -452,8 +453,10 @@ function render(f: TelemetryFrame): void {
     text("shp.hull.t", ft("hull")); bar("shp.hull.b", v.health, fl("hull"));
     text("shp.shld.t", ft("shields")); bar("shp.shld.b", v.shields?.level ?? null, fl("shields"));
     const faces = v.shields?.faces ?? [];
-    show("shp.faces", faces.length > 0);
-    if (faces.length > 0) renderShields(faces, kind, v.class_name);
+    // Sans bouclier (moto volante), la silhouette reste : sans elle, les voyants s'étireraient sur toute la largeur.
+    const schema = faces.length > 0 || !ground || !!v.annunciators;
+    show("shp.faces", schema);
+    if (schema) renderShields(faces, kind, v.class_name);
     // Au sol, un bloc que le jeu n'envoie pas est masqué au lieu de rester vide.
     show("shp.hull", !ground || v.health != null); show("shp.shld", !ground || !!v.shields);
     show("shp.lamps", !ground || !!v.annunciators); show("shp.power", !ground || !!v.power); show("shp.doors.c", !ground || !!v.doors);
@@ -530,7 +533,7 @@ function render(f: TelemetryFrame): void {
 
   // ── Personnage
   const act = f.actor;
-  // Aux commandes d'un vaisseau armé : température, faim et soif seulement, pour laisser la place aux armes.
+  // Aux commandes d'un vaisseau armé, ou d'une moto volante armée : température, faim et soif seulement, pour laisser la place aux armes.
   // Santé et oxygène ne reviennent que s'ils baissent.
   const mini = f.has_actor && aboard.mini;
   show("act.empty", !f.has_actor); show("act.body", f.has_actor && !mini); show("mini", mini);
@@ -604,7 +607,7 @@ let view: View = (() => {
 })();
 
 // État « à bord » retenu pour le mode Auto (mis à jour avec un délai pour éviter les clignotements).
-// ground : véhicule au sol, même sans son état ; mini : assis dans un vaisseau armé, Personnage est réduit et le panneau Armes affiché.
+// ground : véhicule au sol, même sans son état ; mini : assis dans un vaisseau ou sur une moto volante armés, Personnage est réduit et le panneau Armes affiché.
 interface Aboard { vehicle: boolean; flight: boolean; ground: boolean; mini: boolean; }
 let aboard: Aboard = { vehicle: true, flight: true, ground: false, mini: true };
 let aboardPending: (Aboard & { since: number }) | null = null;
@@ -1470,7 +1473,7 @@ function repaint(): void { starmap?.relabel(); if (shown) render(shown); }
 function switchLang(): void {
   setLang(lang() === "fr" ? "en" : "fr");
   setFormats(); translatePage(); labelLangButtons(); nativeLang();
-  shieldLayout = 0;
+  shieldLayout = -1;
   buildPanels(); buildToggles(); nameGrips(); drawOptions(); starmap?.relabel();
   if (shown) render(shown);
   applyPanels();

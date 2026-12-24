@@ -98,10 +98,13 @@ from the positions of the locations.
 
 ### Ground vehicles
 
-**No driving telemetry yet.** At the wheel, the game only sends your seat, your role and, depending on the
+**Rovers: no driving telemetry yet.** At the wheel, the game only sends your seat, your role and, depending on the
 vehicle, the mode and weapons. It does not send speed, heading, hull, power or shields, so the app cannot show them.
-Observed in game on December 24, 2026 with the Auxilia and the Greycat MDC; gravlev vehicles have not been tested.
+Observed in game on December 24, 2026 with the Auxilia and the Greycat MDC.
 The SDK has fields for this data, so it could come with a game update: the app would then show it in a Vehicle panel.
+
+**Hoverbikes:** the Drake Dragonfly does send its state (observed in game the same day). The app shows speed, hull, warning lights, power and weapons.
+Other hoverbikes have not been tested.
 
 ## 1. Enable telemetry in the game
 
@@ -176,7 +179,7 @@ Windows SmartScreen may warn that the exe is not signed: "More info" > "Run anyw
   without scrolling. `Ctrl + wheel` or `Ctrl +` / `Ctrl −` to adjust by hand, `Ctrl 0` to go back to auto.
 - **Auto** (on by default): on foot, Ship is hidden; it comes back when you board a ship
   (the game only sends the vehicle you control: as a passenger, it may stay hidden). Dotted = hidden automatically.
-- **Ground vehicles** (rovers, tanks, gravlevs): the vehicle is recognized from its seat and its symbol and name are shown under Character,
+- **Ground vehicles** (rovers, tanks): the vehicle is recognized from its seat and its symbol and name are shown under Character,
   without the exact variant (“Anvil HM6” for Ballista, Centurion, Spartan and Auxilia).
   For speed, hull and the rest, see [Ground vehicles](#ground-vehicles).
 - **Ship / Nav / Char / Map**: hide or show a panel by hand (takes priority over Auto). The map takes the freed space.

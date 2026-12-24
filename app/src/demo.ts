@@ -184,6 +184,17 @@ export function demoFrame(t: number, scene = ""): TelemetryFrame {
     v.name = "Corsair"; v.class_name = "DRAK_Corsair";
     if (scene === "corsair-pose") { fl.state.gear = "deployed"; fl.state.is_landed = true; ins.speed = 0; }
   } else if (scene === "hull") { v.name = "Hull C"; v.class_name = "MISC_Hull_C"; v.manufacturer = "MISC"; }
+  else if (scene === "dragonfly") {
+    // Valeurs relevées en jeu le 24 décembre 2026 : ni boucliers, ni moteur quantique, ni portes.
+    Object.assign(v, { name: "Drake Dragonfly Star Kitten", class_name: "DRAK_Dragonfly_Pink", vehicle_type: "gravlev", health: 1, shields: null, doors: null, quantum_travel: null });
+    Object.assign(v.annunciators!, { cool: "off", qdrv: "off", shld: "off", hit: "nominal", misl: "nominal", prox: "nominal" });
+    Object.assign(v.power!, { gravity_generators: false, life_support: false, shield_emitters: false, shield_generators: false, coolers: true, engines: true, powerplants: true, sensors: true, weapons: true });
+    Object.assign(ins, { speed: 23.87, heading: 315.2, altitude: null, radar_altitude: 7.17, hydrogen_fuel: 1, quantum_fuel: null, g_meter: { current: 1.45, max: 2.28 }, boost: { engaged: false, output: 0, reserves: 1, critical: false } });
+    delete f.fields.shields; set("hull", 100, "%"); set("h2_fuel", 100, "%");
+    Object.assign(a, { seat_name: "DRAK_Dragonfly_SCItem_Seat_Pilot_Pink_1", operator_mode: "combat" });
+    f.weapons.weapons = f.weapons.weapons.slice(0, 2).map((w) => ({ ...w, name: "APAR_BallisticScatterGun_S1", contained_in_preset: true, ready_to_fire: true }));
+    f.weapons.countermeasures = [{ cm_type: "Decoy", amount: 5 }, { cm_type: "Noise", amount: 1 }];
+  }
   else if (scene === "pied") {
     Object.assign(v, { name: "", class_name: "", manufacturer: "", flight: null, quantum_travel: null, master_mode: null, shields: null, power: null, annunciators: null, health: null });
     Object.assign(a, { locomotion: "on_foot", seat_name: "", crew_role: "unspecified", operator_mode: null });
