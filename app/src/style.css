@@ -440,3 +440,7 @@ label.check small { color: var(--n1); font-size: 13px; }
 .themes { display: flex; flex-wrap: wrap; gap: 6px; }
 .themes .tog { flex: none; display: flex; align-items: center; gap: 6px; }
 .themes i { width: 12px; height: 12px; border-radius: 50%; background: var(--p); }
+#opt-fonds { display: grid; gap: 6px; }
+#opt-fonds .themes { align-items: center; } #opt-fonds span { width: 62px; color: var(--txt); font-size: 15px; }
+#opt-fonds .tog { min-width: 34px; min-height: 30px; justify-content: center; }
+@media (max-width: 600px) { #opt-fonds .themes { flex-wrap: nowrap; gap: 4px; } #opt-fonds span { width: 50px; } #opt-fonds .tog { flex: 1 1 auto; min-width: 0; padding: 3px 6px; } }

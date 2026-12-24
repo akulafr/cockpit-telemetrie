@@ -1,6 +1,7 @@
 // Thèmes de couleurs, choisis dans la fenêtre Options. Les teintes sont dans style.css ; le choix est gardé sur chaque appareil.
 // La carte et la boussole sont dessinées sur un canvas, qui ne connaît pas les variables CSS : `pal` leur en donne une copie.
 
+import { store, stored } from "./dom";
 import type { Key } from "./i18n";
 
 const KEY = "cockpit.theme";
@@ -22,16 +23,19 @@ function apply(id: string): void {
   readPal();
 }
 
-// Fond de la carte : réglage à part, le thème n'y touche pas. « bleu » est le fond d'origine, propre à chaque système.
+// Fond de la carte : un réglage par système, le thème n'y touche pas. Sans choix, chaque système garde son fond d'origine.
 const FOND_KEY = "cockpit.fondcarte";
-const FONDS: Record<string, [string, string]> = { rouge: ["#2a1012", "#100708"], violet: ["#1a1030", "#0a0714"], jaune: ["#211d0c", "#0d0c07"], vert: ["#0c2215", "#070e0a"] };
-let fondId = "bleu";
-export const fond = (): string => fondId;
-/** Les deux teintes du dégradé, ou null pour garder celles du système affiché. */
-export const fondCarte = (): [string, string] | null => FONDS[fondId] ?? null;
-export function setFond(id: string): void {
-  fondId = id in FONDS ? id : "bleu";
-  try { localStorage.setItem(FOND_KEY, fondId); } catch { /* stockage indisponible */ }
+const FONDS: Record<string, [string, string]> = { bleu: ["#0b1c2e", "#06101a"], rouge: ["#2a1012", "#100708"], violet: ["#1a1030", "#0a0714"], jaune: ["#211d0c", "#0d0c07"], vert: ["#0c2215", "#070e0a"] };
+/** Système, nom, et la couleur à laquelle son fond d'origine ressemble : elle n'est pas proposée en double. */
+export const FOND_SYSTEMES: [string, string, string][] = [["stanton", "Stanton", "bleu"], ["pyro", "Pyro", "rouge"], ["nyx", "Nyx", "violet"]];
+const fonds: Record<string, string> = {};
+/** Couleur choisie pour ce système, ou "" pour l'origine. */
+export const fond = (sys: string): string => fonds[sys] ?? "";
+/** Les deux teintes du dégradé, ou null pour garder celles du système. */
+export const fondCarte = (sys: string): [string, string] | null => FONDS[fond(sys)] ?? null;
+export function setFond(sys: string, id: string): void {
+  if (id in FONDS) fonds[sys] = id; else delete fonds[sys];
+  store(FOND_KEY, fonds);
 }
 
 export function setTheme(id: string): void {
@@ -42,5 +46,6 @@ export function loadTheme(): void {
   let id = "";
   try { id = localStorage.getItem(KEY) ?? ""; } catch { /* stockage indisponible */ }
   apply(id);
-  try { const v = localStorage.getItem(FOND_KEY) ?? ""; if (v in FONDS) fondId = v; } catch { /* stockage indisponible */ }
+  const v = stored(FOND_KEY);
+  for (const [sys] of FOND_SYSTEMES) { const c = v[sys]; if (typeof c === "string" && c in FONDS) fonds[sys] = c; }
 }

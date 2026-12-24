@@ -4,20 +4,21 @@
 import { $ } from "./dom";
 import { icon } from "./icons";
 import { lang, t, type Key } from "./i18n";
-import { fond, setFond, setTheme, theme, THEMES } from "./theme";
+import { fond, FOND_SYSTEMES, setFond, setTheme, theme, THEMES } from "./theme";
 import { resetSeuils, seuils, setSeuil, type Seuil } from "./seuils";
 
 const CHAMPS: [Seuil, Key][] = [["fuel", "Carburant"], ["shield", "Boucliers"], ["hull", "Coque"], ["hunger", "Faim"], ["thirst", "Soif"]];
 
-/** Boutons de couleur : `attr` distingue le thème du fond de carte. */
-const pastilles = (attr: string, current: string, name = (l: Key, _id: string): Key => l): string => THEMES.map(([id, l, c]) =>
-  `<button type="button" class="tog" ${attr}="${id}" data-s="${id === current ? "on" : "off"}" aria-pressed="${id === current}"><i style="--p:${c}"></i>${t(name(l, id))}</button>`).join("");
-
 /** Remplit la fenêtre ; à refaire quand la langue change. */
 export function drawOptions(): void {
   for (const b of document.querySelectorAll<HTMLElement>("[data-lang]")) b.dataset.s = b.dataset.lang === lang() ? "on" : "off";
-  $("opt-themes").innerHTML = pastilles("data-theme-id", theme());
-  $("opt-fonds").innerHTML = pastilles("data-fond-id", fond(), (l, id) => (id === "bleu" ? "Origine" : l));
+  const on = (b: boolean) => `data-s="${b ? "on" : "off"}" aria-pressed="${b}"`;
+  $("opt-themes").innerHTML = THEMES.map(([id, l, c]) =>
+    `<button type="button" class="tog" data-theme-id="${id}" ${on(id === theme())}><i style="--p:${c}"></i>${t(l)}</button>`).join("");
+  // Une ligne par système : « Origine », puis les autres couleurs en pastilles (leur nom au survol).
+  $("opt-fonds").innerHTML = FOND_SYSTEMES.map(([sys, name, like]) => `<div class="themes" role="group" aria-label="${name}"><span>${name}</span>${
+    [...THEMES].sort((a, b) => Number(b[0] === like) - Number(a[0] === like)).map(([id, l, c]) => { const v = id === like ? "" : id;
+      return `<button type="button" class="tog" data-fond-sys="${sys}" data-fond-id="${v}" title="${t(v ? l : "Origine")}" aria-label="${name} : ${t(v ? l : "Origine")}" ${on(fond(sys) === v)}><i style="--p:${c}"></i>${v ? "" : t("Origine")}</button>`; }).join("")}</div>`).join("");
   $("opt-seuils").innerHTML = CHAMPS.map(([k, l]) =>
     `<label>${t(l)} <span class="pw"><input type="number" min="0" max="100" data-seuil="${k}" value="${seuils[k]}" />%</span></label>`).join("");
 }
@@ -34,8 +35,8 @@ export function setupOptions(switchLang: () => void, repaint: () => void, openRe
     if (b) { setTheme(b.dataset.themeId!); drawOptions(); repaint(); }
   });
   $("opt-fonds").addEventListener("click", (e) => {
-    const b = (e.target as HTMLElement).closest<HTMLElement>("[data-fond-id]");
-    if (b) { setFond(b.dataset.fondId!); drawOptions(); repaint(); }
+    const b = (e.target as HTMLElement).closest<HTMLElement>("[data-fond-sys]");
+    if (b) { setFond(b.dataset.fondSys!, b.dataset.fondId!); drawOptions(); repaint(); }
   });
   $("opt-seuils").addEventListener("change", (e) => {
     const i = e.target as HTMLInputElement, k = i.dataset.seuil as Seuil;

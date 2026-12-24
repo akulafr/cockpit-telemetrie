@@ -746,12 +746,12 @@ export class StarMap {
 
   /** Fond (dégradé, nébuleuse, étoiles) dessiné une seule fois par système et par taille. */
   private background(def: (typeof SYSTEMS)[number]): HTMLCanvasElement {
-    const { W, H } = this, key = `${def.id}|${W}|${H}|${fond()}`;
+    const { W, H } = this, key = `${def.id}|${W}|${H}|${fond(def.id)}`;
     if (this.bg && this.bgSys === key) return this.bg;
     const c = this.bg ?? document.createElement("canvas"); c.width = W; c.height = H;
     const g = c.getContext("2d")!;
     const base = g.createRadialGradient(W * 0.3, H * 0.2, 0, W * 0.5, H * 0.5, Math.max(W, H));
-    const [near, far] = fondCarte() ?? def.tint;
+    const [near, far] = fondCarte(def.id) ?? def.tint;
     base.addColorStop(0, near); base.addColorStop(1, far);
     g.fillStyle = base; g.fillRect(0, 0, W, H);
     const neb = g.createRadialGradient(W * 0.75, H * 0.7, 0, W * 0.75, H * 0.7, Math.max(W, H) * 0.6);
