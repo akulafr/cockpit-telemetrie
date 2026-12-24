@@ -68,7 +68,6 @@
   "Ouvertes": "Open", "Fermées": "Closed", "Verrouillées": "Locked", "Déverrouillées": "Unlocked",
   "Menu principal": "Main menu", "Chargement": "Loading", "En jeu": "In game", "{0} · menu ouvert": "{0} · menu open",
   "Véhicule": "Vehicle", "Conducteur": "Driver",
-  "Le jeu n'envoie ni vitesse, ni coque, ni boucliers pour ce véhicule.": "The game does not send speed, hull or shields for this vehicle.", "Prêtes à tirer": "Ready to fire",
   "Vaisseau": "Ship", "Véhicule terrestre": "Ground vehicle", "Gravlev": "Gravlev", "Bateau": "Boat",
 
   "Alimentation": "Power", "Armes": "Weapons", "Propulseurs": "Thrusters", "Boucliers": "Shields", "Système de refroidissement": "Cooling system",
@@ -101,7 +100,7 @@
 
   "Nav": "Nav", "Perso": "Char", "Carte": "Map", "Auto": "Auto",
   "Masqué automatiquement (pas à bord). Clic : masquer aussi à bord.": "Hidden automatically (not aboard). Click: hide it aboard too.",
-  "Auto : masque Vaisseau quand tu n'es pas à bord, et le réaffiche quand tu montes dans un vaisseau ou un véhicule": "Auto: hides Ship when you're not aboard, and shows it again when you board a ship or a vehicle",
+  "Auto : masque Vaisseau quand tu n'es pas à bord, et le réaffiche quand tu montes dans un vaisseau": "Auto: hides Ship when you're not aboard, and shows it again when you board a ship",
 
   "Relais · en attente des données": "Relay · waiting for data",
   "Relais · en direct": "Relay · live",

@@ -138,11 +138,6 @@ h3 .tag { margin-left: 4px; }
 .shipname { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 10px; margin-bottom: 6px; }
 .shipname b { font-size: 26px; font-weight: 700; line-height: 1.1; }
 .shipname span { color: var(--dim); font-size: 15px; }
-/* Véhicule au sol dont le jeu n'envoie que le siège */
-.ride { display: flex; align-items: flex-start; gap: 16px; }
-.ride svg { flex: 0 0 96px; }
-.ride > div { flex: 1; min-width: 0; }
-.ride p { margin: 8px 0 0; color: var(--dim); font-size: 15px; }
 .shipstate { display: flex; gap: 14px; margin: 10px 0 0; }
 .shieldwrap { flex: 0 0 52%; }
 .shield { display: block; width: 100%; max-width: 280px; height: auto; overflow: visible; }
@@ -252,15 +247,21 @@ body.mapfull .grid { display: none !important; }
 .cobj { margin-top: 2px; font-size: 16px; color: var(--amber); }
 
 /* ── Personnage */
-.pilot { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
-.pilot b { font-size: 26px; font-weight: 700; }
 .stars { font-size: 16px; font-weight: 600; color: var(--amber); }
 .stars s { text-decoration: none; color: #2d3e4b; }
 .stars em { font-style: normal; color: var(--green); }
 .stars[data-s="critical"] { color: var(--red); }
-.uec { display: flex; justify-content: space-between; align-items: baseline; margin: 4px 0 6px; }
-.uec span { color: var(--dim); text-transform: uppercase; font-size: 14px; letter-spacing: 0.1em; }
-.uec b { font-size: 22px; color: var(--cyan); font-variant-numeric: tabular-nums; }
+/* Pseudo et solde aux bords ; au milieu, le véhicule au sol : symbole au-dessus du nom */
+.who { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+.who > div { display: flex; flex-direction: column; justify-content: space-between; min-width: 0; }
+.who > div:last-child { align-items: flex-end; }
+.who b { font-size: 26px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.who > div > span:not(.stars) { font-size: 14px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.06em; }
+.who .uec { font-size: 22px; color: var(--cyan); white-space: nowrap; }
+.who .ride { align-items: center; }
+.ride svg { height: 46px; width: 44px; }
+.ride .sh-ship { stroke: var(--cyan); stroke-width: 3; }
+.ride b { font-size: 16px; line-height: 1.1; color: var(--cyan); text-align: center; }
 .seat { color: var(--dim); font-size: 15px; }
 
 /* ── État de connexion */

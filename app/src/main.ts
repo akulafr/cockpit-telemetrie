@@ -193,14 +193,6 @@ function buildPanels(): void {
     <h2><span data-k="shp.title">${t("Vaisseau")}</span> <small data-k="shp.type" class="tag"></small><small data-k="flt.mode" class="tag"></small></h2>
     <div class="inner">
     <div class="empty" data-k="shp.empty">${t("Aucun vaisseau")}</div>
-    <div class="body ride" data-k="gnd.body" hidden>
-      <svg viewBox="104 104 92 92" aria-hidden="true" data-k="gnd.svg"></svg>
-      <div>
-        <div class="shipname"><b data-k="gnd.name">${DASH}</b></div>
-        <div class="cells two" data-k="gnd.wpn">${cell("gnd.wpn.n", "Armes")}${cell("gnd.wpn.r", "Prêtes à tirer")}</div>
-        <p>${t("Le jeu n'envoie ni vitesse, ni coque, ni boucliers pour ce véhicule.")}</p>
-      </div>
-    </div>
     <div class="body ship" data-k="shp.body" hidden>
       <div class="flight half" data-k="flt.body" hidden><div>
         <div class="speed"><b data-k="flt.speed">0</b><span data-k="flt.unit">m/s</span><em data-k="flt.kmh">${DASH}</em></div>
@@ -259,9 +251,11 @@ function buildPanels(): void {
     <div class="inner">
     <div class="empty" data-k="act.empty">${t("Personnage absent")}</div>
     <div class="body" data-k="act.body" hidden>
-      <div class="pilot"><b data-k="act.name">${DASH}</b><span class="stars" data-k="act.crime"></span></div>
-      <div class="shipname" data-k="act.ride" hidden><b data-k="act.ride.n">${DASH}</b><span data-k="act.ride.t"></span></div>
-      <div class="uec"><span>${t("Solde")}</span><b data-k="act.uec">${DASH}</b></div>
+      <div class="who">
+        <div><b data-k="act.name">${DASH}</b><span>${t("Solde")}</span></div>
+        <div class="ride" data-k="act.ride" hidden><svg viewBox="108 106 84 88" aria-hidden="true" data-k="act.ride.s"></svg><b data-k="act.ride.n">${DASH}</b></div>
+        <div><span class="stars" data-k="act.crime"></span><b class="uec" data-k="act.uec">${DASH}</b></div>
+      </div>
       ${meter("act.health", "Santé")}${meter("act.oxy", "Oxygène")}${meter("act.hunger", "Faim")}${meter("act.thirst", "Soif")}
       <div class="cells">
         ${cell("act.temp", "Temp. corporelle")}${cell("act.bpm", "Rythme cardiaque")}${cell("act.grav", "Gravité")}
@@ -443,19 +437,10 @@ function render(f: TelemetryFrame): void {
   }
 
   // ── Vaisseau
-  show("shp.empty", !hasVehicle && !seat); show("shp.body", hasVehicle);
+  show("shp.empty", !hasVehicle); show("shp.body", hasVehicle);
   text("shp.title", t(ground ? "Véhicule" : "Vaisseau"));
   text("shp.type", kind ? tr("vtype", kind) : ""); // « Vaisseau » est déjà le titre
-  // Siège reconnu sans l'état du véhicule : son nom, sa silhouette et ses armes si le jeu les envoie.
-  const seatOnly = !hasVehicle && !!seat;
-  show("gnd.body", seatOnly);
-  if (seatOnly) {
-    text("gnd.name", seat.name);
-    for (const n of el("gnd.svg")) if (n.dataset.kind !== seat.kind) { n.dataset.kind = seat.kind; n.innerHTML = silhouette(seat.kind); }
-    const wpn = f.weapons.weapons;
-    show("gnd.wpn", wpn.length > 0);
-    text("gnd.wpn.n", String(wpn.length)); text("gnd.wpn.r", `${wpn.filter((w) => w.ready_to_fire).length} / ${wpn.length}`);
-  }
+  text("shp.empty", seat && ground ? seat.name : t("Aucun vaisseau"));
   if (hasVehicle) {
     text("shp.name", v.name || v.class_name || seat?.name || DASH);
     text("shp.manu", v.manufacturer || "");
@@ -563,9 +548,13 @@ function render(f: TelemetryFrame): void {
     const drunk = (["Sobre", "Léger", "Ivre", "Overdose"] as const)[Math.max(0, Math.min(3, Math.round(vt.intoxication_level)))];
     text("act.drunk", drunk ? t(drunk) : DASH);
     text("act.role", seat?.kind === "ground" && act.state.crew_role === "pilot" ? t("Conducteur") : tr("role", act.state.crew_role));
-    const ride = ground && view.hidden.includes("vaisseau") ? seat : null; // sinon le panneau Véhicule le montre déjà
+    // Le jeu n'envoie que le siège des véhicules au sol : symbole et nom ici. S'il envoie leur état, le panneau Véhicule s'ouvre.
+    const ride = ground && !hasVehicle ? seat : null;
     show("act.ride", !!ride);
-    if (ride) { text("act.ride.n", ride.name); text("act.ride.t", tr("vtype", ride.kind)); }
+    if (ride) {
+      text("act.ride.n", ride.name);
+      for (const n of el("act.ride.s")) if (n.dataset.kind !== ride.kind) { n.dataset.kind = ride.kind; n.innerHTML = silhouette(ride.kind); }
+    }
     const seatName = seat ? "" : act.state.seat_name; // siège reconnu : son nom remplace l'identifiant brut
     const op = act.state.operator_mode;
     text("act.seat", [seatName ? t("Siège : {0}", seatName) : "", op && op !== "unspecified" ? t("Mode : {0}", tr("op", op)) : ""].filter(Boolean).join(" · "));
@@ -622,7 +611,7 @@ function noteAboard(vehicle: boolean, flight: boolean, ground: boolean): void {
 /** Masqué automatiquement (mode Auto, pas à bord) ? */
 function autoHidden(id: string): boolean {
   if (!view.autoVehicle) return false;
-  return id === "vaisseau" && !aboard.vehicle && !aboard.ground;
+  return id === "vaisseau" && !aboard.vehicle;
 }
 /** Panneaux effectivement masqués. On garde toujours au moins un panneau visible. */
 function effectiveHidden(): Set<string> {
@@ -642,7 +631,7 @@ function applyPanels(): void {
     document.querySelector<HTMLElement>(`[data-panel="${id}"]`)!.hidden = hide;
     const tog = document.querySelector<HTMLElement>(`[data-toggle="${id}"]`)!;
     // "auto" : masqué seulement par le mode Auto (pas à bord) ; il reviendra tout seul.
-    if (id === "vaisseau") tog.textContent = t(aboard.ground ? "Véhicule" : "Vaisseau");
+    if (id === "vaisseau") tog.textContent = t(aboard.vehicle && aboard.ground ? "Véhicule" : "Vaisseau");
     tog.dataset.s = view.hidden.includes(id) ? "off" : hide ? "auto" : "on";
     tog.title = tog.dataset.s === "auto" ? t("Masqué automatiquement (pas à bord). Clic : masquer aussi à bord.") : "";
   }
@@ -654,7 +643,7 @@ function applyPanels(): void {
 
 function buildToggles(): void {
   $("toggles").innerHTML = PANELS.map(([id, l]) => `<button class="tog" data-toggle="${id}">${t(l)}</button>`).join("")
-    + `<button class="tog togauto" data-toggle="auto" title="${t("Auto : masque Vaisseau quand tu n'es pas à bord, et le réaffiche quand tu montes dans un vaisseau ou un véhicule")}">${t("Auto")}</button>`;
+    + `<button class="tog togauto" data-toggle="auto" title="${t("Auto : masque Vaisseau quand tu n'es pas à bord, et le réaffiche quand tu montes dans un vaisseau")}">${t("Auto")}</button>`;
   $("toggles").onclick = (e) => {
     const id = (e.target as HTMLElement).dataset.toggle;
     if (!id) return;
