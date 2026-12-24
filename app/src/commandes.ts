@@ -13,15 +13,13 @@ type Source = "game" | "relay" | "demo" | "none";
 interface Report { status: string; detail: string | null; }
 /** Un voyant : `sys` est le nom connu du programme natif, `get` son état dans la trame (null = inconnu ou absent).
     `fixed` : le jeu ne donne pas l'état, le bouton a donc toujours le même sens. */
-interface Cible { sys: string; k: string; label: Key; on: Key; off: Key; get: (v: VehicleState) => boolean | null; fixed?: boolean; hold?: boolean; wait?: number; }
+interface Cible { sys: string; k: string; label: Key; on: Key; off: Key; get: (v: VehicleState) => boolean | null; fixed?: boolean; wait?: number; }
 
 const KEY = "cockpit.commandes";
 /** Au-delà, la dernière trame ne dit plus assez sûrement dans quel état est le vaisseau. */
 const STALE_MS = 1000;
 /** Sans changement visible après ce délai, le résultat est inconnu. */
 const WAIT_MS = 3000;
-/** Couper les moteurs demande un appui long. */
-const HOLD_MS = 1500;
 /** Nouvelle demande de la liste des actions tant que le jeu n'en donne pas. */
 const LIST_MS = 10000;
 
@@ -32,7 +30,7 @@ const ifcs = (sys: string, k: string, label: Key): Cible => ({
 const CIBLES: Cible[] = [
   { sys: "lights", k: "shp.lights", label: "Lumières", on: "Clic : allumer", off: "Clic : éteindre", get: (v) => v.lights_enabled },
   { sys: "weapons", k: "pwr.weapons", label: "Armes", on: "Clic : allumer", off: "Clic : éteindre", get: (v) => v.power?.weapons ?? null },
-  { sys: "engines", k: "pwr.engines", label: "Moteurs", on: "Clic : allumer", off: "Maintenir 1,5 s : couper", get: (v) => v.power?.engines ?? null, hold: true },
+  { sys: "engines", k: "pwr.engines", label: "Moteurs", on: "Clic : allumer", off: "Clic : éteindre", get: (v) => v.power?.engines ?? null },
   { sys: "shields", k: "pwr.shield_generators", label: "Boucliers", on: "Clic : allumer", off: "Clic : éteindre", get: (v) => v.power?.shield_generators ?? null },
   { sys: "doors", k: "cmd.doors", label: "Portes", on: "Clic : ouvrir", off: "Clic : fermer", wait: 10000,
     get: (v) => ({ opened: true, closed: false } as Record<string, boolean>)[v.doors?.open_state ?? ""] ?? null },
@@ -66,7 +64,7 @@ let frame: TelemetryFrame | null = null, frameAt = 0;
 /** Systèmes que le jeu accepte de commander ; null tant qu'il n'a pas répondu. */
 let listed: Set<string> | null = null, listAt = -LIST_MS, listRun = 0;
 /** Geste en cours : cible et véhicule fixés à l'appui. */
-let press: { id: number; c: Cible; target: boolean; ship: string; at: number } | null = null;
+let press: { id: number; c: Cible; target: boolean; ship: string } | null = null;
 /** Commandes parties, une au plus par système, en attente du changement. */
 const waits = new Map<string, { target: boolean; at: number; accepted: boolean; seen: boolean }>();
 let toastTimer: number | undefined;
@@ -117,7 +115,7 @@ function draw(): void {
   const live = on && source() === "game" && !!frame;
   for (const k of ["cmd.doors", "cmd.locks", "cmd.ports.lock", "cmd.ports.unlock"]) show(k, live);
   for (const c of CIBLES) {
-    const s = !live ? "" : waits.has(c.sys) ? "wait" : press?.c === c && c.hold && !press.target ? "hold" : known(c, frame!.vehicle.state) && listed?.has(c.sys) ? "on" : "";
+    const s = !live ? "" : waits.has(c.sys) ? "wait" : known(c, frame!.vehicle.state) && listed?.has(c.sys) ? "on" : "";
     for (const n of el(c.k)) {
       if ((n.dataset.cmd ?? "") !== s) { if (s) n.dataset.cmd = s; else delete n.dataset.cmd; }
       if (n.classList.contains("sys")) continue; // les icônes ont leur bulle
@@ -197,7 +195,7 @@ export function setupCommandes(call: Invoke | null, from: () => Source): void {
     const why = blocked(c);
     if (why) { toast(c, why); return; }
     $("cmd-toast").hidden = true;
-    press = { id: e.pointerId, c, target: goal(c, frame!.vehicle.state), ship: ship(frame!), at: performance.now() };
+    press = { id: e.pointerId, c, target: goal(c, frame!.vehicle.state), ship: ship(frame!) };
     draw();
   });
   document.addEventListener("pointerup", (e) => {
@@ -205,7 +203,6 @@ export function setupCommandes(call: Invoke | null, from: () => Source): void {
     if (!p) return;
     cancel();
     if (!on || !e.isTrusted || e.pointerId !== p.id || cibleOf(document.elementFromPoint(e.clientX, e.clientY)) !== p.c) return; // relâché ailleurs : abandon voulu
-    if (p.c.hold && !p.target && performance.now() - p.at < HOLD_MS) { toast(p.c, "rien envoyé : maintiens 1,5 s, puis relâche, pour couper"); return; }
     const why = blocked(p.c);
     if (why) { toast(p.c, why); return; }
     if (ship(frame!) !== p.ship || p.c.get(frame!.vehicle.state) === p.target) { toast(p.c, "rien envoyé : l'état a changé pendant l'appui"); return; }
@@ -216,7 +213,7 @@ export function setupCommandes(call: Invoke | null, from: () => Source): void {
   document.addEventListener("keydown", (e) => { if (on && e.repeat && cibleOf(e)) e.preventDefault(); });
   document.addEventListener("click", (e) => {
     const c = on && e.isTrusted && e.detail === 0 ? cibleOf(e) : undefined;
-    if (!c || c.hold) return;
+    if (!c) return;
     const why = blocked(c);
     if (why) toast(c, why); else void send(c, goal(c, frame!.vehicle.state));
   });

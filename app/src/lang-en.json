@@ -252,7 +252,7 @@
   "commande acceptée. Le jeu ne donne pas l'état des ports, vérifie en jeu.": "command accepted. The game does not give the state of the ports, check in game.",
   "Verrous": "Locks", "Mode SCM / NAV": "SCM / NAV mode", "Mode couplé": "Coupled mode",
   "Clic : activer": "Click: turn on", "Clic : désactiver": "Click: turn off", "Clic : allumer": "Click: turn on", "Clic : éteindre": "Click: turn off",
-  "Maintenir 1,5 s : couper": "Hold 1.5 s: shut down", "Clic : ouvrir": "Click: open", "Clic : fermer": "Click: close",
+  "Clic : ouvrir": "Click: open", "Clic : fermer": "Click: close",
   "Clic : verrouiller": "Click: lock", "Clic : déverrouiller": "Click: unlock", "Clic : sortir": "Click: deploy", "Clic : rentrer": "Click: retract",
   "Clic : passer en NAV": "Click: switch to NAV", "Clic : passer en SCM": "Click: switch to SCM", "Pour cliquer : Options, « Commandes »": "Enable Commands in Options",
   "le jeu n'accepte pas les commandes. Active « Game Telemetry Actions » dans le jeu (Options > Comms), puis relance-le si besoin.": "the game does not accept commands. Turn on “Game Telemetry Actions” in the game (Options > Comms), then restart it if needed.",
@@ -262,6 +262,6 @@
   "résultat inconnu, rien n'est renvoyé": "unknown result, nothing is sent again", "aucun changement vu, résultat inconnu. Rien n'est renvoyé.": "no change detected, outcome unknown. No retry.",
   "rien envoyé : le partage est en lecture seule. Clique dans l'app du PC de jeu.": "nothing sent: sharing is read-only. Click in the app on the gaming PC.", "rien envoyé : c'est la démonstration": "nothing sent: this is the demo",
   "rien envoyé : les données du jeu sont en retard, réessaie": "nothing sent: game data is out of date, try again", "rien envoyé : absent de ce véhicule, ou état inconnu": "nothing sent: not on this vehicle, or unknown state",
-  "déjà en attente du jeu": "already waiting for the game", "rien envoyé : maintiens 1,5 s, puis relâche, pour couper": "nothing sent: hold 1.5 s, then release, to shut down",
+  "déjà en attente du jeu": "already waiting for the game",
   "rien envoyé : l'état a changé pendant l'appui": "nothing sent: the state changed while pressing"
 }

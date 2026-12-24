@@ -505,9 +505,6 @@ label.check small { color: var(--n1); font-size: 13px; }
 /* Le bouton des verrous montre déjà cet état : la place va aux boutons */
 .doorline:has([data-k="cmd.locks"]:not([hidden])) .lockt { display: none; }
 [data-cmd="wait"] { opacity: 0.45; cursor: progress; }
-.sys[data-cmd="hold"] { position: relative; }
-.sys[data-cmd="hold"]::after { content: ""; position: absolute; inset: auto 0 0; height: 4px; background: var(--orange); transform-origin: left; animation: cmd-hold 1.5s linear both; }
-@keyframes cmd-hold { from { transform: scaleX(0); } }
 .icotip small { display: block; font-size: 14px; color: var(--cyan); }
 #cmd-toast { position: fixed; z-index: 41; left: 50%; bottom: 84px; translate: -50% 0; width: max-content; max-width: min(560px, calc(100vw - 24px)); padding: 10px 16px; font-size: 16px; color: var(--txt); background: var(--card); border: 1px solid var(--amber); }
 #cmd-toast[hidden] { display: none; }
