@@ -179,7 +179,7 @@ Windows SmartScreen may warn that the exe is not signed: "More info" > "Run anyw
   without scrolling. `Ctrl + wheel` or `Ctrl +` / `Ctrl −` to adjust by hand, `Ctrl 0` to go back to auto.
 - **Auto** (on by default): on foot, Ship is hidden; it comes back when you board a ship
   (the game only sends the vehicle you control: as a passenger, it may stay hidden). Dotted = hidden automatically.
-- **Ground vehicles** (rovers, tanks): the vehicle is recognized from its seat and its symbol and name are shown under Character,
+- **Ground vehicles** (rovers, tanks): the vehicle is recognized from its seat and its silhouette and name are shown under Character,
   without the exact variant (“Anvil HM6” for Ballista, Centurion, Spartan and Auxilia).
   For speed, hull and the rest, see [Ground vehicles](#ground-vehicles).
 - **Ship / Nav / Char / Map**: hide or show a panel by hand (takes priority over Auto). The map takes the freed space.
