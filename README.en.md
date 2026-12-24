@@ -153,7 +153,7 @@ Windows SmartScreen may warn that the exe is not signed: "More info" > "Run anyw
 - **Auto** (on by default): on foot, Ship is hidden; it comes back when you board a ship
   (the game only sends the vehicle you control: as a passenger, it may stay hidden). Dotted = hidden automatically.
 - **Ground vehicles** (rovers, tanks, gravlevs): the vehicle is recognized from its seat and its symbol and name are shown under Character,
-  without the exact variant. If the game also sends its status, a Vehicle panel shows the data received. Checked in game
+  without the exact variant (“Anvil HM6” for Ballista, Centurion, Spartan and Auxilia). If the game also sends its status, a Vehicle panel shows the data received. Checked in game
   on December 24, 2026 (Auxilia and MDC): it does not send it, so no speed, heading, hull or shields.
 - **Ship / Nav / Char / Map**: hide or show a panel by hand (takes priority over Auto). The map takes the freed space.
 - **Language**: English or French. The app follows the Windows language (the phone's language on the shared page): French if it is
