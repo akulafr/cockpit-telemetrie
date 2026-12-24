@@ -2,6 +2,7 @@
 // Les réglages sont gardés sur chaque appareil.
 
 import { $ } from "./dom";
+import { drawAlertes } from "./alertes";
 import { icon } from "./icons";
 import { lang, t, type Key } from "./i18n";
 import { resetSeuils, seuils, setSeuil, type Seuil } from "./seuils";
@@ -13,6 +14,7 @@ export function drawOptions(): void {
   for (const b of document.querySelectorAll<HTMLElement>("[data-lang]")) b.dataset.s = b.dataset.lang === lang() ? "on" : "off";
   $("opt-seuils").innerHTML = CHAMPS.map(([k, l]) =>
     `<label>${t(l)} <span class="pw"><input type="number" min="0" max="100" data-seuil="${k}" value="${seuils[k]}" />%</span></label>`).join("");
+  drawAlertes();
 }
 
 /** `openRepo` : dans l'app Windows, le programme natif ouvre le navigateur ; null ailleurs, le lien suffit. */

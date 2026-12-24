@@ -14,6 +14,11 @@ import { groundSeat, isGroundType, type GroundKind } from "./vehicles";
 import { $, duration, el, escapeHtml, forgetNodes, show, state, text } from "./dom";
 import { armed, armesHtml, renderArmes } from "./armes";
 import { drawOptions, setupOptions } from "./options";
+import { has } from "./ajouts";
+import { clearAlertes, setupAlertes, updateAlertes } from "./alertes";
+import { noteJournal, setupJournal } from "./journal";
+import { renderServeur, serveurTop, setupServeur } from "./serveur";
+import { forgetMode, modeTag, renderMode } from "./modes";
 import { renderRouge } from "./seuils";
 import { collectPage, lang, locale, percent, say, sayRaw, setLang, t, translatePage, type Key } from "./i18n";
 
@@ -126,7 +131,8 @@ const POWER: [string, Icon, Key][] = [["weapons", "weapon", "Armes"], ["engines"
   ["powerplants", "power", "Centrale"], ["shield_emitters", "emitter", "Émetteurs de bouclier"], ["gravity_generators", "gravity", "Générateurs de gravité"]];
 const IFCS: [string, Icon, Key][] = [["ifcs_coupled", "coupled", "Mode couplé (stabilisation auto par les propulseurs)"], ["ifcs_cruise_mode", "cruise", "Croisière"], ["ifcs_g_safe", "gsafe", "G-Safe"],
   ["ifcs_esp", "esp", "ESP (aide à la visée)"], ["ifcs_speed_limiter", "limiter", "Limiteur de vitesse"], ["ifcs_proximity_assist", "proximity", "Assistance de proximité"],
-  ["ifcs_gravity_compensation", "antigravity", "Compensation de gravité"], ["ifcs_stability", "stability", "Stabilité"]];
+  ["ifcs_gravity_compensation", "antigravity", "Compensation de gravité"], ["ifcs_stability", "stability", "Stabilité"],
+  ...(has("vol") ? [["ifcs_wind_compensation", "wind", "Compensation du vent"], ["ifcs_command_behaviour", "fins", "Surfaces aérodynamiques auto"]] as [string, Icon, Key][] : [])];
 const SYS_STATE: Record<string, Key> = { on: "Actif", off: "Inactif", na: "Indisponible" };
 const LAMP_STATE: Record<string, Key> = {
   nominal: "Normal", off: "Éteint", minor_on: "Problème mineur", minor_flashing: "Problème mineur",
@@ -179,7 +185,7 @@ const cell = (k: string, label: Key) => `<div class="cell" data-k="${k}.c"><span
 function buildPanels(): void {
   $("grid").innerHTML = `
   <section class="panel" data-panel="vaisseau" data-k="box.ship">
-    <h2><span data-k="shp.title">${t("Vaisseau")}</span> <small data-k="shp.type" class="tag"></small><small data-k="flt.mode" class="tag"></small></h2>
+    <h2><span data-k="shp.title">${t("Vaisseau")}</span> <small data-k="shp.type" class="tag"></small><small data-k="flt.mode" class="tag"></small>${modeTag()}</h2>
     <div class="inner">
     <div class="empty" data-k="shp.empty">${t("Aucun vaisseau")}</div>
     <div class="body ship" data-k="shp.body" hidden>
@@ -191,7 +197,7 @@ function buildPanels(): void {
           ${cell("flt.g", "Facteur G")}${cell("flt.atmo", "Densité atmo")}${cell("flt.gear", "Train")}
         </div>
         ${meter("flt.h2", "Hydrogène")}${meter("flt.qf", "Carburant quantique")}${meter("flt.boost", "Boost (réserve)")}
-        <div class="chips"><span class="chip" data-k="flt.landed">${DASH}</span><span class="chip" data-k="flt.boosting">${t("BOOST")}</span><span class="chip" data-k="flt.spool">${DASH}</span></div>
+        <div class="chips"><span class="chip" data-k="flt.landed">${DASH}</span><span class="chip" data-k="flt.boosting">${t("BOOST")}</span><span class="chip" data-k="flt.spool">${DASH}</span>${has("vol") ? `<span class="chip" data-k="flt.vtol" hidden></span><span class="chip" data-k="flt.transfo" hidden></span><span class="chip" data-k="flt.night" data-s="on" hidden>${t("VISION NUIT")}</span>` : ""}</div>
         </div><div data-k="shp.ifcs"><h3>${t("IFCS")}</h3>
         <div class="icos">${icons(IFCS, "ifcs", "sys")}</div></div>
       </div>
@@ -259,7 +265,7 @@ function buildPanels(): void {
     ${armesHtml()}
     </div>
   </section>`;
-  forgetNodes();
+  forgetNodes(); forgetMode();
 }
 
 // ───────────────────────── Boussole ─────────────────────────
@@ -397,7 +403,10 @@ function render(f: TelemetryFrame): void {
   // Barre du haut
   $("top-game").textContent = f.game.menu_open ? t("{0} · menu ouvert", tr("game", f.game.state)) : tr("game", f.game.state);
   const d = f.game.debug;
-  $("top-perf").textContent = d ? `${fmtInt.format(d.fps)} FPS${d.network ? ` · ${fmtInt.format(d.network.ping_ms)} ms` : ""}` : "";
+  $("top-perf").textContent = d ? `${fmtInt.format(d.fps)} FPS${d.network ? ` · ${fmtInt.format(d.network.ping_ms)} ms` : ""}${serveurTop(f.game)}` : "";
+  renderServeur(f.game);
+  if (has("alertes") || has("sons")) updateAlertes(f);
+  noteJournal(f, mode === "demo");
 
   renderRouge(f);
 
@@ -429,6 +438,14 @@ function render(f: TelemetryFrame): void {
     show("flt.boost", boost); show("flt.boosting", boost);
     const sp = v.master_mode?.spooled;
     text("flt.spool", sp == null ? DASH : t(sp ? "MODE PRÊT" : "SPOOL…")); state("flt.spool", sp ? "on" : "warn");
+    if (has("vol")) {
+      // Absent quand le vaisseau n'a pas la fonction : la puce n'apparaît alors pas.
+      for (const [k, name, s] of [["flt.vtol", "VTOL", fl1.state.vtol], ["flt.transfo", "Transformation", fl1.state.transformation]] as const) {
+        show(k, !!s && s !== "unspecified");
+        text(k, `${t(name)} : ${s === "deployed" ? t("OUI") : s === "retracted" ? t("NON") : "…"}`); state(k, s === "deployed" ? "on" : s === "retracted" ? "off" : "warn");
+      }
+      show("flt.night", fl1.settings.flight_light_amplification || f.turret.light_amplification);
+    }
   }
 
   // ── Vaisseau
@@ -525,6 +542,7 @@ function render(f: TelemetryFrame): void {
   const mini = f.has_actor && aboard.mini;
   show("act.empty", !f.has_actor); show("act.body", f.has_actor && !mini); show("mini", mini);
   renderArmes(f.weapons, mini);
+  renderMode(f.has_actor && hasVehicle ? act.state.operator_mode : null);
   if (mini) for (const [k, id] of [["mini.temp", "body_temp"], ["mini.hunger", "hunger"], ["mini.thirst", "thirst"], ["mini.health", "health"], ["mini.oxygen", "oxygen"]]) {
     text(k, ft(id)); state(k, fl(id));
     if (id === "health" || id === "oxygen") show(`${k}.c`, !!fl(id));
@@ -1355,6 +1373,7 @@ function setStatus(kind: "off" | "wait" | "ok" | "stale" | "demo", label: Key, .
   $("st-dot").className = `dot ${kind}`;
   say("st-text", label, ...args);
   document.body.dataset.conn = kind;
+  if (kind !== "ok" && kind !== "demo") clearAlertes();
 }
 
 function showLogin(on: boolean, error: Key | "" = ""): void {
@@ -1458,7 +1477,7 @@ async function main(): Promise<void> {
   collectPage(); translatePage(); labelLangButtons();
   for (const b of document.querySelectorAll("[data-lang-switch]")) b.addEventListener("click", switchLang);
   buildPanels();
-  setupView();
+  setupView(); setupAlertes(); setupJournal(); setupServeur();
   setupOptions(switchLang, () => (IS_TAURI ? () => { invoke("open_repo").catch(() => {}); } : null));
   await loadTauri();
   nativeLang();

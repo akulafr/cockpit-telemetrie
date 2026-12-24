@@ -201,5 +201,28 @@
 
   "Toutes les armes": "All weapons", "CARDANS BLOQUÉS": "GIMBALS LOCKED", "TIR ALTERNÉ": "STAGGERED FIRE", "Leurres": "Decoys", "Brouillage": "Noise",
   "Groupe {0}": "Group {0}", "prêtes au tir": "ready to fire", "armes prêtes": "weapons ready", "Prête à tirer": "Ready to fire",
-  "Alimentée, pas prête": "Powered, not ready", "Non alimentée": "Not powered", "+ {0} autres": "+ {0} more"
+  "Alimentée, pas prête": "Powered, not ready", "Non alimentée": "Not powered", "+ {0} autres": "+ {0} more",
+
+  "Boucliers bas": "Shields low", "Coque endommagée": "Hull damaged", "Risque de décrochage": "Stall risk",
+  "Carburant bas": "Fuel low", "Santé ou oxygène bas": "Health or oxygen low", "Température ou radiations": "Temperature or radiation",
+  "Faim ou soif": "Hunger or thirst", "Fin de mission proche": "Contract ending soon", "CrimeStat en hausse": "CrimeStat increased",
+  "Arrivée du saut quantique": "Quantum jump arrival", "Bouclier avant tombé": "Front shield down", "Bouclier arrière tombé": "Rear shield down",
+  "Bouclier gauche tombé": "Left shield down", "Bouclier droit tombé": "Right shield down", "Arrivée dans {0} s": "Arriving in {0} s",
+  "Mission : encore {0}": "Contract: {0} left", "Afficher": "Show", "Son": "Sound",
+  "Alertes": "Alerts", "Alertes sonores sur cet appareil": "Sound alerts on this device", "Volume": "Volume",
+  "Tester le son": "Test sound", "Journal": "Log", "Journal de session": "Session log",
+  "Nouvelle session": "New session", "Construit par l'app pendant qu'elle est ouverte. Le jeu n'indique pas la raison d'un gain ou d'une dépense.": "Built by the app while it is open. The game does not say why money was gained or spent.", "Rien pour l'instant. Le journal se remplit pendant que l'app est ouverte et connectée au jeu.": "Nothing yet. The log fills up while the app is open and connected to the game.",
+  "Gain": "Earned", "Dépense": "Spent", "Saut vers {0}": "Jump to {0}",
+  "Saut interrompu vers {0}": "Interrupted jump to {0}", "Mort": "Died", "À terre": "Downed",
+  "À bord : {0}": "Aboard: {0}", "Mission suivie : {0}": "Tracked contract: {0}", "Durée": "Duration",
+  "Bilan": "Net", "Par heure": "Per hour", "Gains": "Earnings",
+  "Dépenses": "Spending", "Sauts": "Jumps", "Distance": "Distance",
+  "Morts": "Deaths", "En cours": "Current", "perte {0}": "loss {0}",
+  "serveur {0} FPS": "server {0} FPS", "pire image {0} ms": "worst frame {0} ms", "Shard": "Shard",
+  "Serveur": "Server", "À-coups du serveur": "Server hitches", "Ping": "Ping",
+  "Paquets perdus": "Packet loss", "Réseau": "Network", "Ton PC": "Your PC",
+  "Calcul": "Timing", "jeu": "game", "rendu": "render",
+  "Mémoire vidéo": "Video memory", "Go": "GB", "Compensation du vent": "Wind compensation",
+  "Surfaces aérodynamiques auto": "Automatic control surfaces", "VISION NUIT": "NIGHT VISION", "VTOL": "VTOL",
+  "Transformation": "Transformation", "OUI": "ON", "NON": "OFF"
 }

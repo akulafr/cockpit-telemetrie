@@ -380,3 +380,41 @@ label.check small { color: #5d7688; font-size: 13px; }
 .armlist i { width: 14px; height: 14px; border: 1px solid #40586a; }
 .armlist i[data-s="on"] { background: var(--green); border-color: var(--green); box-shadow: 0 0 6px rgba(94, 227, 138, 0.5); }
 .armlist i[data-s="wait"] { background: rgba(255, 179, 71, 0.35); border-color: var(--amber); }
+
+/* ── Ajouts de la version 2 */
+/* Alertes : en bas, au-dessus de tout, et cadre rouge si un missile arrive */
+.alertes { position: fixed; z-index: 30; left: 50%; bottom: 26px; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: max-content; max-width: calc(100vw - 20px); pointer-events: none; }
+.alertes div { display: flex; align-items: center; gap: 10px; padding: 8px 16px; font-size: 20px; font-weight: 700; letter-spacing: 0.04em; background: #08131c; border: 1px solid var(--line2); border-left-width: 5px; box-shadow: 0 4px 18px #000; }
+.alertes div[data-g="crit"] { background: #a31c1c; border-color: var(--red); color: #fff; }
+.alertes div[data-g="crit"] .ico { animation: blink 0.5s infinite; }
+.alertes div[data-g="warn"] { background: #33230c; border-color: var(--amber); color: #ffd08a; }
+.alertes div[data-g="info"] { color: var(--cyan); }
+.alertes div[data-g="more"] { color: var(--dim); border-left-width: 1px; }
+body.danger::after { content: ""; position: fixed; z-index: 29; inset: 0; pointer-events: none; border: 4px solid var(--red); box-shadow: inset 0 0 70px rgba(255, 50, 50, 0.6); animation: blink 0.7s infinite; }
+.allist { border-collapse: collapse; font-size: 16px; } .allist td, .allist th { padding: 3px 6px; border-bottom: 1px solid var(--line); text-align: center; }
+.allist th { font-size: 12px; font-weight: 400; color: var(--dim); text-transform: uppercase; letter-spacing: 0.06em; }
+.allist td:first-child { text-align: left; width: 100%; } .allist .ico { color: var(--cyan); vertical-align: middle; margin-right: 6px; }
+.alvol { align-items: end; margin-top: 8px; } .alvol input { padding: 4px 0; accent-color: var(--cyan); }
+/* Journal */
+#jo .card { max-height: 92vh; } #jo-body { min-height: 0; display: flex; flex-direction: column; }
+.jotabs { flex-wrap: wrap; } .jotabs:empty { display: none; }
+.jolog { list-style: none; margin: 6px 0 0; padding: 0 6px 0 0; max-height: 46vh; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
+.jolog li { display: flex; align-items: center; gap: 10px; padding: 5px 0; border-bottom: 1px solid rgba(90, 190, 240, 0.1); font-size: 16px; }
+.jolog time { color: var(--dim); font-variant-numeric: tabular-nums; } .jolog .ico { flex: none; width: 18px; height: 18px; color: var(--cyan); }
+.jolog span { flex: 1; min-width: 0; } .jolog b { font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--dim); }
+.jolog [data-s="on"] b { color: var(--green); } .jolog [data-s="warn"] b, .jolog [data-s="warn"] .ico { color: var(--amber); } .jolog [data-s="bad"] span, .jolog [data-s="bad"] .ico { color: var(--red); }
+/* Serveur */
+.topinfo.more { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 4px; overflow: hidden; text-overflow: ellipsis; }
+.topinfo.more:empty { cursor: default; }
+.srv { position: fixed; z-index: 35; padding: 10px 14px; background: #08131c; border: 1px solid var(--line2); box-shadow: 0 6px 24px #000; }
+.srv dl { margin: 0; display: grid; grid-template-columns: auto auto; gap: 4px 18px; font-size: 16px; }
+.srv dt { color: var(--dim); } .srv dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; } .srv dd[data-s="on"] { color: var(--green); } .srv dd[data-s="warn"] { color: var(--amber); }
+/* Mode du siège */
+.modetag { display: inline-flex; align-items: center; gap: 5px; color: var(--amber); border-color: var(--amber); margin-left: 0; }
+.modetag .ico { width: 17px; height: 17px; }
+[data-focus] { transition: opacity 0.3s; }
+[data-focus="off"] { opacity: 0.55; }
+.cell[data-focus="on"] { border-left-color: var(--amber); background: rgba(255, 179, 71, 0.12); }
+.meter[data-focus="on"] > span { color: var(--amber); }
+@media (max-width: 1150px) { .topbar { gap: 10px; } #top-game { display: none; } }
+@media (max-width: 600px) { .alertes { bottom: max(12px, env(safe-area-inset-bottom)); flex-direction: column; align-items: center; gap: 5px; } .alertes div { font-size: 17px; padding: 6px 12px; } .icobtn { padding: 3px 6px; } }
