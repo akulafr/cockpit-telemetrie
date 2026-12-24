@@ -53,6 +53,7 @@ export function renderArmes(w: WeaponsFrame, on: boolean, warning = false): void
   show("arm.gimbal", w.settings.gimbals_locked); show("arm.stagger", w.settings.staggered_fire);
 
   // Conserver l'ordre du flux, même quand le groupe actif change.
+  state("arm.list", w.weapons.length >= 9 ? "serre" : ""); // lignes plus basses : la carte reste visible sur une moitié d'écran
   html("arm.list", w.weapons.map((x, index) => {
     const used = !inGroup.length || x.contained_in_preset;
     const s = x.ready_to_fire ? "on" : x.is_powered ? "wait" : "off";

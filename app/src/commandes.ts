@@ -12,8 +12,9 @@ type Invoke = <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
 type Source = "game" | "relay" | "demo" | "none";
 interface Report { status: string; detail: string | null; }
 /** Un voyant : `sys` est le nom connu du programme natif, `get` son état dans la trame (null = inconnu ou absent).
-    `fixed` : le jeu ne donne pas l'état, le bouton a donc toujours le même sens. */
-interface Cible { sys: string; k: string; label: Key; on: Key; off: Key; get: (v: VehicleState) => boolean | null; fixed?: boolean; wait?: number; }
+    `fixed` : le jeu ne donne pas l'état, le bouton a donc toujours le même sens.
+    `sig` : bascule sans sens connu, seul un changement de cette valeur montre que le jeu a réagi. */
+interface Cible { sys: string; k: string; label: Key; on: Key; off: Key; get: (v: VehicleState) => boolean | null; fixed?: boolean; sig?: (v: VehicleState) => string; wait?: number; }
 
 const KEY = "cockpit.commandes";
 /** Au-delà, la dernière trame ne dit plus assez sûrement dans quel état est le vaisseau. */
@@ -32,6 +33,9 @@ const CIBLES: Cible[] = [
   { sys: "weapons", k: "pwr.weapons", label: "Armes", on: "Clic : allumer", off: "Clic : éteindre", get: (v) => v.power?.weapons ?? null },
   { sys: "engines", k: "pwr.engines", label: "Moteurs", on: "Clic : allumer", off: "Clic : éteindre", get: (v) => v.power?.engines ?? null },
   { sys: "shields", k: "pwr.shield_generators", label: "Boucliers", on: "Clic : allumer", off: "Clic : éteindre", get: (v) => v.power?.shield_generators ?? null },
+  { sys: "power", k: "pwr.powerplants", label: "Centrale", on: "Clic : rallumer tout le vaisseau", off: "Clic : couper tout le vaisseau", get: (v) => v.power?.powerplants ?? null },
+  { sys: "quantum", k: "pwr.quantum", label: "Moteur quantique", on: "Clic : engager ou désengager", off: "Clic : engager ou désengager",
+    get: (v) => { const q = v.quantum_travel?.state; return q && q !== "unspecified" ? false : null; }, sig: (v) => `${v.quantum_travel?.state}|${v.annunciators?.qdrv}` },
   { sys: "doors", k: "cmd.doors", label: "Portes", on: "Clic : ouvrir", off: "Clic : fermer", wait: 10000,
     get: (v) => ({ opened: true, closed: false } as Record<string, boolean>)[v.doors?.open_state ?? ""] ?? null },
   { sys: "locks", k: "cmd.locks", label: "Verrous", on: "Clic : verrouiller", off: "Clic : déverrouiller",
@@ -64,9 +68,9 @@ let frame: TelemetryFrame | null = null, frameAt = 0;
 /** Systèmes que le jeu accepte de commander ; null tant qu'il n'a pas répondu. */
 let listed: Set<string> | null = null, listAt = -LIST_MS, listRun = 0;
 /** Geste en cours : cible et véhicule fixés à l'appui. */
-let press: { id: number; c: Cible; target: boolean; ship: string } | null = null;
+let press: { id: number; c: Cible; target: boolean; from?: string; ship: string } | null = null;
 /** Commandes parties, une au plus par système, en attente du changement. */
-const waits = new Map<string, { target: boolean; at: number; accepted: boolean; seen: boolean }>();
+const waits = new Map<string, { target: boolean; from?: string; at: number; accepted: boolean; seen: boolean }>();
 let toastTimer: number | undefined;
 
 const ship = (f: TelemetryFrame): string => `${f.vehicle.state.class_name}|${f.vehicle.state.name}`;
@@ -74,6 +78,8 @@ const fresh = (): boolean => !!frame && performance.now() - frameAt < STALE_MS;
 const known = (c: Cible, v: VehicleState): boolean => c.fixed !== undefined || c.get(v) !== null;
 /** Sens d'un clic. */
 const goal = (c: Cible, v: VehicleState): boolean => c.fixed ?? !c.get(v);
+/** L'état visé est-il atteint, ou pour une bascule l'état a-t-il changé ? */
+const reached = (c: Cible, v: VehicleState, w: { target: boolean; from?: string }): boolean => (c.sig ? c.sig(v) !== w.from : c.get(v) === w.target);
 const cibleOf = (e: Event | Element | null): Cible | undefined => {
   const k = ((e instanceof Event ? e.target : e) as Element | null)?.closest?.<HTMLElement>(SELECTOR)?.dataset.k;
   return CIBLES.find((c) => c.k === k);
@@ -137,7 +143,7 @@ async function loadList(): Promise<void> {
 }
 
 async function send(c: Cible, target: boolean): Promise<void> {
-  const mine = { target, at: performance.now(), accepted: false, seen: false };
+  const mine = { target, from: c.sig?.(frame!.vehicle.state), at: performance.now(), accepted: false, seen: false };
   waits.set(c.sys, mine);
   draw();
   const r = await invoke!<Report>("command_send", { command: { system: c.sys, on: target } }).catch((e): Report => ({ status: "unknown", detail: String(e) }));
@@ -157,7 +163,7 @@ export function commandesFrame(f: TelemetryFrame): void {
   if (frame && ship(frame) !== ship(f)) { press = null; waits.clear(); }
   frame = f; frameAt = performance.now();
   for (const [sys, w] of waits) {
-    if (CIBLES.find((c) => c.sys === sys)!.get(f.vehicle.state) !== w.target) continue;
+    if (!reached(CIBLES.find((c) => c.sys === sys)!, f.vehicle.state, w)) continue;
     w.seen = true;
     if (w.accepted) waits.delete(sys);
   }
@@ -190,7 +196,7 @@ export function setupCommandes(call: Invoke | null, from: () => Source): void {
     const why = blocked(c);
     if (why) { toast(c, why); return; }
     $("cmd-toast").hidden = true;
-    press = { id: e.pointerId, c, target: goal(c, frame!.vehicle.state), ship: ship(frame!) };
+    press = { id: e.pointerId, c, target: goal(c, frame!.vehicle.state), from: c.sig?.(frame!.vehicle.state), ship: ship(frame!) };
     draw();
   });
   document.addEventListener("pointerup", (e) => {
@@ -200,7 +206,7 @@ export function setupCommandes(call: Invoke | null, from: () => Source): void {
     if (!on || !e.isTrusted || e.pointerId !== p.id || cibleOf(document.elementFromPoint(e.clientX, e.clientY)) !== p.c) return; // relâché ailleurs : abandon voulu
     const why = blocked(p.c);
     if (why) { toast(p.c, why); return; }
-    if (ship(frame!) !== p.ship || p.c.get(frame!.vehicle.state) === p.target) { toast(p.c, "rien envoyé : l'état a changé pendant l'appui"); return; }
+    if (ship(frame!) !== p.ship || reached(p.c, frame!.vehicle.state, p)) { toast(p.c, "rien envoyé : l'état a changé pendant l'appui"); return; }
     void send(p.c, p.target);
   });
   // Boutons des portes au clavier : pas de pointeur, donc pas d'appui à suivre. Touche maintenue : un seul envoi, sinon

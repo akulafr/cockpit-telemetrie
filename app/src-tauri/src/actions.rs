@@ -25,7 +25,7 @@ impl Enabled {
     }
 }
 
-/// Ce que l'app sait commander. Exclus exprès : centrale, quantique, éjection, autodestruction, largage.
+/// Ce que l'app sait commander. Exclus exprès : éjection, autodestruction, largage.
 #[derive(Clone, Copy, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum System {
@@ -33,6 +33,8 @@ pub enum System {
     Weapons,
     Engines,
     Shields,
+    Power,
+    Quantum,
     Doors,
     Locks,
     Ports,
@@ -49,19 +51,23 @@ pub enum System {
 }
 
 impl System {
-    const ALL: [System; 17] = [
-        System::Lights, System::Weapons, System::Engines, System::Shields, System::Doors, System::Locks, System::Ports, System::Gear, System::Nav,
+    const ALL: [System; 19] = [
+        System::Lights, System::Weapons, System::Engines, System::Shields, System::Power, System::Quantum, System::Doors, System::Locks, System::Ports, System::Gear, System::Nav,
         System::Coupled, System::Cruise, System::Gsafe, System::Esp, System::Limiter, System::Proximity, System::Gravity, System::Stability,
     ];
 
     /// Actions du jeu pour activer et désactiver. Deux actions explicites dès que le jeu en a : une trame en retard ne peut
-    /// alors pas inverser l'intention. Croisière et ESP n'ont qu'une bascule.
+    /// alors pas inverser l'intention. Croisière, ESP et quantique n'ont qu'une bascule.
     fn actions(self) -> (&'static str, &'static str) {
         match self {
             System::Lights => ("v_lights_on", "v_lights_off"),
             System::Weapons => ("v_power_set_weapons_on", "v_power_set_weapons_off"),
             System::Engines => ("v_power_set_thrusters_on", "v_power_set_thrusters_off"),
             System::Shields => ("v_power_set_shields_on", "v_power_set_shields_off"),
+            // Alimentation générale : le jeu n'a pas de commande pour la centrale seule.
+            System::Power => ("v_power_set_on", "v_power_set_off"),
+            // Engage ou désengage le moteur ; le saut se lance avec la touche du jeu.
+            System::Quantum => ("v_toggle_qdrive_engagement", "v_toggle_qdrive_engagement"),
             System::Doors => ("v_open_all_doors", "v_close_all_doors"),
             System::Locks => ("v_lock_all_doors", "v_unlock_all_doors"),
             // Emplacements d'armes et de composants. Le jeu ne donne pas leur état.
@@ -206,7 +212,7 @@ mod tests {
     #[test]
     fn the_page_cannot_name_another_action() {
         assert!(serde_json::from_str::<Command>(r#"{"system":"lights","on":true}"#).is_ok());
-        for bad in [r#"{"system":"v_eject","on":true}"#, r#"{"system":"powerplant","on":false}"#, r#"{"system":"quantum","on":true}"#, r#"{"system":"lights"}"#,
+        for bad in [r#"{"system":"v_eject","on":true}"#, r#"{"system":"powerplant","on":false}"#, r#"{"system":"self_destruct","on":true}"#, r#"{"system":"lights"}"#,
             r#"{"system":"lights","on":true,"hold_ms":5000}"#, "\"v_self_destruct\"", "{}", "null"] {
             assert!(serde_json::from_str::<Command>(bad).is_err(), "{bad}");
         }

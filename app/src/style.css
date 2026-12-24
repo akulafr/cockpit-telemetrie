@@ -454,6 +454,7 @@ label.check small { color: var(--n1); font-size: 13px; }
 .armnotice { display: block; margin: 2px 0 4px; font-size: 14px; color: var(--amber); } .armnotice[hidden] { display: none; }
 .armlist { list-style: none; margin: 8px 0; padding: 0; }
 .armlist li { line-height: 24px; display: flex; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid rgba(var(--edge-rgb), 0.1); font-size: 16px; }
+.armlist[data-s="serre"] li { line-height: 20px; padding: 1px 0; font-size: 15px; }
 .armlist li.idle { opacity: 0.5; }
 .armlist em { font-style: normal; color: var(--cyan); font-weight: 600; }
 .armlist span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
