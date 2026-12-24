@@ -17,6 +17,18 @@ du programme, il ne peut rien déclencher.
 > This project is unofficial and independent. It is neither endorsed nor supported by Roberts Space Industries
 > or Cloud Imperium Games.
 
+## Démarrage rapide
+
+1. **Télécharge l'app** : le zip de la dernière [Release](https://github.com/akulafr/cockpit-telemetrie/releases/latest), extrais-le, lance l'exe.
+   Détails : [Obtenir l'exe](#2-obtenir-lexe).
+2. **Relie l'app au jeu** : clique sur « Configurer le jeu automatiquement… », vérifie le dossier du jeu, puis **Appliquer**. Relance le jeu s'il tournait déjà.
+   L'app se connecte seule. Détails, et méthode à la main : [Activer la télémétrie dans le jeu](#1-activer-la-télémétrie-dans-le-jeu).
+3. **Pour l'afficher ailleurs** (facultatif), active **Partage** dans l'app du PC de jeu, puis :
+   - téléphone ou tablette : scanne le QR code. Voir [Partage sur téléphone / tablette](#partage-sur-téléphone--tablette-réseau-local) ;
+   - autre PC : ouvre l'app dessus, clique sur « PC de jeu trouvé » et tape le code. Voir [Sur un second PC](#sur-un-second-pc).
+
+Pour voir l'interface sans le jeu : **Mode démo**, sur l'écran de connexion.
+
 ## Ce qui s'affiche
 
 | Panneau | Contenu |
@@ -81,10 +93,12 @@ et lieux au sol au zoom. La carte suit ta position et bascule toute seule sur le
 **Pas de radar ni de route planifiée :** le jeu n'envoie pas ces données dans cette version de l'API. La carte ci-dessus est construite à part,
 à partir des positions des lieux.
 
-**Véhicules terrestres : pas encore de télémétrie de conduite.** Au volant, le jeu n'envoie que ton siège, ton rôle et,
+### Véhicules terrestres
+
+**Pas encore de télémétrie de conduite.** Au volant, le jeu n'envoie que ton siège, ton rôle et,
 selon le véhicule, le mode et les armes. Il ne transmet ni vitesse, ni cap, ni coque, ni énergie, ni boucliers : l'app ne peut
 donc pas les afficher. Constaté en jeu le 24 décembre 2026 avec l'Auxilia et le Greycat MDC ; les gravlev n'ont pas été testés.
-Le SDK prévoit ces données, elles pourraient donc arriver avec une mise à jour du jeu.
+Le SDK prévoit ces données, elles pourraient donc arriver avec une mise à jour du jeu : l'app les afficherait alors dans un panneau Véhicule.
 
 ## 1. Activer la télémétrie dans le jeu
 
@@ -93,6 +107,8 @@ Le SDK prévoit ces données, elles pourraient donc arriver avec une mise à jou
 **Le plus simple :** dans l'app, bouton **Jeu** (ou « Configurer le jeu automatiquement… » à la connexion).
 L'app cherche le dossier du jeu (celui qui contient `Data.p4k`, par exemple `…\StarCitizen\LIVE`), ou tu le
 choisis avec **Parcourir…**, puis **Appliquer** écrit les réglages dans `user.cfg` :
+
+<img src="docs/captures/reglage-jeu.png" alt="Fenêtre de configuration du jeu" width="480">
 
 - `server.game.telemetry.enabled = 1` (télémétrie activée) ;
 - en option, une **phrase de passe fixée par l'app** (`server.game.telemetry.passphrase`) : l'app la connaît
@@ -159,14 +175,14 @@ Windows SmartScreen peut avertir que l'exe n'est pas signé : « Informations co
 - **Auto** (activé par défaut) : à pied, Vaisseau se masque ; il revient quand tu montes à bord
   (le jeu n'envoie que le véhicule que tu contrôles : comme passager, il peut rester masqué). En pointillés = masqué automatiquement.
 - **Véhicules au sol** (rovers, chars, gravlev) : le véhicule est reconnu à son siège et son symbole et son nom s'affichent dans Personnage,
-  sans la variante exacte (« Anvil HM6 » pour Ballista, Centurion, Spartan et Auxilia). Si le jeu envoie aussi son état, un panneau Véhicule montre les données reçues. Relevé en jeu
-  le 24 décembre 2026 (Auxilia et MDC) : il ne l'envoie pas, donc ni vitesse, ni cap, ni coque, ni boucliers.
+  sans la variante exacte (« Anvil HM6 » pour Ballista, Centurion, Spartan et Auxilia).
+  Pour la vitesse, la coque et le reste, voir [Véhicules terrestres](#véhicules-terrestres).
 - **Vaisseau / Nav / Perso / Carte** : masquer ou afficher un panneau à la main (prioritaire sur Auto). La carte prend la place libérée.
 - **Langue** : français ou anglais. L'app suit la langue de Windows (celle du téléphone sur la page partagée) : français si elle est en
   français, anglais sinon. Le bouton **EN** / **FR** en haut change de langue et le choix est mémorisé, séparément sur chaque appareil.
   Les noms de lieux et les textes envoyés par le jeu (missions, sièges) restent dans la langue du jeu.
 - **Mode démo** (écran de connexion) : données fictives, pour voir l'interface sans le jeu.
-- Autre port ou autre PC : `Cockpit-telemetrie.exe --endpoint 192.168.1.20:2942`. Pour un autre PC, active d'abord
+- Autre port, ou autre PC sans passer par le [partage](#sur-un-second-pc) (avancé) : `Cockpit-telemetrie.exe --endpoint 192.168.1.20:2942`. Pour un autre PC, active d'abord
   **Local Services Access > External** dans le jeu. La connexion n'est pas chiffrée : à réserver à ton réseau local.
 
 ## Partage sur téléphone / tablette (réseau local)
@@ -187,15 +203,31 @@ Bouton **Partage** dans la barre du haut, puis coche « Partager sur le réseau 
 
 ### Sur un second PC
 
-À partir de la 1.4.0, l'app d'un autre PC trouve toute seule celle du PC de jeu. Il faut cette version sur les deux PC.
+À partir de la 1.4.0, l'app d'un autre PC trouve toute seule celle du PC de jeu. Il faut cette version sur les deux PC, reliés au même réseau.
 
-1. Sur le PC du jeu, active **Partage** (ci-dessus).
-2. Sur l'autre PC, ouvre l'app : l'écran de connexion affiche « PC de jeu trouvé ». Clique dessus et tape le code à 6 chiffres.
-3. Aux lancements suivants, elle se reconnecte seule (si « Se souvenir » est coché), même si l'adresse du PC de jeu a changé.
+1. **Sur le PC de jeu**, ouvre l'app, clique sur **Partage** et coche « Partager sur le réseau local ». Si Windows le demande, autorise l'app
+   sur les **réseaux privés**. Laisse l'app ouverte : la fenêtre affiche le **code d'accès à 6 chiffres**.
+2. **Sur l'autre PC**, ouvre l'app. Au bout de quelques secondes, l'écran de connexion affiche « PC de jeu trouvé » et le nom du PC : clique dessus.
+   Inutile de remplir l'adresse et la phrase de passe en dessous, elles servent à la connexion directe au jeu.
+3. **Tape le code** à 6 chiffres, puis **Valider**. Le tableau de bord s'affiche.
 
+<table><tr>
+<td><img src="docs/captures/pc-trouve.png" alt="Écran de connexion avec le PC de jeu trouvé" width="380"></td>
+<td><img src="docs/captures/code-pc.png" alt="Saisie du code d'accès" width="380"></td>
+</tr><tr>
+<td align="center">Étape 2 : le PC de jeu est trouvé</td><td align="center">Étape 3 : le code</td>
+</tr></table>
+
+**Reconnexion :** aux lancements suivants, le second PC se reconnecte seul (si « Se souvenir » est coché), même si l'adresse du PC de jeu a changé.
+Si le code a été changé avec **Nouveau**, il redemande le code.
+
+**Le PC de jeu n'apparaît pas ?**
+- Vérifie que l'app y est ouverte, en 1.4.0 ou plus, avec le partage actif, et que les deux PC sont sur le même réseau.
+- Un pare-feu, un VPN ou un Wi-Fi « invité » peut bloquer la recherche (port UDP 8420). Clique sur « Il n'apparaît pas ? Entrer son adresse » et
+  tape celle affichée dans **Partage**, par exemple `192.168.1.20:8420`.
+
+**Bon à savoir :**
 - Rien à régler dans le jeu, et pas de phrase de passe à recopier sur le second PC.
-- Il n'apparaît pas ? Un pare-feu, un VPN ou un Wi-Fi « invité » peut bloquer la recherche : clique sur « Entrer son adresse » et tape
-  celle affichée dans **Partage**. La recherche utilise le port UDP 8420.
 - Quand le partage est actif, le PC de jeu donne son nom Windows aux appareils du réseau qui le cherchent, jamais le code ni la télémétrie.
   Partage désactivé, il ne répond pas.
 

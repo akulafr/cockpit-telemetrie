@@ -17,6 +17,18 @@ from the program, so it cannot trigger anything.
 > This project is unofficial and independent. It is neither endorsed nor supported by Roberts Space Industries
 > or Cloud Imperium Games.
 
+## Quick start
+
+1. **Download the app**: the zip from the latest [Release](https://github.com/akulafr/cockpit-telemetrie/releases/latest), extract it, start the exe.
+   Details: [Get the exe](#2-get-the-exe).
+2. **Connect the app to the game**: click "Set up the game automatically…", check the game folder, then **Apply**. Restart the game if it was already running.
+   The app connects by itself. Details, and how to do it by hand: [Enable telemetry in the game](#1-enable-telemetry-in-the-game).
+3. **To show it elsewhere** (optional), turn on **Share** in the app on the gaming PC, then:
+   - phone or tablet: scan the QR code. See [Sharing to a phone or tablet](#sharing-to-a-phone-or-tablet-local-network);
+   - another PC: open the app there, click "Gaming PC found" and type the code. See [On a second PC](#on-a-second-pc).
+
+To see the interface without the game: **Demo mode**, on the connection screen.
+
 ## What it shows
 
 | Panel | Content |
@@ -81,10 +93,12 @@ and ground locations when you zoom in. The map follows your position and switche
 **No radar and no planned route:** the game does not send this data in this version of the API. The map above is built separately,
 from the positions of the locations.
 
-**Ground vehicles: no driving telemetry yet.** At the wheel, the game only sends your seat, your role and, depending on the
+### Ground vehicles
+
+**No driving telemetry yet.** At the wheel, the game only sends your seat, your role and, depending on the
 vehicle, the mode and weapons. It does not send speed, heading, hull, power or shields, so the app cannot show them.
 Observed in game on December 24, 2026 with the Auxilia and the Greycat MDC; gravlev vehicles have not been tested.
-The SDK has fields for this data, so it could come with a game update.
+The SDK has fields for this data, so it could come with a game update: the app would then show it in a Vehicle panel.
 
 ## 1. Enable telemetry in the game
 
@@ -93,6 +107,8 @@ The SDK has fields for this data, so it could come with a game update.
 **Easiest way:** in the app, click **Game** (or "Set up the game automatically…" on the connection screen).
 The app looks for the game folder (the one that contains `Data.p4k`, for example `…\StarCitizen\LIVE`), or you
 choose it with **Browse…**, then **Apply** writes the settings to `user.cfg`:
+
+<img src="docs/captures/en/reglage-jeu.png" alt="Game setup window" width="480">
 
 - `server.game.telemetry.enabled = 1` (telemetry enabled);
 - optionally, a **passphrase set by the app** (`server.game.telemetry.passphrase`): the app knows it
@@ -158,14 +174,14 @@ Windows SmartScreen may warn that the exe is not signed: "More info" > "Run anyw
 - **Auto** (on by default): on foot, Ship is hidden; it comes back when you board a ship
   (the game only sends the vehicle you control: as a passenger, it may stay hidden). Dotted = hidden automatically.
 - **Ground vehicles** (rovers, tanks, gravlevs): the vehicle is recognized from its seat and its symbol and name are shown under Character,
-  without the exact variant (“Anvil HM6” for Ballista, Centurion, Spartan and Auxilia). If the game also sends its status, a Vehicle panel shows the data received. Checked in game
-  on December 24, 2026 (Auxilia and MDC): it does not send it, so no speed, heading, hull or shields.
+  without the exact variant (“Anvil HM6” for Ballista, Centurion, Spartan and Auxilia).
+  For speed, hull and the rest, see [Ground vehicles](#ground-vehicles).
 - **Ship / Nav / Char / Map**: hide or show a panel by hand (takes priority over Auto). The map takes the freed space.
 - **Language**: English or French. The app follows the Windows language (the phone's language on the shared page): French if it is
   French, English otherwise. The **EN** / **FR** button at the top switches language, and the choice is remembered separately on each device.
   Location names and texts sent by the game (missions, seats) stay in the game's language.
 - **Demo mode** (connection screen): fictional data, to see the interface without the game.
-- Another port or another PC: `Cockpit-telemetrie.exe --endpoint 192.168.1.20:2942`. For another PC, first enable
+- Another port, or another PC without using [sharing](#on-a-second-pc) (advanced): `Cockpit-telemetrie.exe --endpoint 192.168.1.20:2942`. For another PC, first enable
   **Local Services Access > External** in the game. The connection is not encrypted: keep it to your local network.
 
 ## Sharing to a phone or tablet (local network)
@@ -186,15 +202,31 @@ Click **Share** in the top bar, then tick "Share on the local network".
 
 ### On a second PC
 
-From 1.4.0 on, the app on another PC finds the gaming PC by itself. Both PCs need that version.
+From 1.4.0 on, the app on another PC finds the gaming PC by itself. Both PCs need that version and must be on the same network.
 
-1. On the gaming PC, turn on **Share** (above).
-2. On the other PC, open the app: the connection screen shows "Gaming PC found". Click it and type the 6-digit code.
-3. On later launches it reconnects by itself (if "Remember" is ticked), even if the gaming PC's address has changed.
+1. **On the gaming PC**, open the app, click **Share** and tick "Share on the local network". If Windows asks, allow the app
+   on **private networks**. Keep the app open: the window shows the **6-digit access code**.
+2. **On the other PC**, open the app. After a few seconds, the connection screen shows "Gaming PC found" and the PC's name: click it.
+   No need to fill in the address and passphrase below it, they are for connecting directly to the game.
+3. **Type the 6-digit code**, then **OK**. The dashboard appears.
 
+<table><tr>
+<td><img src="docs/captures/en/pc-trouve.png" alt="Connection screen with the gaming PC found" width="380"></td>
+<td><img src="docs/captures/en/code-pc.png" alt="Entering the access code" width="380"></td>
+</tr><tr>
+<td align="center">Step 2: the gaming PC is found</td><td align="center">Step 3: the code</td>
+</tr></table>
+
+**Reconnecting:** on later launches, the second PC reconnects by itself (if "Remember" is ticked), even if the gaming PC's address has changed.
+If the code was changed with **New**, it asks for the code again.
+
+**The gaming PC does not show up?**
+- Check that the app is open there, in version 1.4.0 or later, with sharing on, and that both PCs are on the same network.
+- A firewall, a VPN or a guest Wi-Fi can block the search (UDP port 8420). Click "Not showing up? Enter its address" and
+  type the one shown under **Share**, for example `192.168.1.20:8420`.
+
+**Good to know:**
 - Nothing to set in the game, and no passphrase to copy to the second PC.
-- Not showing up? A firewall, a VPN or a guest Wi-Fi can block the search: click "Enter its address" and type
-  the one shown under **Share**. The search uses UDP port 8420.
 - While sharing is on, the gaming PC gives its Windows name to devices on the network that look for it, never the code or the telemetry.
   With sharing off, it does not answer.
 
