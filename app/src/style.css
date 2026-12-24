@@ -468,3 +468,4 @@ label.check small { color: var(--n1); font-size: 13px; }
 .topinfo .court { display: none; }
 @media (max-width: 1150px) { .topbar { gap: 10px; } #top-game, .topinfo .long { display: none; } .topbar .topinfo#top-perf { display: block; flex: none; } .topinfo .court { display: inline; } }
 @media (max-width: 480px) { .topbar { gap: 7px; } .brand { font-size: 17px; letter-spacing: 0.04em; } .topbar .ghost { padding-inline: 10px; } }
+@media (max-width: 480px) { #srv { width: max-content; max-width: calc(100vw - 16px); } }
