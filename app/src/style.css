@@ -422,6 +422,8 @@ label.check small { color: var(--n1); font-size: 13px; }
 .clip .stack > .inner > .panel { flex: none; overflow: visible; }
 .cells.mini { margin: 0; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 
+.cells.env { margin: 5px 0 0; }
+
 /* ── Armes */
 .armtop { display: flex; align-items: baseline; gap: 8px; }
 .armtop b { font-size: 34px; line-height: 1; color: var(--dim); font-variant-numeric: tabular-nums; white-space: nowrap; }

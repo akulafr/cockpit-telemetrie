@@ -243,6 +243,7 @@ function buildPanels(): void {
     <h2>${t("Personnage")} <small class="tag" data-k="act.loco">${DASH}</small></h2>
     <div class="empty" data-k="act.empty">${t("Personnage absent")}</div>
     <div class="cells mini" data-k="mini" hidden>${cell("mini.temp", "Temp. corporelle")}${cell("mini.hunger", "Faim")}${cell("mini.thirst", "Soif")}${cell("mini.health", "Santé")}${cell("mini.oxygen", "Oxygène")}</div>
+    <div class="cells two env" data-k="env" hidden>${cell("env.air", "Atmosphère")}${cell("env.temp", "Temp. extérieure")}${cell("env.press", "Pression")}${cell("env.rad", "Radiations")}</div>
     <div class="body" data-k="act.body" hidden>
       <div class="who">
         <div><b data-k="act.name">${DASH}</b><span>${t("Solde")}</span></div>
@@ -537,11 +538,19 @@ function render(f: TelemetryFrame): void {
   // Aux commandes d'un vaisseau armé, ou d'une moto volante armée : température, faim et soif seulement, pour laisser la place aux armes.
   // Santé et oxygène ne reviennent que s'ils baissent.
   const mini = f.has_actor && aboard.mini;
+  const moto = mini && kind === "gravlev"; // pilote exposé : oxygène et environnement en plus
   show("act.empty", !f.has_actor); show("act.body", f.has_actor && !mini); show("mini", mini);
   renderArmes(f.weapons, mini);
   if (mini) for (const [k, id] of [["mini.temp", "body_temp"], ["mini.hunger", "hunger"], ["mini.thirst", "thirst"], ["mini.health", "health"], ["mini.oxygen", "oxygen"]]) {
     text(k, ft(id)); state(k, fl(id));
-    if (id === "health" || id === "oxygen") show(`${k}.c`, !!fl(id));
+    if (id === "health" || id === "oxygen") show(`${k}.c`, !!fl(id) || (moto && id === "oxygen" && !!F[id]));
+  }
+  show("env", moto);
+  if (moto) {
+    // Un champ que le jeu n'envoie pas est masqué.
+    const ok = act.environment?.breathable_atmosphere;
+    show("env.air.c", ok != null); text("env.air", t(ok ? "Respirable" : "Dangereuse")); state("env.air", ok ? "good" : "warning");
+    for (const [k, id] of [["env.temp", "ext_temp"], ["env.press", "pressure"], ["env.rad", "ambient_radiation"]]) { show(`${k}.c`, !!F[id]); text(k, ft(id)); state(k, fl(id)); }
   }
   text("act.loco", f.has_actor ? tr("loco", act.state.locomotion) : DASH);
   if (f.has_actor) {
