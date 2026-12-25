@@ -167,13 +167,14 @@ const KIND_RANK: Record<Kind, number> = { city: 0, station: 1, outpost: 2, moon:
 export interface Fix { sys: SysId; ent: Ent | null; approx: boolean; }
 
 /** Numéros des astres dans les identifiants du jeu ("Stanton2b" = Daymar). */
-const BODY_CODES: Record<string, string> = {
+export const BODY_CODES: Record<string, string> = {
   stanton1: "Hurston", stanton1a: "Arial", stanton1b: "Aberdeen", stanton1c: "Magda", stanton1d: "Ita",
   stanton2: "Crusader", stanton2a: "Cellin", stanton2b: "Daymar", stanton2c: "Yela",
   stanton3: "ArcCorp", stanton3a: "Lyria", stanton3b: "Wala",
   stanton4: "microTech", stanton4a: "Calliope", stanton4b: "Clio", stanton4c: "Euterpe",
   pyro1: "Pyro I", pyro2: "Monox", pyro3: "Bloom", pyro4: "Pyro IV", pyro5: "Pyro V", pyro6: "Terminus",
   pyro5a: "Ignis", pyro5b: "Vatra", pyro5c: "Adir", pyro5d: "Fairo", pyro5e: "Fuego", pyro5f: "Vuur",
+  nyx1: "Nyx I", nyx2: "Nyx II", nyx3: "Nyx III",
 };
 
 /** Système nommé dans un texte du jeu : "Stanton", "Stanton System", "Système Pyro", "PyroSolarSystem", "Nyx_…". */

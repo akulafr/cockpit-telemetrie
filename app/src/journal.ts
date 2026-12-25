@@ -7,13 +7,13 @@ import { icon, type Icon } from "./icons";
 import { locale, percent, t, type Key } from "./i18n";
 import type { TelemetryFrame } from "./types";
 
-type Kind = "money" | "place" | "jump" | "stop" | "dead" | "down" | "ship" | "contract" | "crime";
+type Kind = "money" | "place" | "jump" | "stop" | "dead" | "down" | "ship" | "contract" | "crime" | "blueprint";
 /** `n` : aUEC, secondes de saut, ou niveau CrimeStat ; `m` : mètres parcourus ; `fuel` : part du réservoir quantique. */
 interface Entry { at: number; k: Kind; s?: string; n?: number; m?: number; fuel?: number; }
 interface Session { start: number; end: number; first: number | null; last: number | null; log: Entry[]; }
 
 const KEY = "cockpit.journal", KEEP = 5, MAX_LOG = 400, GAP_MS = 60 * 60_000;
-const ICONS: Record<Kind, Icon> = { money: "coin", place: "pin", jump: "quantum", stop: "quantum", dead: "hit", down: "life", ship: "thruster", contract: "clock", crime: "star" };
+const ICONS: Record<Kind, Icon> = { money: "coin", place: "pin", jump: "quantum", stop: "quantum", dead: "hit", down: "life", ship: "thruster", contract: "clock", crime: "star", blueprint: "blueprint" };
 
 let sessions: Session[] = (() => { const v = stored(KEY).sessions; return Array.isArray(v) ? (v as Session[]) : []; })();
 let view = 0, demo = false, dirty = false, savedAt = 0;
@@ -79,6 +79,20 @@ export function noteJournal(f: TelemetryFrame, isDemo: boolean): void {
 
   if (now - savedAt > (dirty ? 2000 : 30_000)) { save(now); draw(); }
 }
+/** Blueprints reçus, lus dans Game.log avec leur heure (gamelog.ts) : ceux d'avant la session sont ignorés. */
+const seen = new Set<string>();
+export function noteBlueprints(list: { at: string; name: string }[]): void {
+  const s = sessions[0];
+  if (demo || !s) return;
+  for (const { at: iso, name } of list) {
+    const at = Date.parse(iso), key = `${iso} ${name}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (!(at >= s.start) || s.log.some((e) => e.k === "blueprint" && e.at === at && e.s === name)) continue;
+    push({ at, k: "blueprint", s: name });
+    s.log.sort((a, b) => a.at - b.at); // reçu pendant que l'app était fermée : à sa place dans l'ordre
+  }
+}
 function save(now: number): void { if (demo || !sessions.length) return; savedAt = now; dirty = false; store(KEY, { sessions }); }
 function reset(): void { place = placeNew = ship = contract = ""; crime = null; dead = false; jump = null; bank = null; view = 0; }
 
@@ -97,6 +111,7 @@ function line(e: Entry): [string, string, string] { // texte, détail à droite,
     case "down": return [t("À terre"), "", "bad"];
     case "ship": return [t("À bord : {0}", e.s!), "", ""];
     case "contract": return [t("Mission suivie : {0}", e.s!), "", ""];
+    case "blueprint": return [t("Blueprint reçu : {0}", e.s!), "", "on"];
     case "crime": return [`CrimeStat ${e.n}`, "", e.n ? "bad" : "on"];
   }
 }
@@ -150,5 +165,5 @@ function demoSession(): Session {
     { at: at(118), k: "contract", s: t("Livraison : composants médicaux") }, { at: at(112), k: "jump", s: "Crusader", n: 262, m: 38.4e9, fuel: 0.19 },
     { at: at(107), k: "place", s: "Crusader › Orison" }, { at: at(88), k: "money", n: 46_500 }, { at: at(71), k: "stop", s: "Daymar", n: 21, m: 0.9e9, fuel: 0.02 },
     { at: at(63), k: "crime", n: 1 }, { at: at(58), k: "dead" }, { at: at(41), k: "crime", n: 0 }, { at: at(30), k: "ship", s: "Cutlass Black" },
-    { at: at(26), k: "money", n: -7_150 }, { at: at(9), k: "money", n: 21_750 } ] };
+    { at: at(26), k: "money", n: -7_150 }, { at: at(10), k: "blueprint", s: "Deadbolt IV Cannon" }, { at: at(9), k: "money", n: 21_750 } ] };
 }

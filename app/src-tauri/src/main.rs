@@ -9,6 +9,7 @@
 mod actions;
 mod catalog;
 mod gamecfg;
+mod gamelog;
 mod grpc;
 mod lan;
 mod lang;
@@ -215,6 +216,13 @@ fn game_cfg_write(dir: String, changes: Vec<gamecfg::CfgChange>) -> Result<gamec
     gamecfg::write(&dir, &changes)
 }
 
+/// Destination choisie sur la carte du jeu et blueprints reçus, lus dans Game.log (lecture seule).
+#[tauri::command]
+async fn gamelog_read(log: tauri::State<'_, gamelog::Shared>, dir: String) -> Result<gamelog::Reading, String> {
+    let log = log.inner().clone();
+    tokio::task::spawn_blocking(move || gamelog::read(&log, &dir)).await.map_err(|e| e.to_string())
+}
+
 // ── Mise à jour automatique ──
 
 /// Version plus récente disponible, sinon rien. Seul l'exe Windows publié se met à jour.
@@ -289,9 +297,10 @@ fn main() {
         .manage(actions::Enabled::default())
         .manage(AutoConnect(parse_autoconnect()))
         .manage(relay::SharedRelay::default())
+        .manage(gamelog::Shared::default())
         .manage(maj::Pending::default())
         .manage(maj::Renamed::default())
-        .invoke_handler(tauri::generate_handler![connect, disconnect, get_latest_frame, commands_enable, command_send, commands_list, position_read, open_repo, toggle_console, get_autoconnect, get_field_catalog, share_start, share_stop, share_status, share_new_code, lan_find, lan_get, game_detect, game_cfg_read, game_cfg_write, maj_check, maj_install, maj_restart, set_lang])
+        .invoke_handler(tauri::generate_handler![connect, disconnect, get_latest_frame, commands_enable, command_send, commands_list, position_read, open_repo, toggle_console, get_autoconnect, get_field_catalog, share_start, share_stop, share_status, share_new_code, lan_find, lan_get, game_detect, game_cfg_read, game_cfg_write, gamelog_read, maj_check, maj_install, maj_restart, set_lang])
         .setup(|app| {
             // Titre de la fenêtre suivi de la version réelle, par exemple « STARPIT télémétrie v1.0.0 ».
             if let Some(window) = app.get_webview_window("main") {
