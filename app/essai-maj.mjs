@@ -1,6 +1,6 @@
 // Essai de bout en bout de la mise à jour automatique, sous Windows, avec le vrai exe et une fausse page de Release.
 // Lancé par GitHub Actions (« Run workflow », case « Essayer la mise à jour automatique »).
-// Usage : node essai-maj.mjs <ancien exe> <exe 99.0.0> <zip contenant l'exe 99.0.0> <version de l'ancien exe>
+// Usage : node essai-maj.mjs <ancien exe> <exe 99.0.0> <zip contenant STARPIT-telemetrie-v99.0.0.exe> <version de l'ancien exe>
 // Les deux exe doivent être compilés avec COCKPIT_MAJ_API=http://127.0.0.1:8499/latest.
 import { createServer } from "node:http";
 import { createHash } from "node:crypto";
@@ -22,7 +22,7 @@ const server = createServer((req, res) => {
   checks++;
   if (answer) res.end(JSON.stringify(answer));
 });
-const release = (tag, digest = zipSha, name = "Cockpit-telemetrie.zip") =>
+const release = (tag, digest = zipSha, name = `STARPIT-telemetrie-${tag}.zip`) =>
   ({ tag_name: tag, assets: [{ name, browser_download_url: `http://127.0.0.1:${PORT}/zip`, digest: `sha256:${digest}` }] });
 
 let IMAGE = "cockpit-essai.exe";
@@ -79,12 +79,12 @@ await scenario("Téléchargement abîmé", release("v99.0.0", "0".repeat(64)), u
 await scenario("Nouvelle version", release("v99.0.0"), updated);
 /** Exe téléchargé, avec sa version dans le nom : le numéro suit la version et la nouvelle app démarre sous ce nom. */
 const renamed = async (exe, dir) => {
-  IMAGE = "Cockpit-telemetrie-v99.0.0.exe";
+  IMAGE = "STARPIT-telemetrie-v99.0.0.exe";
   await updated(join(dir, IMAGE), dir);
   expect("l'exe au nom périmé a disparu", !existsSync(exe) && readdirSync(dir).sort().join() === `${IMAGE},licences`);
 };
-await scenario("Nouvelle version, exe avec sa version dans le nom", release("v99.0.0"), renamed, `Cockpit-telemetrie-v${OLD_VERSION}.exe`);
-await scenario("Release mal numérotée (99.0.1 contenant la 99.0.0)", release("v99.0.1"), updated);
+await scenario("Nouvelle version, exe avec sa version dans le nom", release("v99.0.0"), renamed, `STARPIT-telemetrie-v${OLD_VERSION}.exe`);
+await scenario("Release mal numérotée (99.0.1 contenant la 99.0.0)", release("v99.0.1"), unchanged(true));
 
 server.closeAllConnections(); server.close();
 console.log(failed ? `${failed} vérification(s) en échec` : "Tout est bon");

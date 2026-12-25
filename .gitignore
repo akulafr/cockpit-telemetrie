@@ -3,4 +3,5 @@ node_modules/
 app/dist/
 outils/
 Cockpit-telemetrie*.exe
+STARPIT-telemetrie*.exe
 app/src/public/licences.txt
