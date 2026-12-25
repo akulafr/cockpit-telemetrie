@@ -224,7 +224,7 @@ function buildPanels(): void {
         <div class="icos">${icons(POWER, "pwr")}${icons(LUMIERES, "shp")}</div>
         <div class="doorline" data-k="shp.doors.c"><div class="cell doors"><span>${t("Portes")}</span><b data-k="shp.doors">${DASH}</b><b class="lockt" data-k="shp.doors.lock"></b></div>
           <button type="button" class="sys" data-k="cmd.doors" data-name="${t("Portes")}" aria-label="${t("Portes")}" hidden></button>
-          <button type="button" class="sys" data-k="cmd.ports" data-name="${t("Ports d'armes")}" data-state="${t("état non donné par le jeu")}" aria-label="${t("Ports d'armes")} : ${t("verrouiller ou déverrouiller")}" hidden>${icon("port")}</button></div></div>
+          <button type="button" class="sys" data-k="cmd.ports" data-name="${t("Ports d'armes")}" aria-label="${t("Ports d'armes")}" hidden>${icon("port")}</button></div></div>
       </div>
     </div>
     </div>

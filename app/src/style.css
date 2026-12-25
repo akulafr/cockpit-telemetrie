@@ -23,7 +23,7 @@
   /* Carte */
   --station: #7fd8ff; --warn-soft: #ffcf8a; --poi: #ff8fa3; --old: #f0dc84; --city: #5ee38a; --city-soft: #8ff0b0; --jump: #c8a0ff; --jump-soft: #cdb4ff;
   /* États des boutons de portes, voulus jaune et rouge dans tous les thèmes */
-  --door-open: #ffd83d;
+  --door-open: #ffd83d; --door-unlocked: #e23b3b;
   /* Teintes que seul le thème clair change */
   --strong: #fff; --on-acc: #04121b; --bar: rgba(4, 10, 16, 0.85); --gap: rgba(5, 9, 14, 0.9); --sunk: #070d13; --hub: rgba(4, 12, 20, 0.85); --letter: #e6f6ff;
   --track: rgba(var(--acc-rgb), 0.1); --star-off: #2d3e4b; --unoff: #6f8799; --demo: #b58cff; --compass: #cdeeff; --compass2: rgba(160, 200, 225, 0.7);
@@ -522,6 +522,7 @@ label.check small { color: var(--n1); font-size: 13px; }
 .doorline [data-cmd] { color: var(--cyan); }
 .doorline [data-s="open"] { color: #1b1200; background: var(--door-open); border-color: var(--door-open); }
 .doorline [data-s="closed"] { color: var(--green); background: rgba(var(--ok-rgb), 0.08); }
+.doorline [data-s="unlocked"] { color: #fff; background: var(--door-unlocked); border-color: var(--door-unlocked); }
 /* Quand les boutons sont là, la place leur va : l'état des verrous n'est écrit que sans eux */
 .doorline:has([data-k="cmd.doors"]:not([hidden])) .lockt { display: none; }
 [data-cmd="wait"] { opacity: 0.45; cursor: progress; }

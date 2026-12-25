@@ -60,7 +60,8 @@ The map background is a separate setting for each system (Stanton, Pyro, Nyx). Y
 
 In the app on the gaming PC, clicking an indicator acts in the game: lights, weapons, engines, shields, power plant, quantum drive,
 landing gear, VTOL, SCM / NAV mode and flight aids (IFCS). Next to the doors, one button opens and closes the doors, and another
-locks or unlocks the weapon ports, whose state the game does not give. A tooltip says what the click will do.
+locks or unlocks the weapon ports. The game does not give their state: green (locked) and red (unlocked) are estimated from your
+last click, and wrong if you change them with your joystick or on board. A tooltip says what the click will do.
 
 - **Turn it on in the game**: Options > Comms, "Game Telemetry Actions", or the "Enable commands" box in the app's
   [game setup](#1-enable-telemetry-in-the-game).
@@ -70,7 +71,7 @@ locks or unlocks the weapon ports, whose state the game does not give. A tooltip
 - Nothing is sent if the game data is late or the state is unknown, and the app never sends a command again by itself.
 - The phone and the second PC remain read-only.
 
-**Confirmed in the game:** the lights, the weapon ports and VTOL. The other commands have not all been confirmed in the game yet.
+**Confirmed in the game:** the lights and VTOL. The other commands have not all been confirmed in the game yet.
 
 **Alerts:** a frame turns red when something runs low: fuel, shields, food or water. A low hull turns its bar and the silhouette red.
 The thresholds can be set in **Options**, and so can the unit for long distances: gigametres (Gm, default, as in the game) or kilometres ("45.2M km" for 45.2 million km).

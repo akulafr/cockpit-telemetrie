@@ -60,7 +60,8 @@ Le fond de la carte se choisit à part, pour chaque système (Stanton, Pyro, Nyx
 
 Dans l'app du PC de jeu, un clic sur un voyant agit dans le jeu : lumières, armes, moteurs, boucliers, centrale, moteur quantique,
 train, VTOL, mode SCM / NAV et aides au pilotage (IFCS). À droite des portes, un bouton ouvre et ferme les portes, et un autre
-verrouille ou déverrouille les ports d'armes, dont le jeu ne donne pas l'état. Une bulle dit ce que fera le clic.
+verrouille ou déverrouille les ports d'armes. Le jeu ne donne pas leur état : le vert (verrouillés) et le rouge (déverrouillés) sont
+estimés d'après ton dernier clic, et faux si tu les changes au joystick ou à bord. Une bulle dit ce que fera le clic.
 
 - **À activer dans le jeu** : Options > Comms, « Game Telemetry Actions », ou la case « Autoriser les commandes » dans la
   [configuration du jeu](#1-activer-la-télémétrie-dans-le-jeu) de l'app.
@@ -70,7 +71,7 @@ verrouille ou déverrouille les ports d'armes, dont le jeu ne donne pas l'état.
 - Rien ne part si les données du jeu sont en retard ou si l'état est inconnu, et l'app ne renvoie jamais une commande d'elle-même.
 - Le téléphone et le second PC restent en lecture seule.
 
-**Confirmé en jeu :** les lumières, les ports d'armes et le VTOL. Les autres commandes n'ont pas encore été toutes confirmées en jeu.
+**Confirmé en jeu :** les lumières et le VTOL. Les autres commandes n'ont pas encore été toutes confirmées en jeu.
 
 **Alertes :** un cadre passe en rouge quand quelque chose manque : carburant, boucliers, faim ou soif. Une coque basse met en rouge sa barre et la silhouette.
 Les seuils se règlent dans **Options**, tout comme l'unité des grandes distances : gigamètres (Gm, par défaut, comme dans le jeu) ou kilomètres (« 45,2 M km » pour 45,2 millions de km).
