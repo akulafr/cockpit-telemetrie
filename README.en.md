@@ -73,7 +73,7 @@ locks or unlocks the weapon ports, whose state the game does not give. A tooltip
 **Confirmed in the game:** the lights, the weapon ports and VTOL. The other commands have not all been confirmed in the game yet.
 
 **Alerts:** a frame turns red when something runs low: fuel, shields, food or water. A low hull turns its bar and the silhouette red.
-The thresholds can be set in **Options**.
+The thresholds can be set in **Options**, and so can the unit for long distances: gigametres (Gm, default, as in the game) or kilometres ("45.2M km" for 45.2 million km).
 
 **Session log** (button left of the gear): income, spending, quantum jumps, locations, ships, deaths and CrimeStat, with the session's balance.
 The app builds it while it is open, even minimized, and keeps the latest sessions on the device. The game does not say why your balance changes.

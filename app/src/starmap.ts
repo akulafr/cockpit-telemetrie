@@ -6,6 +6,7 @@
 // La télémétrie ne donne que des noms de lieux : la position du joueur est donc celle du lieu reconnu
 // (approximative pour une planète ou une lune), et estimée le long de la trajectoire en saut quantique.
 
+import { distance } from "./distance";
 import { fond, fondCarte, pal } from "./theme";
 import { bodyTexture, paintTextures } from "./planets";
 import { relativePosition, toMapFrame } from "./position";
@@ -266,9 +267,7 @@ function placeName(e: Ent): string {
 }
 
 function fmtDist(km: number): string {
-  if (km < 1000) return `${Math.round(km).toLocaleString(locale())} km`;
-  if (km < 1e6) return `${(km / 1000).toLocaleString(locale(), { maximumFractionDigits: 1 })} Mm`;
-  return `${(km / 1e6).toLocaleString(locale(), { maximumFractionDigits: 2 })} Gm`;
+  return km < 1000 ? `${Math.round(km).toLocaleString(locale())} km` : distance(km * 1000);
 }
 
 /** Réponse du programme à « Ma position » : coordonnées de /showlocation, en mètres. */

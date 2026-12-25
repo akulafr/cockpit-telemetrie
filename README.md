@@ -73,7 +73,7 @@ verrouille ou déverrouille les ports d'armes, dont le jeu ne donne pas l'état.
 **Confirmé en jeu :** les lumières, les ports d'armes et le VTOL. Les autres commandes n'ont pas encore été toutes confirmées en jeu.
 
 **Alertes :** un cadre passe en rouge quand quelque chose manque : carburant, boucliers, faim ou soif. Une coque basse met en rouge sa barre et la silhouette.
-Les seuils se règlent dans **Options**.
+Les seuils se règlent dans **Options**, tout comme l'unité des grandes distances : gigamètres (Gm, par défaut, comme dans le jeu) ou kilomètres (« 45,2 M km » pour 45,2 millions de km).
 
 **Journal de session** (bouton à gauche de l'engrenage) : gains, dépenses, sauts quantiques, lieux, vaisseaux, morts et CrimeStat, avec le bilan de la session.
 L'app le construit pendant qu'elle est ouverte, même fenêtre réduite, et garde les dernières sessions sur l'appareil. Le jeu n'indique pas la raison d'un gain ou d'une dépense.
