@@ -7,13 +7,13 @@ use std::sync::{Arc, MutexGuard, PoisonError};
 use tauri::{AppHandle, Emitter};
 use tokio::sync::Mutex;
 use tokio_util::sync::CancellationToken;
-use tonic::{Code, Status};
+use tonic::{Code, Status, Streaming};
 
 use sc_telemetry_client::{ContractLatch, Link, Passphrase};
 
 use crate::lang::tr;
 use crate::proto::game_telemetry_service_client::GameTelemetryServiceClient;
-use crate::proto::TelemetryStreamRequest;
+use crate::proto::{TelemetryStreamRequest, TelemetryStreamResponse};
 use crate::types::JsTelemetryFrame;
 
 type TelemetryClient = GameTelemetryServiceClient<Link>;
@@ -75,6 +75,13 @@ pub fn lock_frame(latest_frame: &LatestFrame) -> MutexGuard<'_, Option<JsTelemet
     latest_frame.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// Lien vers le jeu, seulement tant qu'il envoie des trames.
+pub async fn live_link(client: &SharedGrpcClient, latest_frame: &LatestFrame) -> Option<Link> {
+    let guard = client.lock().await;
+    let live = lock_frame(latest_frame).is_some();
+    guard.link.clone().filter(|_| live)
+}
+
 async fn stop_stream(client: &mut GrpcClient) {
     client.cancel_token.cancel();
     if let Some(h) = client.handle.take() {
@@ -131,7 +138,7 @@ async fn stream_task(
     eprintln!("[grpc] Emitted telemetry-connected");
 
     eprintln!("[grpc] Opening telemetry stream");
-    let mut stream = tokio::select! {
+    let stream = tokio::select! {
         _ = token.cancelled() => {
             eprintln!("[grpc] Cancelled before stream opened");
             return;
@@ -147,15 +154,29 @@ async fn stream_task(
         }
     };
 
+    if let Some(end) = read_frames(stream, &token, &latest_frame).await {
+        let _ = app.emit("telemetry-disconnected", end);
+    }
+}
+
+/// Stores each frame until the stream ends. Returns why it ended, or None when cancelled.
+///
+/// The last frame is dropped when the stream ends, so the relay never serves it as current.
+/// This cannot erase a newer stream's frame: connect() waits for this task before it starts another.
+async fn read_frames(
+    mut stream: Streaming<TelemetryStreamResponse>,
+    token: &CancellationToken,
+    latest_frame: &LatestFrame,
+) -> Option<JsStreamEnd> {
     let mut frame_count: u64 = 0;
     // One latch per stream, so that a reconnect starts without a contract.
     let mut contracts = ContractLatch::default();
 
-    loop {
+    let end = loop {
         tokio::select! {
             _ = token.cancelled() => {
                 eprintln!("[grpc] Stream cancelled");
-                break;
+                break None;
             }
             // Cancel-safe: Streaming::message() keeps partial data in the stream, not in the future.
             msg = stream.message() => {
@@ -164,7 +185,7 @@ async fn stream_task(
                         frame_count += 1;
                         contracts.absorb(&frame);
                         let frame = JsTelemetryFrame::from_response(frame, contracts.current());
-                        *lock_frame(&latest_frame) = Some(frame);
+                        *lock_frame(latest_frame) = Some(frame);
 
                         if frame_count <= 3 || frame_count.is_multiple_of(1000) {
                             eprintln!("[grpc] Stored frame {}", frame_count);
@@ -172,18 +193,18 @@ async fn stream_task(
                     }
                     Ok(None) => {
                         eprintln!("[grpc] Stream ended (server closed)");
-                        let _ = app.emit("telemetry-disconnected", JsStreamEnd { reason: "closed", message: None });
-                        break;
+                        break Some(JsStreamEnd { reason: "closed", message: None });
                     }
                     Err(e) => {
                         eprintln!("[grpc] Stream error: {}", e);
-                        let _ = app.emit("telemetry-disconnected", JsStreamEnd::from_status(&e));
-                        break;
+                        break Some(JsStreamEnd::from_status(&e));
                     }
                 }
             }
         }
-    }
+    };
+    *lock_frame(latest_frame) = None;
+    end
 }
 
 pub async fn disconnect(client: &SharedGrpcClient, latest_frame: &LatestFrame) {
@@ -193,4 +214,40 @@ pub async fn disconnect(client: &SharedGrpcClient, latest_frame: &LatestFrame) {
     guard.link = None;
     *lock_frame(latest_frame) = None;
     eprintln!("[grpc] Disconnected");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sc_telemetry_mock::{sample_frames, AfterFrames, MockServer};
+    use std::time::Duration;
+
+    /// Lit le faux serveur jusqu'à la fin du flux. Renvoie la raison, et si une trame a bien été disponible avant.
+    async fn read_until_end(after: AfterFrames) -> (&'static str, bool, LatestFrame) {
+        let mock = MockServer::builder().frames(sample_frames(5)).interval(Duration::from_millis(50)).after_frames(after).start().await;
+        let link = sc_telemetry_client::connect(&mock.addr().to_string(), None).await.unwrap();
+        let stream = telemetry_client(&link).telemetry_stream(TelemetryStreamRequest {}).await.unwrap().into_inner();
+        let (latest, token) = (LatestFrame::default(), CancellationToken::new());
+        let mut seen = false;
+        let watch = async {
+            loop {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+                seen |= lock_frame(&latest).is_some();
+            }
+        };
+        let end = tokio::select! {
+            end = read_frames(stream, &token, &latest) => end.expect("fin sans annulation"),
+            () = watch => unreachable!(),
+        };
+        (end.reason, seen, latest)
+    }
+
+    #[tokio::test]
+    async fn last_frame_is_dropped_when_the_stream_ends() {
+        for (after, want) in [(AfterFrames::EndStream, "closed"), (AfterFrames::Abort { code: Code::Unavailable, message: "coupure".into() }, "error")] {
+            let (reason, seen, latest) = read_until_end(after).await;
+            assert_eq!((reason, seen), (want, true));
+            assert!(lock_frame(&latest).is_none(), "trame encore lisible après la fin du flux ({want})");
+        }
+    }
 }

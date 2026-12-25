@@ -6,7 +6,10 @@
 // La télémétrie ne donne que des noms de lieux : la position du joueur est donc celle du lieu reconnu
 // (approximative pour une planète ou une lune), et estimée le long de la trajectoire en saut quantique.
 
+import { distance } from "./distance";
+import { fond, fondCarte, pal } from "./theme";
 import { bodyTexture, paintTextures } from "./planets";
+import { relativePosition, toMapFrame } from "./position";
 import { OLD_POIS } from "./releves2022";
 import { locale, t, tAny, type Key } from "./i18n";
 
@@ -25,8 +28,8 @@ interface Cache { at: number; ents: Ent[]; }
 
 export const SYSTEMS = [
   { id: "stanton", name: "Stanton", star: "#fff1c9", glow: "255, 214, 140", tint: ["#0b1c2e", "#06101a"] },
-  { id: "pyro", name: "Pyro", star: "#ffb27a", glow: "255, 120, 60", tint: ["#2a0e0a", "#0e0607"] },
-  { id: "nyx", name: "Nyx", star: "#e4f0ff", glow: "170, 200, 255", tint: ["#1a1030", "#08060f"] },
+  { id: "pyro", name: "Pyro", star: "#ffb27a", glow: "255, 120, 60", tint: ["#33260a", "#110c05"] },
+  { id: "nyx", name: "Nyx", star: "#e4f0ff", glow: "170, 200, 255", tint: ["#121a3c", "#080b1a"] },
 ] as const;
 type SysId = (typeof SYSTEMS)[number]["id"];
 
@@ -264,10 +267,13 @@ function placeName(e: Ent): string {
 }
 
 function fmtDist(km: number): string {
-  if (km < 1000) return `${Math.round(km).toLocaleString(locale())} km`;
-  if (km < 1e6) return `${(km / 1000).toLocaleString(locale(), { maximumFractionDigits: 1 })} Mm`;
-  return `${(km / 1e6).toLocaleString(locale(), { maximumFractionDigits: 2 })} Gm`;
+  return km < 1000 ? `${Math.round(km).toLocaleString(locale())} km` : distance(km * 1000);
 }
+
+/** Réponse du programme à « Ma position » : coordonnées de /showlocation, en mètres. */
+export type ReadPosition = { status: "ok"; metres: [number, number, number] } | { status: "no_position" | "busy" };
+interface Reading { metres: [number, number, number]; x: number; y: number; at: number; sys: SysId; } // x, y en km ; at : heure de l'import
+const GROUND: Kind[] = ["city", "outpost", "poi", "site", "old"];
 
 export class StarMap {
   private ents: Ent[] = [];
@@ -292,7 +298,7 @@ export class StarMap {
   private W = 0; private H = 0; private px = 1; // taille du canevas en pixels réels, pixels réels par px CSS
 
   constructor(private canvas: HTMLCanvasElement, private hud: HTMLElement,
-    private host: { toggleFull: () => boolean; isFull: () => boolean }) {
+    private host: { toggleFull: () => boolean; isFull: () => boolean; readPosition?: () => Promise<ReadPosition>; canRead: () => boolean }) {
     this.ctx = canvas.getContext("2d")!;
     this.buildHud();
     new ResizeObserver(() => this.resize()).observe(canvas);
@@ -301,6 +307,7 @@ export class StarMap {
     const tick = (t: number) => { requestAnimationFrame(tick); this.frame(t); };
     requestAnimationFrame(tick);
     this.load();
+    window.setInterval(() => { if (this.reading) this.syncHud(); }, 10_000); // âge de la position importée
   }
 
   // ── Chargement
@@ -368,6 +375,7 @@ export class StarMap {
     this.hud.innerHTML = `
       <div class="map-tabs">${SYSTEMS.map((s) => `<button class="map-tab" data-sys="${s.id}">${s.name}</button>`).join("")}</div>
       <div class="map-tools">
+        <button class="map-btn" data-act="read" title="${t("Tape /showlocation dans le chat du jeu, puis clique ici : l'app lit une fois le presse-papiers")}" aria-label="${t("Ma position")}" hidden>⌖<span> ${t("Ma position")}</span></button>
         <button class="map-btn" data-act="follow" title="${t("Centrer sur ta position et la suivre")}">${t("◎ Suivre")}</button>
         <button class="map-btn" data-act="fit" title="${t("Voir tout le système")}">${t("⤢ Système")}</button>
         <button class="map-btn" data-act="places" title="${t("Choisir les lieux affichés sur les planètes et les lunes")}">${t("Lieux ▾")}</button>
@@ -383,6 +391,7 @@ export class StarMap {
         <button class="map-btn" data-act="out" title="${t("Dézoomer (molette, ou touche −)")}">−</button>
       </div>
       <div class="map-pos"></div>
+      <div class="map-read" role="status" hidden><span></span><button class="map-x" data-act="unread" title="${t("Effacer")}" aria-label="${t("Effacer")}">×</button></div>
       <div class="map-local" hidden></div>
       <div class="map-card" hidden></div>
       <div class="map-foot"><span class="map-status"></span></div>`;
@@ -405,6 +414,8 @@ export class StarMap {
         if (this.playerSys && this.playerSys !== this.sys) this.showSystem(this.playerSys);
         this.centerOnPlayer();
       }
+      if (act === "read" && e.isTrusted) void this.importReading();
+      if (act === "unread") this.clearReading();
       if (act === "in") this.zoomCenter(3);
       if (act === "out") this.zoomCenter(1 / 3);
       if (act === "fit") { this.follow = false; this.fitSystem(); }
@@ -424,6 +435,10 @@ export class StarMap {
     this.hud.querySelector<HTMLElement>(".map-layers")!.hidden = !this.layersOpen;
     for (const b of this.hud.querySelectorAll<HTMLElement>("[data-layer]")) b.setAttribute("aria-pressed", String(this.layers[b.dataset.layer as Layer]));
     this.hud.querySelector<HTMLElement>('[data-act="full"]')!.dataset.s = this.host.isFull() ? "on" : "";
+    this.hud.querySelector<HTMLElement>('[data-act="read"]')!.hidden = !this.host.readPosition || !this.host.canRead();
+    const read = this.hud.querySelector<HTMLElement>(".map-read")!, line = this.readingText();
+    read.hidden = !line; read.classList.toggle("err", !!this.readError);
+    if (read.firstElementChild!.textContent !== line) read.firstElementChild!.textContent = line;
     const pos = this.hud.querySelector<HTMLElement>(".map-pos")!;
     if (pos.textContent !== this.posText) pos.textContent = this.posText;
     const card = this.hud.querySelector<HTMLElement>(".map-card")!;
@@ -438,10 +453,71 @@ export class StarMap {
       const html = `<button class="map-x" data-act="close">×</button>
         <b>${esc(placeName(e))}</b><span>${esc(tAny(e.t ?? KIND[e.k]))}${e.p && e.k !== "planet" ? ` · ${esc(e.p)}` : ""}</span>
         <dl><dt>${t("Distance à l'étoile")}</dt><dd>${t("{0} UA", (fromStar * 1000 / AU).toLocaleString(locale(), { maximumFractionDigits: 3 }))}</dd>
-        ${me != null ? `<dt>${t("Distance de toi")}</dt><dd>${this.player!.approx ? "≈ " : ""}${fmtDist(me)}</dd>` : ""}</dl>${e.k === "old" ? `<em>${t("Relevé de mai 2022 (3.17), non vérifié depuis : ce lieu a pu bouger ou disparaître.")}</em>` : ""}`;
+        ${me != null ? `<dt>${t("Distance de toi")}</dt><dd>${this.player!.approx ? "≈ " : ""}${fmtDist(me)}</dd>` : ""}${this.readingRows(e)}</dl>${e.k === "old" ? `<em>${t("Relevé de mai 2022 (3.17), non vérifié depuis : ce lieu a pu bouger ou disparaître.")}</em>` : ""}`;
       // Réécrit seulement si le contenu change : sinon le bouton × est recréé sous le clic.
       if (html !== this.cardHtml) { card.innerHTML = html; this.cardHtml = html; }
     }
+  }
+
+  // ── Position importée : coordonnées de /showlocation, copiées par le joueur. Un instantané, jamais une position en direct.
+  private reading: Reading | null = null;
+  private readError: Key | null = null; private readBusy = false;
+  private errTimer: number | undefined;
+  clearReading(): void {
+    this.reading = null; this.readError = null; this.dirty = true; this.syncHud();
+  }
+  private async importReading(): Promise<void> {
+    if (this.readBusy || !this.host.readPosition) return;
+    this.readBusy = true;
+    let r: ReadPosition;
+    try { r = await this.host.readPosition(); } catch { r = { status: "busy" }; }
+    this.readBusy = false;
+    // Les coordonnées ne disent pas dans quel système elles sont : il vient de la télémétrie.
+    const sys = this.playerSys;
+    window.clearTimeout(this.errTimer);
+    this.readError = r.status === "busy" ? "Presse-papiers occupé par une autre app. Reclique dans un instant."
+      : r.status !== "ok" ? "Pas de position dans le presse-papiers. Tape /showlocation dans le chat du jeu, puis reclique."
+      : !sys || !this.host.canRead() ? "Le jeu n'indique pas encore ton système : position non importée." : null;
+    if (this.readError) this.errTimer = window.setTimeout(() => { this.readError = null; this.syncHud(); }, 8000);
+    else if (r.status === "ok" && sys) {
+      const metres = toMapFrame(sys, r.metres), [x, y] = metres;
+      this.reading = { metres, x: x / 1000, y: y / 1000, at: Date.now(), sys };
+      if (sys !== this.sys) this.showSystem(sys);
+      this.follow = false;
+      const near = this.nearest();
+      this.target = { cx: this.reading.x, cy: this.reading.y, scale: Math.min(this.W, this.H) / 2 / Math.max(2000, Math.min(3e6, (near?.km ?? 0) * 1.5)) };
+    }
+    this.dirty = true; this.syncHud();
+  }
+  private from(e: Ent): number { return relativePosition(this.reading!.metres, [e.x, e.y, e.z]).distanceKm; }
+  /** Repère le plus proche hors des lieux au sol. `ground` : le relevé est à la surface de cet astre. */
+  private nearest(): { e: Ent; km: number; ground: boolean } | null {
+    let best: { e: Ent; km: number; ground: boolean } | null = null;
+    for (const e of this.ents) {
+      if (e.s !== this.reading?.sys || GROUND.includes(e.k)) continue;
+      const km = this.from(e), r = e.k === "planet" || e.k === "moon" ? this.bodyR.get(e.n) ?? 0 : 0;
+      if (km < r * 1.02) return { e, km, ground: true };
+      if (!best || km < best.km) best = { e, km, ground: false };
+    }
+    return best;
+  }
+  private readingText(): string {
+    if (this.readError) return t(this.readError);
+    const r = this.reading;
+    if (!r) return "";
+    const when = t("Position importée à {0} (il y a {1} min)", new Date(r.at).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" }), Math.floor((Date.now() - r.at) / 60000));
+    const n = this.nearest(), centre = n && ["planet", "moon", "star"].includes(n.e.k);
+    const where = !n ? "" : n.ground ? t("près de la surface de {0}", n.e.n) : t(centre ? "à {0} du centre de {1}" : "à {0} de {1}", fmtDist(n.km), n.e.n);
+    return `⌖ ${[when, where].filter(Boolean).join(" · ")}. ${this.selected ? "" : t("Clique un lieu pour voir sa distance.")}`.trim();
+  }
+  /** Distance et hauteur du lieu choisi. Rien pour un lieu au sol : l'astre tourne, et le jeu ne donne pas son angle. */
+  private readingRows(e: Ent): string {
+    if (this.reading?.sys !== e.s) return "";
+    const dt = `<dt>${t("Depuis ta position importée")}</dt>`;
+    if (GROUND.includes(e.k)) return `${dt}<dd>${t("non calculée : lieu au sol, l'astre tourne")}</dd>`;
+    const { distanceKm, direction } = relativePosition(this.reading.metres, [e.x, e.y, e.z]), up = (direction?.[2] ?? 0) * distanceKm;
+    const height = Math.abs(up) < 1 ? t("même hauteur") : t(up > 0 ? "{0} plus haut" : "{0} plus bas", fmtDist(Math.abs(up)));
+    return `${dt}<dd>${fmtDist(distanceKm)}</dd><dt>${t("Hauteur")}</dt><dd>${height}</dd>`;
   }
 
   // ── Position du joueur (appelé à chaque trame de télémétrie)
@@ -534,6 +610,7 @@ export class StarMap {
     }
     // Changement de système : la carte y va toujours, même si le suivi était coupé.
     if (here && here !== this.playerSys) {
+      if (this.playerSys) this.clearReading(); // les coordonnées ne valent que dans leur système
       this.playerSys = here;
       if (here !== this.sys) this.showSystem(here);
     }
@@ -673,10 +750,10 @@ export class StarMap {
     const k = Math.min((r - l) / 2 / (Math.abs(dx) || 1), (d - u) / 2 / (Math.abs(dy) || 1));
     const bx = cx + dx * k, by = cy + dy * k, a = Math.atan2(dy, dx), ax = bx - w / 2 + 13 * px;
     ctx.fillStyle = "rgba(20, 12, 2, 0.85)"; ctx.fillRect(bx - w / 2, by - h / 2, w, h);
-    ctx.strokeStyle = "rgba(255, 179, 71, 0.7)"; ctx.lineWidth = px; ctx.strokeRect(bx - w / 2, by - h / 2, w, h);
-    ctx.save(); ctx.translate(ax, by); ctx.rotate(a); ctx.fillStyle = "#ffb347";
+    ctx.strokeStyle = `rgba(${pal.warnRgb}, 0.7)`; ctx.lineWidth = px; ctx.strokeRect(bx - w / 2, by - h / 2, w, h);
+    ctx.save(); ctx.translate(ax, by); ctx.rotate(a); ctx.fillStyle = pal.warn;
     ctx.beginPath(); ctx.moveTo(7 * px, 0); ctx.lineTo(-5 * px, 5 * px); ctx.lineTo(-2 * px, 0); ctx.lineTo(-5 * px, -5 * px); ctx.closePath(); ctx.fill(); ctx.restore();
-    ctx.fillStyle = "#ffcf8a"; ctx.fillText(txt, ax + 13 * px, by + 4 * px);
+    ctx.fillStyle = pal.warnSoft; ctx.fillText(txt, ax + 13 * px, by + 4 * px);
     this.edge = { x: bx - w / 2, y: by - h / 2, w, h };
   }
   private pick(sx: number, sy: number): void {
@@ -745,12 +822,13 @@ export class StarMap {
 
   /** Fond (dégradé, nébuleuse, étoiles) dessiné une seule fois par système et par taille. */
   private background(def: (typeof SYSTEMS)[number]): HTMLCanvasElement {
-    const { W, H } = this, key = `${def.id}|${W}|${H}`;
+    const { W, H } = this, key = `${def.id}|${W}|${H}|${fond(def.id)}`;
     if (this.bg && this.bgSys === key) return this.bg;
     const c = this.bg ?? document.createElement("canvas"); c.width = W; c.height = H;
     const g = c.getContext("2d")!;
     const base = g.createRadialGradient(W * 0.3, H * 0.2, 0, W * 0.5, H * 0.5, Math.max(W, H));
-    base.addColorStop(0, def.tint[0]); base.addColorStop(1, def.tint[1]);
+    const [near, far] = fondCarte(def.id) ?? def.tint;
+    base.addColorStop(0, near); base.addColorStop(1, far);
     g.fillStyle = base; g.fillRect(0, 0, W, H);
     const neb = g.createRadialGradient(W * 0.75, H * 0.7, 0, W * 0.75, H * 0.7, Math.max(W, H) * 0.6);
     neb.addColorStop(0, `rgba(${def.glow}, 0.07)`); neb.addColorStop(1, "rgba(0,0,0,0)");
@@ -819,7 +897,7 @@ export class StarMap {
     // Anneaux de distance (UA).
     const step = [0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1].find((a) => a * AU / 1000 * sc > 90 * px) ?? 1;
     ctx.save();
-    ctx.setLineDash([2 * px, 6 * px]); ctx.lineWidth = px; ctx.strokeStyle = "rgba(120, 200, 240, 0.13)";
+    ctx.setLineDash([2 * px, 6 * px]); ctx.lineWidth = px; ctx.strokeStyle = `rgba(${pal.tick}, 0.13)`;
     ctx.font = `${10 * px}px "Saira Condensed", sans-serif`; ctx.fillStyle = "rgba(140, 190, 215, 0.45)";
     // Seulement les anneaux qui passent par l'écran.
     const ringPx = step * AU / 1000 * sc, dStar = Math.hypot(ox - W / 2, oy - H / 2), reach = Math.hypot(W, H) / 2;
@@ -856,14 +934,14 @@ export class StarMap {
         const rPx = Math.hypot(e.x, e.y) * sc, fade = Math.max(0, Math.min(1, 1 - (rPx / Math.max(W, H) - 3) / 5));
         if (fade <= 0.02) continue;
         ctx.globalAlpha = fade;
-        ctx.strokeStyle = highlight ? "rgba(255, 179, 71, 0.45)" : "rgba(90, 190, 240, 0.28)";
+        ctx.strokeStyle = highlight ? `rgba(${pal.warnRgb}, 0.45)` : `rgba(${pal.edge}, 0.28)`;
         ctx.lineWidth = (highlight ? 1.6 : 1) * px;
         this.circle(ox, oy, rPx);
         ctx.globalAlpha = 1;
       }
       if (e.k === "moon" && offsetPx(e) > 14 * px) {
         const p = byName.get(e.p)!; const [cx, cy] = this.toScreen(p.x, p.y);
-        ctx.strokeStyle = "rgba(90, 190, 240, 0.2)"; ctx.lineWidth = px;
+        ctx.strokeStyle = `rgba(${pal.edge}, 0.2)`; ctx.lineWidth = px;
         this.circle(cx, cy, offsetPx(e));
       }
     }
@@ -874,16 +952,16 @@ export class StarMap {
       const [mx, my] = this.player ? this.toScreen(this.player.x, this.player.y) : [bx, by];
       ctx.save(); ctx.lineWidth = 2 * px; ctx.lineCap = "round";
       if (this.qt.hasOrigin) {
-        ctx.strokeStyle = "rgba(255, 179, 71, 0.9)"; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(mx, my); ctx.stroke();
-        ctx.setLineDash([6 * px, 6 * px]); ctx.strokeStyle = "rgba(255, 179, 71, 0.55)";
+        ctx.strokeStyle = `rgba(${pal.warnRgb}, 0.9)`; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(mx, my); ctx.stroke();
+        ctx.setLineDash([6 * px, 6 * px]); ctx.strokeStyle = `rgba(${pal.warnRgb}, 0.55)`;
         this.dashedLine(mx, my, bx, by, 12 * px, -t / 40);
       } else {
         // Point de départ inconnu : cercle des positions possibles à la distance restante.
-        ctx.setLineDash([4 * px, 6 * px]); ctx.strokeStyle = "rgba(255, 179, 71, 0.45)";
+        ctx.setLineDash([4 * px, 6 * px]); ctx.strokeStyle = `rgba(${pal.warnRgb}, 0.45)`;
         this.circle(bx, by, this.qt.remKm * sc, 10 * px);
       }
       ctx.restore();
-      ctx.strokeStyle = "rgba(255, 179, 71, 0.9)"; ctx.lineWidth = 1.5 * px;
+      ctx.strokeStyle = `rgba(${pal.warnRgb}, 0.9)`; ctx.lineWidth = 1.5 * px;
       ctx.beginPath(); ctx.arc(bx, by, 9 * px, 0, Math.PI * 2); ctx.stroke();
     }
 
@@ -906,37 +984,37 @@ export class StarMap {
       } else if (k === "planet") {
         const real = (this.bodyR.get(e.n) ?? 0) * sc, r = Math.max(7 * px, real);
         this.body(e, x, y, r, real > 20 * px);
-        ctx.strokeStyle = sel ? "#ffb347" : "rgba(160, 220, 255, 0.6)"; ctx.lineWidth = (sel ? 2 : 1) * px; this.circle(x, y, r);
+        ctx.strokeStyle = sel ? pal.warn : `rgba(${pal.tick}, 0.6)`; ctx.lineWidth = (sel ? 2 : 1) * px; this.circle(x, y, r);
         label(e.n, x + 11 * px, y - 8 * px, 14, "#e6f6ff", 700);
       } else if (k === "moon") {
         if (off < 8 * px) continue;
         const real = (this.bodyR.get(e.n) ?? 0) * sc, r = Math.max(4 * px, real);
         this.body(e, x, y, r, real > 20 * px);
-        if (sel) { ctx.strokeStyle = "#ffb347"; ctx.lineWidth = 2 * px; this.circle(x, y, r); }
+        if (sel) { ctx.strokeStyle = pal.warn; ctx.lineWidth = 2 * px; this.circle(x, y, r); }
         label(e.n, x + 7 * px, y - 5 * px, 12, "#b9d4e3", 600);
       } else if (k === "station") {
         if (off < 10 * px) continue;
         const s = 4 * px;
-        ctx.fillStyle = sel ? "#ffb347" : "#4fd1ff";
+        ctx.fillStyle = sel ? pal.warn : pal.acc;
         ctx.beginPath(); ctx.moveTo(x, y - s); ctx.lineTo(x + s, y); ctx.lineTo(x, y + s); ctx.lineTo(x - s, y); ctx.closePath(); ctx.fill();
-        if (sc * 4e5 > 60 * px || byName.get(e.p)?.k === "star") label(e.n, x + 7 * px, y + 4 * px, 11, "#7fd8ff", 500, false);
+        if (sc * 4e5 > 60 * px || byName.get(e.p)?.k === "star") label(e.n, x + 7 * px, y + 4 * px, 11, pal.station, 500, false);
       } else if (k === "city") {
         if (off < 10 * px) continue;
-        ctx.fillStyle = sel ? "#ffb347" : "#5ee38a"; ctx.fillRect(x - 3 * px, y - 3 * px, 6 * px, 6 * px);
-        label(e.n, x + 7 * px, y + 4 * px, 12, "#8ff0b0", 600);
+        ctx.fillStyle = sel ? pal.warn : pal.city; ctx.fillRect(x - 3 * px, y - 3 * px, 6 * px, 6 * px);
+        label(e.n, x + 7 * px, y + 4 * px, 12, pal.citySoft, 600);
       } else if (k === "jump") {
-        ctx.strokeStyle = "rgba(200, 160, 255, 0.85)"; ctx.lineWidth = 2 * px; ctx.shadowColor = "#b58cff"; ctx.shadowBlur = 10 * px;
+        ctx.strokeStyle = pal.jump; ctx.lineWidth = 2 * px; ctx.shadowColor = pal.jump; ctx.shadowBlur = 10 * px;
         ctx.beginPath(); ctx.arc(x, y, 6 * px, 0, Math.PI * 2); ctx.stroke(); ctx.shadowBlur = 0;
-        label(e.n.replace(/ Jump Point$/i, ""), x + 10 * px, y + 4 * px, 11, "#cdb4ff", 600, false);
+        label(e.n.replace(/ Jump Point$/i, ""), x + 10 * px, y + 4 * px, 11, pal.jumpSoft, 600, false);
       } else if (k === "outpost") {
         if (!this.layers.outpost || off < 24 * px) continue;
         ctx.fillStyle = HALO; ctx.fillRect(x - 2.6 * px, y - 2.6 * px, 5.2 * px, 5.2 * px); // détache le point des textures claires
-        ctx.fillStyle = sel ? "#ffb347" : "#eef4fa"; ctx.fillRect(x - 1.5 * px, y - 1.5 * px, 3 * px, 3 * px);
+        ctx.fillStyle = sel ? pal.warn : "#eef4fa"; ctx.fillRect(x - 1.5 * px, y - 1.5 * px, 3 * px, 3 * px);
         if (off > 120 * px) label(e.n, x + 5 * px, y + 3 * px, 10, "#a9bccb", 500, false);
       } else if (k === "poi") {
         if (!this.layers.poi || off < 24 * px) continue;
         const s = 2.8 * px; // triangle : installation, avant-poste abandonné, point remarquable
-        ctx.fillStyle = sel ? "#ffb347" : "#ff8fa3";
+        ctx.fillStyle = sel ? pal.warn : pal.poi;
         ctx.beginPath(); ctx.moveTo(x, y - s); ctx.lineTo(x + s, y + s * 0.8); ctx.lineTo(x - s, y + s * 0.8); ctx.closePath();
         ctx.strokeStyle = HALO; ctx.lineWidth = 2.4 * px; ctx.stroke(); ctx.fill();
         if (off > 120 * px) label(e.n, x + 6 * px, y + 3 * px, 10, "#f0b3be", 500, false);
@@ -945,16 +1023,37 @@ export class StarMap {
         const s = 2.4 * px; // losange creux : site rattaché à une zone de Nyx I
         ctx.beginPath(); ctx.moveTo(x, y - s); ctx.lineTo(x + s, y); ctx.lineTo(x, y + s); ctx.lineTo(x - s, y); ctx.closePath();
         ctx.strokeStyle = HALO; ctx.lineWidth = 3.2 * px; ctx.stroke();
-        ctx.strokeStyle = sel ? "#ffb347" : "#8fe3d0"; ctx.lineWidth = 1.2 * px; ctx.stroke();
+        ctx.strokeStyle = sel ? pal.warn : "#8fe3d0"; ctx.lineWidth = 1.2 * px; ctx.stroke();
         if (sc / px > 3) label(e.n, x + 6 * px, y + 3 * px, 10, "#a9d8cd", 500, false);
       } else if (k === "old") {
         if (!this.layers.old || off < 24 * px) continue;
         ctx.beginPath(); ctx.arc(x, y, 2.6 * px, 0, Math.PI * 2); // cercle creux : relevé ancien
         ctx.strokeStyle = HALO; ctx.lineWidth = 3.4 * px; ctx.stroke();
-        ctx.strokeStyle = sel ? "#ffb347" : "#f0dc84"; ctx.lineWidth = 1.2 * px; ctx.stroke();
+        ctx.strokeStyle = sel ? pal.warn : pal.old; ctx.lineWidth = 1.2 * px; ctx.stroke();
         if (off > 120 * px) label(placeName(e), x + 6 * px, y + 3 * px, 10, "#cfc38f", 500, false);
       }
       this.visibleEnts.push({ e, x, y });
+    }
+
+    // Position importée : réticule, et trait vers le lieu choisi.
+    if (this.reading?.sys === this.sys) {
+      const [x, y] = this.toScreen(this.reading.x, this.reading.y), e = this.selected;
+      if (e && e.s === this.sys && !GROUND.includes(e.k)) {
+        const [ex, ey] = this.toScreen(e.x, e.y);
+        ctx.save(); ctx.setLineDash([6 * px, 6 * px]); ctx.lineWidth = 1.5 * px; ctx.strokeStyle = pal.acc;
+        this.dashedLine(x, y, ex, ey, 12 * px, 0); ctx.restore();
+      }
+      if (onScreen(x, y)) {
+        const a = 5 * px, b = 13 * px;
+        ctx.strokeStyle = pal.acc; ctx.lineWidth = 2 * px;
+        ctx.beginPath(); ctx.arc(x, y, 9 * px, 0, Math.PI * 2);
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { ctx.moveTo(x + dx * a, y + dy * a); ctx.lineTo(x + dx * b, y + dy * b); }
+        ctx.stroke();
+        ctx.font = `700 ${12 * px}px "Saira Condensed", sans-serif`;
+        const txt = `${t("TA POSITION")} · ${new Date(this.reading.at).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" })}`, w = ctx.measureText(txt).width;
+        ctx.fillStyle = "rgba(3, 8, 14, 0.8)"; ctx.fillRect(x + 14 * px, y - 27 * px, w + 10 * px, 18 * px);
+        ctx.fillStyle = pal.acc; ctx.fillText(txt, x + 19 * px, y - 14 * px);
+      }
     }
 
     // Marqueur du joueur : losange ambre avec onde pulsée ; flèche au bord quand il est hors de la vue.
@@ -964,21 +1063,21 @@ export class StarMap {
     else if (this.player && at) {
       const [x, y] = at;
       const ph = (now % 1800) / 1800;
-      ctx.strokeStyle = `rgba(255, 179, 71, ${0.7 * (1 - ph)})`; ctx.lineWidth = 2 * px;
+      ctx.strokeStyle = `rgba(${pal.warnRgb}, ${0.7 * (1 - ph)})`; ctx.lineWidth = 2 * px;
       ctx.beginPath(); ctx.arc(x, y, (10 + ph * 26) * px, 0, Math.PI * 2); ctx.stroke();
       if (this.player.approx) {
-        ctx.setLineDash([3 * px, 4 * px]); ctx.strokeStyle = "rgba(255, 179, 71, 0.5)"; ctx.lineWidth = px;
+        ctx.setLineDash([3 * px, 4 * px]); ctx.strokeStyle = `rgba(${pal.warnRgb}, 0.5)`; ctx.lineWidth = px;
         ctx.beginPath(); ctx.arc(x, y, 16 * px, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
       }
       const s = 7 * px;
-      ctx.fillStyle = "#ffb347"; ctx.shadowColor = "#ffb347"; ctx.shadowBlur = 14 * px;
+      ctx.fillStyle = pal.warn; ctx.shadowColor = pal.warn; ctx.shadowBlur = 14 * px;
       ctx.beginPath(); ctx.moveTo(x, y - s); ctx.lineTo(x + s, y); ctx.lineTo(x, y + s); ctx.lineTo(x - s, y); ctx.closePath(); ctx.fill();
       ctx.shadowBlur = 0;
       ctx.font = `700 ${12 * px}px "Saira Condensed", sans-serif`;
       const txt = `${t("TOI")}${this.player.approx ? " ≈" : ""} · ${this.player.label}`;
       const w = ctx.measureText(txt).width;
       ctx.fillStyle = "rgba(20, 12, 2, 0.75)"; ctx.fillRect(x + 12 * px, y + 12 * px, w + 10 * px, 18 * px);
-      ctx.fillStyle = "#ffcf8a"; ctx.fillText(txt, x + 17 * px, y + 25 * px);
+      ctx.fillStyle = pal.warnSoft; ctx.fillText(txt, x + 17 * px, y + 25 * px);
     }
 
     // Échelle en bas à gauche.

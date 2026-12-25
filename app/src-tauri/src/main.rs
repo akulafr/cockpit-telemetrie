@@ -4,14 +4,16 @@
 //
 // SPDX-License-Identifier: LicenseRef-StarCitizen-Developer-Terms
 //
-// Modified: read-only build. The commands that send game actions are removed.
+// Modified: the only game actions are those of actions.rs, sent on a player's click.
 
+mod actions;
 mod catalog;
 mod gamecfg;
 mod grpc;
 mod lan;
 mod lang;
 mod maj;
+mod position;
 mod relay;
 mod proto;
 mod types;
@@ -19,7 +21,7 @@ mod types;
 use std::sync::Arc;
 #[cfg_attr(not(windows), allow(unused_imports))]
 use std::sync::atomic::{AtomicBool, Ordering};
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 use tokio::sync::Mutex;
 
 use grpc::{GrpcClient, LatestFrame, SharedGrpcClient};
@@ -99,6 +101,13 @@ fn get_field_catalog() -> Vec<catalog::JsFieldDef> {
     catalog::definitions()
 }
 
+/// Ouvre la page GitHub du projet dans le navigateur. Adresse fixe : la page ne peut pas en demander une autre.
+#[tauri::command]
+fn open_repo() -> Result<(), String> {
+    let opener = if cfg!(windows) { "explorer" } else { "xdg-open" };
+    std::process::Command::new(opener).arg("https://github.com/akulafr/cockpit-telemetrie").spawn().map(|_| ()).map_err(|e| e.to_string())
+}
+
 // Modified: the frame is copied, not taken, so the network relay can read it too.
 // The frontend skips frames it has already seen by their sequence number.
 #[tauri::command]
@@ -106,11 +115,43 @@ fn get_latest_frame(state: tauri::State<'_, LatestFrame>) -> Option<JsTelemetryF
     grpc::lock_frame(state.inner()).clone()
 }
 
+// ── Commandes ──
+
+#[tauri::command]
+fn commands_enable(enabled: tauri::State<'_, actions::Enabled>, on: bool) {
+    enabled.set(on);
+}
+
+#[tauri::command]
+async fn command_send(
+    enabled: tauri::State<'_, actions::Enabled>,
+    client: tauri::State<'_, SharedGrpcClient>,
+    frame: tauri::State<'_, LatestFrame>,
+    command: actions::Command,
+) -> Result<actions::Report, String> {
+    let link = grpc::live_link(client.inner(), frame.inner()).await;
+    Ok(actions::send(enabled.inner(), link, command).await)
+}
+
+/// Voyants que le jeu accepte de commander en ce moment.
+#[tauri::command]
+async fn commands_list(client: tauri::State<'_, SharedGrpcClient>, frame: tauri::State<'_, LatestFrame>) -> Result<Vec<actions::System>, String> {
+    let Some(link) = grpc::live_link(client.inner(), frame.inner()).await else { return Ok(Vec::new()) };
+    actions::available(&link).await.map_err(|e| e.to_string())
+}
+
+/// Position copiée par la commande de chat /showlocation. Le presse-papiers est lu une seule fois, au clic du joueur,
+/// et la page ne reçoit que les trois coordonnées : tout autre texte est ignoré, jamais transmis ni journalisé.
+#[tauri::command]
+fn position_read() -> position::Reading {
+    position::read()
+}
+
 /// Langue des messages d'erreur et du titre de la fenêtre ("fr" ou "en").
 #[tauri::command]
 fn set_lang(window: tauri::WebviewWindow, lang: String) -> Result<(), String> {
     lang::set(&lang);
-    let title = format!("{} v{}", lang::tr("Cockpit télémétrie", "Cockpit Telemetry"), window.app_handle().package_info().version);
+    let title = format!("{} v{}", lang::tr("STARPIT télémétrie", "STARPIT Telemetry"), window.app_handle().package_info().version);
     window.set_title(&title).map_err(|e| e.to_string())
 }
 
@@ -172,11 +213,6 @@ fn game_cfg_read(dir: String) -> gamecfg::CfgState {
 #[tauri::command]
 fn game_cfg_write(dir: String, changes: Vec<gamecfg::CfgChange>) -> Result<gamecfg::CfgState, String> {
     gamecfg::write(&dir, &changes)
-}
-
-#[tauri::command]
-fn game_new_passphrase() -> String {
-    gamecfg::new_passphrase()
 }
 
 // ── Mise à jour automatique ──
@@ -250,16 +286,26 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .manage(Arc::new(Mutex::new(GrpcClient::new())) as SharedGrpcClient)
         .manage(Arc::new(std::sync::Mutex::new(None::<JsTelemetryFrame>)) as LatestFrame)
+        .manage(actions::Enabled::default())
         .manage(AutoConnect(parse_autoconnect()))
         .manage(relay::SharedRelay::default())
         .manage(maj::Pending::default())
         .manage(maj::Renamed::default())
-        .invoke_handler(tauri::generate_handler![connect, disconnect, get_latest_frame, toggle_console, get_autoconnect, get_field_catalog, share_start, share_stop, share_status, share_new_code, lan_find, lan_get, game_detect, game_cfg_read, game_cfg_write, game_new_passphrase, maj_check, maj_install, maj_restart, set_lang])
+        .invoke_handler(tauri::generate_handler![connect, disconnect, get_latest_frame, commands_enable, command_send, commands_list, position_read, open_repo, toggle_console, get_autoconnect, get_field_catalog, share_start, share_stop, share_status, share_new_code, lan_find, lan_get, game_detect, game_cfg_read, game_cfg_write, maj_check, maj_install, maj_restart, set_lang])
         .setup(|app| {
-            // Titre de la fenêtre suivi de la version réelle, par exemple « Cockpit télémétrie v1.3.0 ».
+            // Titre de la fenêtre suivi de la version réelle, par exemple « STARPIT télémétrie v1.0.0 ».
             if let Some(window) = app.get_webview_window("main") {
                 window.set_title(&format!("{} v{}", window.title()?, app.package_info().version))?;
             }
+            // Fenêtre réduite : la page ne dessine plus et ses minuteurs ralentissent. Ce battement, sans aucune donnée,
+            // lui fait relire la dernière trame pour que le journal de session continue.
+            let handle = app.handle().clone();
+            std::thread::spawn(move || loop {
+                std::thread::sleep(std::time::Duration::from_secs(1));
+                if handle.emit("tick", ()).is_err() {
+                    break;
+                }
+            });
             Ok(())
         })
         .run(tauri::generate_context!())

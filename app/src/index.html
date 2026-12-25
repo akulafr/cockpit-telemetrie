@@ -7,37 +7,76 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Cockpit" />
-  <title>Cockpit télémétrie</title>
+  <meta name="apple-mobile-web-app-title" content="STARPIT" />
+  <title>STARPIT télémétrie</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Cpath d=%27M8 1l6 6v8H2V7z%27 fill=%27%234fd1ff%27/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
   <header class="topbar">
-    <div class="brand">COCKPIT <span>télémétrie</span></div>
+    <div class="brand">STARPIT <span>télémétrie</span></div>
     <div class="status"><i id="st-dot" class="dot off"></i><span id="st-text">Déconnecté</span></div>
     <div class="topinfo" id="top-game">—</div>
     <div class="topinfo" id="top-perf"></div>
     <div class="spacer"></div>
     <div class="toggles" id="toggles" title="Afficher / masquer les panneaux"></div>
     <button id="btn-zoom" class="ghost small" title="Zoom : clic = automatique · Ctrl + molette ou Ctrl +/− pour régler · Ctrl 0 = automatique">AUTO</button>
-    <div class="unofficial">Outil non officiel · non affilié à Cloud Imperium Games</div>
-    <button class="ghost small" data-lang-switch="short"></button>
-    <button id="btn-game" class="ghost small" hidden>Jeu</button>
     <button id="btn-share" class="ghost small" hidden>Partage</button>
+    <button id="btn-journal" class="ghost small icobtn" title="Journal de session" aria-label="Journal"></button>
+    <button id="btn-options" class="ghost small icobtn" title="Options" aria-label="Options"></button>
     <button id="btn-settings" class="ghost small">Connexion</button>
   </header>
 
   <main id="scroll" class="scroll"><div id="grid" class="grid"></div>
     <section id="mapsec" class="mapsec" data-panel="carte"><canvas id="map-canvas"></canvas><div id="map-hud" class="maphud"></div></section></main>
 
+  <div id="srv" class="srv" hidden></div>
+
+  <div id="jo" class="overlay" hidden>
+    <div class="card wide">
+      <h1>Journal de session</h1>
+      <div id="jo-tabs" class="toggles jotabs"></div>
+      <div id="jo-body"></div>
+      <p class="hint unoff">Construit par l'app pendant qu'elle est ouverte. Le jeu n'indique pas la raison d'un gain ou d'une dépense.</p>
+      <div class="row"><button type="button" id="jo-close">Fermer</button>
+        <button type="button" id="jo-new" class="ghost">Nouvelle session</button></div>
+    </div>
+  </div>
+
+  <div id="cmd-toast" role="status" hidden></div>
+
+  <div id="opt" class="overlay" hidden>
+    <div class="card">
+      <h1>Options</h1>
+      <div><h3>Langue</h3>
+        <div class="row"><button type="button" class="tog" data-lang="fr">Français</button><button type="button" class="tog" data-lang="en">English</button></div></div>
+      <div><h3>Thème</h3><div id="opt-modes" class="themes" role="group" aria-label="Apparence"></div><div id="opt-themes" class="themes" role="group" aria-label="Couleur"></div></div>
+      <div><h3>Fond de carte</h3><div id="opt-fonds"></div></div>
+      <div><h3>Seuils d'alerte (en %)</h3>
+        <div id="opt-seuils" class="seuils"></div>
+        <button type="button" id="opt-reset" class="linkbtn">Revenir aux valeurs par défaut</button></div>
+      <div><h3>Grandes distances</h3>
+        <div class="row"><button type="button" class="tog" data-unit="gm">Gigamètres (Gm)</button><button type="button" class="tog" data-unit="km">Kilomètres (km)</button></div></div>
+      <div id="opt-game" hidden><h3>Configuration du jeu</h3>
+        <p class="hint">Activer la télémétrie et les FPS dans <code>user.cfg</code>. Rien n'est modifié sans ton clic sur « Appliquer ».</p>
+        <div class="row"><button type="button" id="btn-game" class="ghost">Configurer le jeu…</button></div></div>
+      <div id="opt-commandes" hidden><h3>Commandes</h3>
+        <p class="hint">Un clic sur un voyant agit dans le jeu : lumières, armes, moteurs, boucliers, centrale (tout le vaisseau), moteur quantique, portes, train, mode SCM / NAV et aides au pilotage. À activer aussi dans le jeu : Options &gt; Comms, « Game Telemetry Actions ».</p>
+        <label class="check"><input type="checkbox" id="opt-cmd" /> <span>Rendre les voyants cliquables</span></label></div>
+      <div class="about">
+        <p class="hint">Outil non officiel · non affilié à Cloud Imperium Games</p>
+        <a id="opt-repo" href="https://github.com/akulafr/cockpit-telemetrie" target="_blank" rel="noopener">github.com/akulafr/cockpit-telemetrie</a></div>
+      <div class="row"><button type="button" id="opt-close">Fermer</button></div>
+    </div>
+  </div>
+
   <div id="login" class="overlay">
     <form id="login-form" class="card">
       <h1>Connexion au jeu</h1>
-      <p class="hint unoff">Outil non officiel, non affilié à Cloud Imperium Games. Lecture seule : aucune action n'est envoyée au jeu.</p>
-      <p class="hint">Le plus simple : <b>Configurer le jeu automatiquement</b> ci-dessous. Sinon, active la télémétrie dans <code>user.cfg</code>
-        (<code>server.game.telemetry.enabled = 1</code>), lance le jeu, puis copie la phrase de passe dans
-        <b>Options &gt; Comms, FOIP, VR &amp; Head Tracking</b>.</p>
+      <p class="hint unoff">Outil non officiel, non affilié à Cloud Imperium Games. L'app n'agit sur le jeu que si tu actives les commandes, et seulement à ton clic.</p>
+      <p class="hint">Active d'abord la télémétrie : bouton <b>Configurer le jeu automatiquement</b> ci-dessous, ou à la main dans <code>user.cfg</code>
+        (<code>server.game.telemetry.enabled = 1</code>).</p>
+      <p class="hint">Lance ensuite le jeu, copie la phrase de passe dans <b>Options &gt; Comms, FOIP, VR &amp; Head Tracking</b>, puis colle-la ici.</p>
       <div id="lan" class="lan" hidden>
         <p class="hint">Le jeu tourne sur un autre PC ? Ouvre l'app là-bas et active <b>Partage</b>. Ce PC apparaîtra ici.</p>
         <div id="lan-list" class="urls"></div>
@@ -92,6 +131,19 @@
     </div>
   </div>
 
+  <div id="ask-share" class="overlay" hidden>
+    <div class="card">
+      <h1>Afficher aussi sur un autre écran ?</h1>
+      <p class="hint">L'app peut partager ce tableau de bord avec ton téléphone, ta tablette ou un autre PC de ton réseau local. Un code est demandé, et rien ne peut être envoyé au jeu.</p>
+      <p class="hint">Si tu actives le partage, Windows peut demander d'autoriser l'app dans le pare-feu&nbsp;: coche « Réseaux privés ». Ton choix est retenu et se change à tout moment avec le bouton « Partage », en haut.</p>
+      <p class="hint unoff">La licence du SDK demande de garder la télémétrie sur ton appareil et tes périphériques
+        locaux ; ce relais n'est pas un mode prévu par la documentation. À utiliser chez toi, en connaissance de cause.
+        La page n'est pas chiffrée : le code d'accès empêche seulement les autres appareils du réseau de la lire.</p>
+      <div class="row"><button type="button" id="ask-yes">Activer le partage</button>
+        <button type="button" id="ask-no" class="ghost">Non merci</button></div>
+    </div>
+  </div>
+
   <div id="game" class="overlay" hidden>
     <div class="card wide">
       <h1>Configuration du jeu</h1>
@@ -104,10 +156,10 @@
       <div id="g-state" class="gstate"></div>
       <label class="check"><input id="g-enabled" type="checkbox" checked /> Activer la télémétrie
         <small>(server.game.telemetry.enabled = 1)</small></label>
-      <label class="check"><input id="g-pass" type="checkbox" checked /> Fixer la phrase de passe depuis l'app
-        <small>(plus besoin de la copier depuis le jeu)</small></label>
       <label class="check"><input id="g-debug" type="checkbox" /> Statistiques FPS et ping
         <small>(server.game.telemetry.debug.displayinfo = 1)</small></label>
+      <label class="check"><input id="g-actions" type="checkbox" /> Autoriser les commandes, pour les voyants cliquables
+        <small>(server.game.telemetry.trigger.actions.enabled = 1)</small></label>
       <div id="g-error" class="error"></div>
       <div id="g-ok" class="okmsg"></div>
       <div class="row">
