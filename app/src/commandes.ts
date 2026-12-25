@@ -120,7 +120,7 @@ export function commandeHint(n: Element): string {
 /** Apparence des voyants : cliquable, appui en cours, en attente. */
 function draw(): void {
   const live = on && source() === "game" && !!frame;
-  for (const k of ["cmd.doors", "shp.lock", "cmd.ports"]) show(k, live);
+  for (const k of ["cmd.doors", "cmd.ports"]) show(k, live);
   for (const c of CIBLES) {
     const s = !live ? "" : waits.has(c.sys) ? "wait" : known(c, frame!.vehicle.state) && listed?.has(c.sys) ? "on" : "";
     for (const n of el(c.k)) {

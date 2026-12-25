@@ -250,7 +250,7 @@
   "Autoriser les commandes, pour les voyants cliquables": "Enable commands for clickable indicators", "(server.game.telemetry.trigger.actions.enabled = 1)": "(server.game.telemetry.trigger.actions.enabled = 1)",
   "Ports d'armes": "Weapon ports", "état non donné par le jeu": "state not given by the game", "verrouiller ou déverrouiller": "lock or unlock", "Clic : verrouiller ou déverrouiller": "Click: lock or unlock",
   "commande acceptée. Le jeu ne donne pas l'état des ports, vérifie en jeu.": "command accepted. The game does not give the state of the ports, check in game.",
-  "VTOL": "VTOL", "VTOL (propulseurs vers le bas)": "VTOL (thrusters pointing down)", "Verrous": "Locks", "Mode SCM / NAV": "SCM / NAV mode", "Mode couplé": "Coupled mode",
+  "VTOL": "VTOL", "VTOL (propulseurs vers le bas)": "VTOL (thrusters pointing down)", "Mode SCM / NAV": "SCM / NAV mode", "Mode couplé": "Coupled mode",
   "Clic : activer": "Click: turn on", "Clic : désactiver": "Click: turn off", "Clic : allumer": "Click: turn on", "Clic : éteindre": "Click: turn off",
   "Clic : couper tout le vaisseau": "Click: shut down the whole ship", "Clic : rallumer tout le vaisseau": "Click: power the whole ship", "Clic : engager ou désengager": "Click: engage or disengage",
   "Clic : ouvrir": "Click: open", "Clic : fermer": "Click: close",

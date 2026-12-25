@@ -214,7 +214,7 @@ function buildPanels(): void {
         </div><div data-k="shp.power"><h3>${t("Énergie")}</h3>
         <div class="icos">${icons(POWER, "pwr")}${icons(LUMIERES, "shp")}</div>
         <div class="doorline" data-k="shp.doors.c"><div class="cell doors"><span>${t("Portes")}</span><b data-k="shp.doors">${DASH}</b><b class="lockt" data-k="shp.doors.lock"></b></div>
-          <button type="button" class="sys" data-k="cmd.doors" data-name="${t("Portes")}" aria-label="${t("Portes")}" hidden></button><span class="sys" role="img" data-k="shp.lock" data-name="${t("Verrous")}" aria-label="${t("Verrous")}" hidden></span>
+          <button type="button" class="sys" data-k="cmd.doors" data-name="${t("Portes")}" aria-label="${t("Portes")}" hidden></button>
           <button type="button" class="sys" data-k="cmd.ports" data-name="${t("Ports d'armes")}" data-state="${t("état non donné par le jeu")}" aria-label="${t("Ports d'armes")} : ${t("verrouiller ou déverrouiller")}" hidden>${icon("port")}</button></div></div>
       </div>
     </div>
@@ -499,11 +499,10 @@ function render(f: TelemetryFrame): void {
     iconState("shp.lights", v.lights_enabled ? "on" : "off", { on: "Allumées", off: "Éteintes" });
     const lock = v.doors ? tr("lock", v.doors.lock_state).toLowerCase() : "";
     text("shp.doors", tr("door", v.doors?.open_state)); text("shp.doors.lock", lock && `· ${lock}`);
-    // Bouton des portes et cadenas (indicateur seul) : l'icône et la couleur montrent l'état actuel (jaune : ouvertes ; vert : verrouillé, rouge : déverrouillé).
-    state("cmd.doors", v.doors?.open_state === "opened" ? "open" : ""); state("shp.lock", { locked: "on", unlocked: "unlocked" }[v.doors?.lock_state ?? ""] ?? "na");
-    html("cmd.doors", icon(v.doors?.open_state === "opened" ? "doorOpen" : "doorClosed")); html("shp.lock", icon(v.doors?.lock_state === "unlocked" ? "unlocked" : "locked"));
+    // Bouton des portes : l'icône et la couleur montrent l'état actuel (jaune : ouvertes).
+    state("cmd.doors", v.doors?.open_state === "opened" ? "open" : "");
+    html("cmd.doors", icon(v.doors?.open_state === "opened" ? "doorOpen" : "doorClosed"));
     for (const n of el("cmd.doors")) n.dataset.state = tr("door", v.doors?.open_state);
-    for (const n of el("shp.lock")) { n.dataset.state = tr("lock", v.doors?.lock_state) || DASH; n.setAttribute("aria-label", `${n.dataset.name} : ${n.dataset.state}`); }
   }
 
   // ── Navigation

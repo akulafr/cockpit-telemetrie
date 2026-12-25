@@ -31,8 +31,6 @@ const PATHS = {
   doorOpen: "M7 2.5h10L21.5 7v10L17 21.5H7L2.5 17V7zM8.5 2.5V8l-2 2.5v3l2 2.5v5.5M15.5 2.5V8l2 2.5v3l-2 2.5v5.5",
   // Port d'arme : le canon entre deux mâchoires, une serrée et une écartée, car le jeu ne donne pas l'état.
   port: "M10 21V8.5L12 3l2 5.5V21zM2.5 8.5h5v3H10M2.5 17.5h5v-3H10M18 8l3.5 3.5V15L18 18.5",
-  locked: "M5 11h14v10H5zM8 11V7.5a4 4 0 0 1 8 0V11M12 15v2.5",
-  unlocked: "M5 11h14v10H5zM8 11V7.5a4 4 0 0 1 7.6-1.8M12 15v2.5",
   clock: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7.5V12l3.2 2",
   star: "M12 3.5l2.6 5.6 6 .7-4.5 4.1 1.2 6-5.3-3-5.3 3 1.2-6L3.4 9.8l6-.7z",
   coin: "M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 7.5l4 4.5-4 4.5-4-4.5z",
