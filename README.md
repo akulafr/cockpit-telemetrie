@@ -59,8 +59,8 @@ Le fond de la carte se choisit à part, pour chaque système (Stanton, Pyro, Nyx
 <img src="docs/captures/commandes.png" alt="Voyants cliquables et boutons des portes" width="520">
 
 Dans l'app du PC de jeu, un clic sur un voyant agit dans le jeu : lumières, armes, moteurs, boucliers, centrale, moteur quantique,
-train, VTOL, mode SCM / NAV et aides au pilotage (IFCS). À droite des portes, des boutons ouvrent et ferment les portes, verrouillent le vaisseau,
-et un seul verrouille ou déverrouille les ports d'armes, dont le jeu ne donne pas l'état. Une bulle dit ce que fera le clic.
+train, VTOL, mode SCM / NAV et aides au pilotage (IFCS). À droite des portes, un bouton ouvre et ferme les portes, et un autre
+verrouille ou déverrouille les ports d'armes, dont le jeu ne donne pas l'état. Entre les deux, le cadenas montre si le vaisseau est verrouillé, sans être cliquable. Une bulle dit ce que fera le clic.
 
 - **À activer dans le jeu** : Options > Comms, « Game Telemetry Actions », ou la case « Autoriser les commandes » dans la
   [configuration du jeu](#1-activer-la-télémétrie-dans-le-jeu) de l'app.

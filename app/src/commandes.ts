@@ -41,8 +41,6 @@ const CIBLES: Cible[] = [
     get: (v) => { const q = v.quantum_travel?.state; return q && q !== "unspecified" ? false : null; }, sig: (v) => `${v.quantum_travel?.state}|${v.annunciators?.qdrv}` },
   { sys: "doors", k: "cmd.doors", label: "Portes", on: "Clic : ouvrir", off: "Clic : fermer", wait: 10000,
     get: (v) => ({ opened: true, closed: false } as Record<string, boolean>)[v.doors?.open_state ?? ""] ?? null },
-  { sys: "locks", k: "cmd.locks", label: "Verrous", on: "Clic : verrouiller", off: "Clic : déverrouiller",
-    get: (v) => ({ locked: true, unlocked: false } as Record<string, boolean>)[v.doors?.lock_state ?? ""] ?? null },
   { sys: "ports", k: "cmd.ports", label: "Ports d'armes", on: "Clic : verrouiller ou déverrouiller", off: "Clic : verrouiller ou déverrouiller", get: () => null, fixed: true },
   { sys: "gear", k: "flt.gear.c", label: "Train", on: "Clic : sortir", off: "Clic : rentrer", wait: 10000,
     get: (v) => ({ deployed: true, deploying: true, retracted: false, retracting: false } as Record<string, boolean>)[v.flight?.state.gear ?? ""] ?? null },
@@ -122,7 +120,7 @@ export function commandeHint(n: Element): string {
 /** Apparence des voyants : cliquable, appui en cours, en attente. */
 function draw(): void {
   const live = on && source() === "game" && !!frame;
-  for (const k of ["cmd.doors", "cmd.locks", "cmd.ports"]) show(k, live);
+  for (const k of ["cmd.doors", "shp.lock", "cmd.ports"]) show(k, live);
   for (const c of CIBLES) {
     const s = !live ? "" : waits.has(c.sys) ? "wait" : known(c, frame!.vehicle.state) && listed?.has(c.sys) ? "on" : "";
     for (const n of el(c.k)) {

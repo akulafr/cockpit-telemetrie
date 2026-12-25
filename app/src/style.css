@@ -155,7 +155,7 @@ h3 .tag { margin-left: 4px; }
 .cells { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin: 8px 0; }
 .cells.two { grid-template-columns: repeat(2, 1fr); }
 .doorline { display: flex; gap: 4px; margin-top: 8px; } .doorline[hidden] { display: none; }
-.cell.doors { flex: 1; display: flex; align-items: baseline; gap: 6px; overflow: hidden; } .cell.doors span { margin-right: 6px; } .cell.doors b { white-space: nowrap; } .doorline button { flex: none; width: 36px; padding: 0; } .doorline button[hidden] { display: none; }
+.cell.doors { flex: 1; display: flex; align-items: baseline; gap: 6px; overflow: hidden; } .cell.doors span { margin-right: 6px; } .cell.doors b { white-space: nowrap; } .doorline :is(button, .sys) { flex: none; width: 36px; padding: 0; } .doorline :is(button, .sys)[hidden] { display: none; }
 .cell { background: rgba(var(--acc-rgb), 0.05); border-left: 2px solid var(--line2); padding: 3px 4px 3px 7px; min-width: 0; }
 .cell span { display: block; font-size: 12px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.05em; }
 .cell b { display: block; font-size: 18px; letter-spacing: 0; font-weight: 600; line-height: 1.15; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
@@ -522,8 +522,8 @@ label.check small { color: var(--n1); font-size: 13px; }
 .doorline [data-cmd] { color: var(--cyan); }
 .doorline [data-s="open"] { color: #1b1200; background: var(--door-open); border-color: var(--door-open); }
 .doorline [data-s="unlocked"] { color: #fff; background: var(--door-unlocked); border-color: var(--door-unlocked); }
-/* Le bouton des verrous montre déjà cet état : la place va aux boutons */
-.doorline:has([data-k="cmd.locks"]:not([hidden])) .lockt { display: none; }
+/* Le cadenas montre déjà cet état : la place va aux icônes */
+.doorline:has([data-k="shp.lock"]:not([hidden])) .lockt { display: none; }
 [data-cmd="wait"] { opacity: 0.45; cursor: progress; }
 .icotip small { display: block; font-size: 14px; color: var(--cyan); }
 #cmd-toast { position: fixed; z-index: 41; left: 50%; bottom: 84px; translate: -50% 0; width: max-content; max-width: min(560px, calc(100vw - 24px)); padding: 10px 16px; font-size: 16px; color: var(--txt); background: var(--card); border: 1px solid var(--amber); }
