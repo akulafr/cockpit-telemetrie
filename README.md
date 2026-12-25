@@ -70,7 +70,7 @@ verrouille ou déverrouille les ports d'armes, dont le jeu ne donne pas l'état.
 - Rien ne part si les données du jeu sont en retard ou si l'état est inconnu, et l'app ne renvoie jamais une commande d'elle-même.
 - Le téléphone et le second PC restent en lecture seule.
 
-**Confirmé en jeu :** les lumières. Les autres commandes n'ont pas encore été toutes confirmées en jeu.
+**Confirmé en jeu :** les lumières et les ports d'armes. Les autres commandes n'ont pas encore été toutes confirmées en jeu.
 
 **Alertes :** un cadre passe en rouge quand quelque chose manque : carburant, boucliers, faim ou soif. Une coque basse met en rouge sa barre et la silhouette.
 Les seuils se règlent dans **Options**.
