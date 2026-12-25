@@ -100,6 +100,11 @@ function line(e: Entry): [string, string, string] { // texte, détail à droite,
     case "crime": return [`CrimeStat ${e.n}`, "", e.n ? "bad" : "on"];
   }
 }
+/** Bilan de la session en cours, dépenses comprises : le même que dans la fenêtre Journal ; null tant qu'aucun solde n'est reçu. */
+export function bilan(): string | null {
+  const s = sessions[0];
+  return s?.first == null || s.last == null ? null : signed(s.last - s.first);
+}
 let drawn = "";
 function draw(): void {
   if ($("jo").hidden) return;

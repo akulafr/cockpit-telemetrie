@@ -37,7 +37,7 @@ To see the interface without the game: **Demo mode**, on the connection screen.
 |---|---|
 | Ship | Flight (shown at the controls): speed (worked out, with "≈", during quantum travel), heading (compass), altitude, radar altitude, vertical speed, G, atmo density, landing gear, hydrogen, quantum fuel, boost, master mode, IFCS. Status: name, manufacturer, hull, shields by face around the ship's silhouette, system power (on, off, orange or red when there is a problem; for weapons and shields, a minor issue is ignored when hull and shields are at 100% and every weapon is ready), lights, doors, wings or arms open or closed. Power, lights and IFCS are icons: their name and state show on hover, or on tap on a phone |
 | Navigation | Position (system › planet › location), armistice zone, jurisdiction, quantum travel (destination, time, distance, progress, spool, calibration), tracked mission |
-| Character | Name, CrimeStat, aUEC balance, health, oxygen, hunger, thirst, temperature, heart rate, gravity, pressure, radiation, atmosphere, seat and role. At the controls of a ship, reduced to temperature, hunger and thirst |
+| Character | Name, CrimeStat, aUEC balance, health, oxygen, hunger, thirst, temperature, heart rate, gravity, pressure, radiation, atmosphere, session earnings (spending included, while the app is open), seat. At the controls of a ship, reduced to temperature, hunger and thirst |
 | Weapons | Shown at the controls: weapons ready to fire, name and state of each weapon, decoys and noise |
 | Map | Stanton, Pyro and Nyx, with your approximate position and quantum route |
 
@@ -49,7 +49,7 @@ To see the interface without the game: **Demo mode**, on the connection screen.
 <td align="center">Half screen (auto zoom)</td><td align="center">Phone (sharing)</td><td align="center">Shields by face</td>
 </tr></table>
 
-**Colours:** the **Options** menu (gear) offers six themes: blue, red, purple, yellow, green and light (white background, high contrast; the map stays dark). Alerts are red, or blue in the red theme.
+**Colours:** the **Options** menu (gear) offers a dark or a light look (high contrast; the map stays dark), each in five colours: blue, red, purple, yellow and green. Alerts are red, or blue with the red colour.
 The map background is a separate setting for each system (Stanton, Pyro, Nyx). Your choices are kept on each device.
 
 <img src="docs/captures/en/theme-clair.png" alt="Light theme" width="420">

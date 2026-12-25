@@ -37,7 +37,7 @@ Pour voir l'interface sans le jeu : **Mode démo**, sur l'écran de connexion.
 |---|---|
 | Vaisseau | Vol (affiché aux commandes) : vitesse (calculée, avec « ≈ », pendant un voyage quantique), cap (boussole), altitude, altitude radar, vitesse verticale, G, densité atmo, train, hydrogène, carburant quantique, boost, mode maître, IFCS. État : nom, constructeur, coque, boucliers par face autour de la silhouette du vaisseau, énergie des systèmes (allumé, éteint, en orange ou rouge en cas de problème ; pour les armes et les boucliers, un problème mineur est ignoré si coque et boucliers sont à 100 % et toutes les armes prêtes), lumières, portes, ailes ou bras ouverts ou fermés. Énergie, lumières et IFCS sont des icônes : leur nom et leur état s'affichent au survol, ou au toucher sur téléphone |
 | Navigation | Position (système › planète › lieu), zone d'armistice, juridiction, saut quantique (destination, temps, distance, progression, spool, calibration), mission suivie |
-| Personnage | Nom, CrimeStat, solde aUEC, santé, oxygène, faim, soif, température, rythme cardiaque, gravité, pression, radiations, atmosphère, siège et rôle. Aux commandes d'un vaisseau, réduit à la température, la faim et la soif |
+| Personnage | Nom, CrimeStat, solde aUEC, santé, oxygène, faim, soif, température, rythme cardiaque, gravité, pression, radiations, atmosphère, gain de la session (dépenses comprises, tant que l'app est ouverte), siège. Aux commandes d'un vaisseau, réduit à la température, la faim et la soif |
 | Armes | Affiché aux commandes : armes prêtes au tir, nom et état de chaque arme, leurres et brouillage |
 | Carte | Stanton, Pyro et Nyx, avec ta position approximative et ta trajectoire quantique |
 
@@ -49,7 +49,7 @@ Pour voir l'interface sans le jeu : **Mode démo**, sur l'écran de connexion.
 <td align="center">Demi-écran (zoom auto)</td><td align="center">Téléphone (partage)</td><td align="center">Boucliers par face</td>
 </tr></table>
 
-**Couleurs :** le menu **Options** (engrenage) propose six thèmes : bleu, rouge, violet, jaune, vert et clair (fond blanc, contraste élevé ; la carte reste sombre). Les alertes sont en rouge, ou en bleu dans le thème rouge.
+**Couleurs :** le menu **Options** (engrenage) propose une apparence, sombre ou claire (contraste élevé ; la carte reste sombre), et cinq couleurs pour chacune : bleu, rouge, violet, jaune et vert. Les alertes sont en rouge, ou en bleu avec la couleur rouge.
 Le fond de la carte se choisit à part, pour chaque système (Stanton, Pyro, Nyx). Les choix sont gardés sur chaque appareil.
 
 <img src="docs/captures/theme-clair.png" alt="Thème clair" width="420">

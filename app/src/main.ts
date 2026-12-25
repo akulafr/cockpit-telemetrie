@@ -18,10 +18,10 @@ import { silhouetteVehicule } from "./silhouettes-vehicules";
 import { groundSeat, isGroundType, type GroundKind } from "./vehicles";
 import { $, duration, el, escapeHtml, forgetNodes, html, show, state, text } from "./dom";
 import { armed, armesHtml, renderArmes } from "./armes";
-import { noteJournal, setupJournal } from "./journal";
+import { bilan, noteJournal, setupJournal } from "./journal";
 import { renderServeur, setupServeur } from "./serveur";
 import { drawOptions, setupOptions } from "./options";
-import { loadTheme, pal, theme } from "./theme";
+import { apparence, loadTheme, pal, theme } from "./theme";
 import { renderRouge } from "./seuils";
 import { collectPage, lang, locale, percent, say, sayRaw, setLang, t, translatePage, type Key } from "./i18n";
 
@@ -97,7 +97,6 @@ const T: Record<string, Record<string, Key | "—" | "">> = {
   gear: { retracted: "Rentré", deploying: "Sortie…", deployed: "Sorti", retracting: "Rentrée…", unspecified: DASH },
   qt: { off: "Éteint", idle: "Prêt", aligning: "Alignement", traveling: "En voyage", cooldown: "Refroidissement", unspecified: DASH },
   loco: { on_foot: "À pied", eva: "EVA", seated: "Assis", unspecified: DASH },
-  role: { pilot: "Pilote", gunner: "Artilleur", crew: "Équipage", unspecified: DASH },
   op: {
     inactive: "Inactif", flight: "Vol", combat: "Combat", turret: "Tourelle", missile: "Missiles", scanning: "Scan",
     mining: "Minage", quantum_navigation: "Navigation quantique", refuel: "Ravitaillement", salvage: "Récupération", unspecified: DASH,
@@ -272,7 +271,7 @@ function buildPanels(): void {
       <div class="cells">
         ${cell("act.temp", "Temp. corporelle")}${cell("act.bpm", "Rythme cardiaque")}${cell("act.grav", "Gravité")}
         ${cell("act.press", "Pression")}${cell("act.ext", "Temp. extérieure")}${cell("act.rad", "Radiations")}
-        ${cell("act.atmo", "Atmosphère")}${cell("act.drunk", "Intoxication")}${cell("act.role", "Rôle")}
+        ${cell("act.atmo", "Atmosphère")}${cell("act.drunk", "Intoxication")}${cell("act.gain", "Gain de la session")}
       </div>
       <div class="seat" data-k="act.seat"></div>
     </div>
@@ -287,7 +286,7 @@ function buildPanels(): void {
 
 let compassKey = "";
 function drawCompass(heading: number): void {
-  const key = `${heading.toFixed(1)}|${document.fonts?.status}|${lang()}|${theme()}`;
+  const key = `${heading.toFixed(1)}|${document.fonts?.status}|${lang()}|${theme()}|${apparence()}`;
   if (key === compassKey) return;
   compassKey = key;
   const c = el("flt.compass")[0] as HTMLCanvasElement | undefined;
@@ -534,7 +533,7 @@ function render(f: TelemetryFrame): void {
   const q = v.quantum_travel;
   text("qt.state", q ? tr("qt", q.state) : DASH);
   state("qt.state", q?.state === "traveling" ? "on" : q?.state === "aligning" ? "warn" : "");
-  text("qt.dest", q?.destination?.display_name || t("Aucune destination"));
+  text("qt.dest", q?.destination?.display_name || t(q && q.calibration_ratio > 0 ? "Destination non transmise par le jeu" : "Aucune destination"));
   text("qt.eta", q?.eta_seconds != null ? duration(q.eta_seconds) : DASH);
   text("qt.dist", q?.remaining_distance_m != null ? distance(q.remaining_distance_m, true) : DASH);
   if (q?.state === "traveling" && q.remaining_distance_m != null) {
@@ -603,6 +602,8 @@ function render(f: TelemetryFrame): void {
       if (n.dataset.h !== html) { n.innerHTML = html; n.dataset.h = html; }
       n.dataset.s = cs === 0 ? "on" : cs >= 3 ? "critical" : "warning";
     }
+    const gain = bilan();
+    text("act.gain", gain == null ? DASH : `${gain} aUEC`);
     text("act.uec", `${fmtInt.format(act.state.uec_balance)} aUEC`);
     const vt = act.vitals;
     const g = (x: { current: number; max: number }) => (x.max > 0 ? x.current / x.max : 0);
@@ -615,7 +616,6 @@ function render(f: TelemetryFrame): void {
     text("act.atmo", act.environment.breathable_atmosphere ? t("Respirable") : t("Dangereuse"));
     const drunk = (["Sobre", "Léger", "Ivre", "Overdose"] as const)[Math.max(0, Math.min(3, Math.round(vt.intoxication_level)))];
     text("act.drunk", drunk ? t(drunk) : DASH);
-    text("act.role", seat?.kind === "ground" && act.state.crew_role === "pilot" ? t("Conducteur") : tr("role", act.state.crew_role));
     // Le jeu n'envoie que le siège des véhicules au sol : symbole et nom ici. S'il envoie leur état, le panneau Véhicule s'ouvre.
     const ride = ground && !hasVehicle ? seat : null;
     show("act.ride", !!ride);
