@@ -4,7 +4,7 @@
 import { $ } from "./dom";
 import { icon } from "./icons";
 import { lang, t, type Key } from "./i18n";
-import { fond, FOND_SYSTEMES, setFond, setTheme, theme, THEMES } from "./theme";
+import { fond, FOND_CHOIX, FOND_SYSTEMES, setFond, setTheme, theme, THEMES } from "./theme";
 import { resetSeuils, seuils, setSeuil, type Seuil } from "./seuils";
 
 const CHAMPS: [Seuil, Key][] = [["fuel", "Carburant"], ["shield", "Boucliers"], ["hull", "Coque"], ["hunger", "Faim"], ["thirst", "Soif"]];
@@ -17,7 +17,7 @@ export function drawOptions(): void {
     `<button type="button" class="tog" data-theme-id="${id}" ${on(id === theme())}><i style="--p:${c}"></i>${t(l)}</button>`).join("");
   // Une ligne par système : « Défaut », puis les autres couleurs en pastilles (leur nom au survol).
   $("opt-fonds").innerHTML = FOND_SYSTEMES.map(([sys, name, like, dot]) => `<div class="themes" role="group" aria-label="${name}"><span>${name}</span>${
-    [...THEMES].sort((a, b) => Number(b[0] === like) - Number(a[0] === like)).map(([id, l, c]) => { const v = id === like ? "" : id;
+    [...FOND_CHOIX].sort((a, b) => Number(b[0] === like) - Number(a[0] === like)).map(([id, l, c]) => { const v = id === like ? "" : id;
       return `<button type="button" class="tog" data-fond-sys="${sys}" data-fond-id="${v}" title="${t(v ? l : "Défaut")}" aria-label="${name} : ${t(v ? l : "Défaut")}" ${on(fond(sys) === v)}><i style="--p:${v ? c : dot}"></i>${v ? "" : t("Défaut")}</button>`; }).join("")}</div>`).join("");
   $("opt-seuils").innerHTML = CHAMPS.map(([k, l]) =>
     `<label>${t(l)} <span class="pw"><input type="number" min="0" max="100" data-seuil="${k}" value="${seuils[k]}" />%</span></label>`).join("");

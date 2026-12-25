@@ -3,7 +3,7 @@
 # - Chaque envoi sur main : exe et licences en artefact (onglet Actions, gardé 90 jours).
 # - Chaque Release publiée sur GitHub (Releases > Draft a new release, tag ex. v0.2.0) :
 #   deux zips (exe et licences) sont joints automatiquement à la Release :
-#   - STARPIT-telemetrie-v1.0.0.zip, à télécharger : l'exe porte la version dans son nom ;
+#   - STARPIT-telemetrie-v1.0.1.zip, à télécharger : l'exe porte la version dans son nom ;
 #   - Cockpit-telemetrie.zip, pour la mise à jour automatique : noms fixes, exigés par les apps déjà installées.
 name: Construire l'app Windows
 

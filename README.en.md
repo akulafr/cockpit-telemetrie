@@ -49,8 +49,10 @@ To see the interface without the game: **Demo mode**, on the connection screen.
 <td align="center">Half screen (auto zoom)</td><td align="center">Phone (sharing)</td><td align="center">Shields by face</td>
 </tr></table>
 
-**Colours:** the **Options** menu (gear) offers five themes: blue, red, purple, yellow and green. Alerts are red, or blue in the red theme.
+**Colours:** the **Options** menu (gear) offers six themes: blue, red, purple, yellow, green and light (white background, high contrast; the map stays dark). Alerts are red, or blue in the red theme.
 The map background is a separate setting for each system (Stanton, Pyro, Nyx). Your choices are kept on each device.
+
+<img src="docs/captures/en/theme-clair.png" alt="Light theme" width="420">
 
 ### Controlling the ship
 
@@ -179,18 +181,18 @@ Start the game, then copy the passphrase from **Options > Comms, FOIP, VR & Head
 ## 2. Get the exe
 
 **Easiest way:** the [Releases](https://github.com/akulafr/cockpit-telemetrie/releases) page, latest version.
-Download the zip with the version in its name (e.g. `STARPIT-telemetrie-v1.0.0.zip`) and
+Download the zip with the version in its name (e.g. `STARPIT-telemetrie-v1.0.1.zip`) and
 extract it: it contains the exe and the license texts. The exe runs on its own, with no installation. It uses WebView2, already included in Windows 11.
 
 **Automatic updates**: at each launch, the app checks for a newer Release. If there is one, it downloads
 the zip, verifies its checksum, replaces the exe and the license texts in its folder, then restarts by itself. If you have already
 started using it, it offers to restart instead of doing it on its own.
-The window title shows the current version (e.g. "STARPIT Telemetry v1.0.0").
+The window title shows the current version (e.g. "STARPIT Telemetry v1.0.1").
 Offline, or if GitHub does not respond, it starts normally and tries again next time.
 To turn this off: on the connection screen, untick "Update the app automatically at launch". The app must be in a
 folder you can write to (Desktop, Documents, etc.), not in `Program Files`.
 
-**Name of the exe**: the exe you download carries its version, e.g. `STARPIT-telemetrie-v1.0.0.exe`. At each automatic
+**Name of the exe**: the exe you download carries its version, e.g. `STARPIT-telemetrie-v1.0.1.exe`. At each automatic
 update the number follows the new version: a shortcut to the old name has to be redone, and Windows may ask again for firewall
 permission for sharing. To avoid this, rename the exe without a number (e.g. `STARPIT.exe`): the app then keeps its name.
 The other file in the Release, `Cockpit-telemetrie.zip`, is for the automatic update (same app, no number in the name).
@@ -226,7 +228,7 @@ Windows SmartScreen may warn that the exe is not signed: "More info" > "Run anyw
   French, English otherwise. The **Options** menu (gear) switches language, and the choice is remembered separately on each device.
   Location names and texts sent by the game (missions, seats) stay in the game's language.
 - **Demo mode** (connection screen): fictional data, to see the interface without the game.
-- Another port, or another PC without using [sharing](#on-a-second-pc) (advanced): `STARPIT-telemetrie-v1.0.0.exe --endpoint 192.168.1.20:2942`. For another PC, first enable
+- Another port, or another PC without using [sharing](#on-a-second-pc) (advanced): `STARPIT-telemetrie-v1.0.1.exe --endpoint 192.168.1.20:2942`. For another PC, first enable
   **Local Services Access > External** in the game. The connection is not encrypted: keep it to your local network.
 
 ## Sharing to a phone or tablet (local network)
