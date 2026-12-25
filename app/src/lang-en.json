@@ -192,7 +192,7 @@
   "Zoome sur une planète ou une lune pour les voir.": "Zoom in on a planet or moon to see them.",
   "masqué": "hidden", "affiché": "shown",
   "Zoomer (molette, ou touche +)": "Zoom in (wheel, or + key)", "Dézoomer (molette, ou touche −)": "Zoom out (wheel, or − key)",
-  "Distance à l'étoile": "Distance to the star", "Distance de toi": "Distance from you", "{0} UA": "{0} AU",
+  "Distance à l'étoile": "Distance to the star", "Distance de toi": "Distance from you", "{0} UA": "{0} AU", "{0} M km": "{0}M km", "Grandes distances": "Long distances", "Kilomètres (km)": "Kilometres (km)", "Gigamètres (Gm)": "Gigametres (Gm)",
   "Relevé de mai 2022 (3.17), non vérifié depuis : ce lieu a pu bouger ou disparaître.": "Surveyed in May 2022 (3.17), not checked since: this place may have moved or disappeared.",
   "Lieux proches de {0}": "Places near {0}", "Alentours": "Nearby",
   "{0} · départ inconnu": "{0} · unknown origin", "{0} · position inconnue": "{0} · unknown position", "{0} · lieu absent de la carte": "{0} · location not on the map",

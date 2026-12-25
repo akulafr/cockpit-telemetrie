@@ -2,6 +2,7 @@
 // Outil non officiel, non affilié à Cloud Imperium Games. Basé sur le Telemetry Viewer du SDK.
 // L'app lit le flux de télémétrie. Les seules actions envoyées au jeu viennent d'un clic du joueur (commandes.ts), et c'est éteint par défaut.
 
+import { distance, setupDistance } from "./distance";
 import { vitesseQuantique } from "./vitesse-quantique";
 import "@fontsource/saira-condensed/400.css";
 import "@fontsource/saira-condensed/600.css";
@@ -88,14 +89,6 @@ function setFormats(): void {
   fmt1 = new Intl.NumberFormat(locale(), { maximumFractionDigits: 1, minimumFractionDigits: 1 });
 }
 setFormats();
-
-function distance(m: number): string {
-  const v = Math.max(0, m);
-  if (v < 1e3) return `${fmtInt.format(v)} m`;
-  if (v < 1e6) return `${fmt1.format(v / 1e3)} km`;
-  if (v < 1e9) return `${(v / 1e6).toLocaleString(locale(), { maximumFractionDigits: 2, minimumFractionDigits: 2 })} Mm`;
-  return `${(v / 1e9).toLocaleString(locale(), { maximumFractionDigits: 2, minimumFractionDigits: 2 })} Gm`;
-}
 
 // ───────────────────────── Traductions ─────────────────────────
 
@@ -543,7 +536,7 @@ function render(f: TelemetryFrame): void {
   state("qt.state", q?.state === "traveling" ? "on" : q?.state === "aligning" ? "warn" : "");
   text("qt.dest", q?.destination?.display_name || t("Aucune destination"));
   text("qt.eta", q?.eta_seconds != null ? duration(q.eta_seconds) : DASH);
-  text("qt.dist", q?.remaining_distance_m != null ? distance(q.remaining_distance_m) : DASH);
+  text("qt.dist", q?.remaining_distance_m != null ? distance(q.remaining_distance_m, true) : DASH);
   if (q?.state === "traveling" && q.remaining_distance_m != null) {
     if (qtStartDist == null || q.remaining_distance_m > qtStartDist) qtStartDist = q.remaining_distance_m;
     const r = qtStartDist > 0 ? 1 - q.remaining_distance_m / qtStartDist : 0;
@@ -1552,6 +1545,7 @@ async function main(): Promise<void> {
   for (const b of document.querySelectorAll("[data-lang-switch]")) b.addEventListener("click", switchLang);
   buildPanels();
   setupView(); setupJournal(); setupServeur();
+  setupDistance(repaint);
   setupOptions(switchLang, repaint, () => (IS_TAURI ? () => { invoke("open_repo").catch(() => {}); } : null));
   await loadTauri();
   setupCommandes(IS_TAURI ? invoke : null, () => (mode === "connected" ? "game" : mode === "relay" || mode === "demo" ? mode : "none"));
