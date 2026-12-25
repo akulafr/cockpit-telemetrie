@@ -4,7 +4,7 @@
 import { $ } from "./dom";
 import { icon } from "./icons";
 import { lang, t, type Key } from "./i18n";
-import { fond, FOND_CHOIX, FOND_SYSTEMES, setFond, setTheme, theme, THEMES } from "./theme";
+import { fond, FOND_CHOIX, FOND_SYSTEMES, apparence, MODES, setFond, setTheme, theme, THEMES } from "./theme";
 import { resetSeuils, seuils, setSeuil, type Seuil } from "./seuils";
 
 const CHAMPS: [Seuil, Key][] = [["fuel", "Carburant"], ["shield", "Boucliers"], ["hull", "Coque"], ["hunger", "Faim"], ["thirst", "Soif"]];
@@ -13,6 +13,7 @@ const CHAMPS: [Seuil, Key][] = [["fuel", "Carburant"], ["shield", "Boucliers"], 
 export function drawOptions(): void {
   for (const b of document.querySelectorAll<HTMLElement>("[data-lang]")) b.dataset.s = b.dataset.lang === lang() ? "on" : "off";
   const on = (b: boolean) => `data-s="${b ? "on" : "off"}" aria-pressed="${b}"`;
+  $("opt-modes").innerHTML = MODES.map(([id, l]) => `<button type="button" class="tog" data-mode-id="${id}" ${on(id === apparence())}>${t(l)}</button>`).join("");
   $("opt-themes").innerHTML = THEMES.map(([id, l, c]) =>
     `<button type="button" class="tog" data-theme-id="${id}" ${on(id === theme())}><i style="--p:${c}"></i>${t(l)}</button>`).join("");
   // Une ligne par système : « Défaut », puis les autres couleurs en pastilles (leur nom au survol).
@@ -30,9 +31,13 @@ export function setupOptions(switchLang: () => void, repaint: () => void, openRe
   b.addEventListener("click", () => { drawOptions(); $("opt").hidden = false; });
   $("opt-close").addEventListener("click", () => { $("opt").hidden = true; });
   for (const l of document.querySelectorAll<HTMLElement>("[data-lang]")) l.addEventListener("click", () => { if (l.dataset.lang !== lang()) switchLang(); });
+  $("opt-modes").addEventListener("click", (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>("[data-mode-id]");
+    if (b) { setTheme(theme(), b.dataset.modeId!); drawOptions(); repaint(); }
+  });
   $("opt-themes").addEventListener("click", (e) => {
     const b = (e.target as HTMLElement).closest<HTMLElement>("[data-theme-id]");
-    if (b) { setTheme(b.dataset.themeId!); drawOptions(); repaint(); }
+    if (b) { setTheme(b.dataset.themeId!, apparence()); drawOptions(); repaint(); }
   });
   $("opt-fonds").addEventListener("click", (e) => {
     const b = (e.target as HTMLElement).closest<HTMLElement>("[data-fond-sys]");

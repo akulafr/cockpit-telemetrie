@@ -19,7 +19,7 @@ import { armed, armesHtml, renderArmes } from "./armes";
 import { noteJournal, setupJournal } from "./journal";
 import { renderServeur, setupServeur } from "./serveur";
 import { drawOptions, setupOptions } from "./options";
-import { loadTheme, pal, theme } from "./theme";
+import { apparence, loadTheme, pal, theme } from "./theme";
 import { renderRouge } from "./seuils";
 import { collectPage, lang, locale, percent, say, sayRaw, setLang, t, translatePage, type Key } from "./i18n";
 
@@ -293,7 +293,7 @@ function buildPanels(): void {
 
 let compassKey = "";
 function drawCompass(heading: number): void {
-  const key = `${heading.toFixed(1)}|${document.fonts?.status}|${lang()}|${theme()}`;
+  const key = `${heading.toFixed(1)}|${document.fonts?.status}|${lang()}|${theme()}|${apparence()}`;
   if (key === compassKey) return;
   compassKey = key;
   const c = el("flt.compass")[0] as HTMLCanvasElement | undefined;
