@@ -2,6 +2,7 @@
 // Outil non officiel, non affilié à Cloud Imperium Games. Basé sur le Telemetry Viewer du SDK.
 // L'app lit le flux de télémétrie. Les seules actions envoyées au jeu viennent d'un clic du joueur (commandes.ts), et c'est éteint par défaut.
 
+import { vitesseQuantique } from "./vitesse-quantique";
 import "@fontsource/saira-condensed/400.css";
 import "@fontsource/saira-condensed/600.css";
 import "@fontsource/saira-condensed/700.css";
@@ -440,15 +441,19 @@ function render(f: TelemetryFrame): void {
   renderRouge(f);
 
   // ── Vol
+  const vq = vitesseQuantique(v.quantum_travel, f.header.game_time_unix_ms);
   show("flt.body", !!fl1);
   text("flt.mode", v.master_mode ? tr("master", v.master_mode.mode) : "");
   if (fl1) {
     const ins = fl1.instruments;
-    // En saut quantique la vitesse dépasse les millions de m/s : au-delà de 10 000 m/s, on passe en km/s.
-    const fast = ins.speed >= 10000;
-    text("flt.speed", fast ? fmtInt.format(ins.speed / 1000) : fmtInt.format(ins.speed));
+    // En voyage quantique, la vitesse du jeu reste figée : vitesse calculée (« ≈ », trois chiffres significatifs), ou un tiret.
+    // Au-delà de 10 000 m/s, on passe en km/s.
+    const saut = v.quantum_travel?.state === "traveling";
+    const speed = saut ? vq && Number(vq.toPrecision(3)) : ins.speed;
+    const fast = saut || ins.speed >= 10000, env = saut ? "≈ " : "";
+    text("flt.speed", speed == null ? DASH : env + (fast ? fmtInt.format(speed / 1000) : fmtInt.format(speed)));
     text("flt.unit", fast ? "km/s" : "m/s");
-    text("flt.kmh", fast ? `${percent(fmt1.format((ins.speed / 299792458) * 100))} c` : `${fmtInt.format(ins.speed * 3.6)} km/h`);
+    text("flt.kmh", speed == null ? "" : env + (fast ? `${percent(fmt1.format((speed / 299792458) * 100))} c` : `${fmtInt.format(speed * 3.6)} km/h`));
     drawCompass(ins.heading);
     text("flt.alt", ft("alt")); text("flt.ralt", ft("radar_alt")); text("flt.vsi", ft("vsi"));
     text("flt.g", ins.g_meter ? `${fmt1.format(ins.g_meter.current)} / ${fmt1.format(ins.g_meter.max)}` : DASH);

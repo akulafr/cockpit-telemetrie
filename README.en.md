@@ -35,7 +35,7 @@ To see the interface without the game: **Demo mode**, on the connection screen.
 
 | Panel | Content |
 |---|---|
-| Ship | Flight (shown at the controls): speed, heading (compass), altitude, radar altitude, vertical speed, G, atmo density, landing gear, hydrogen, quantum fuel, boost, master mode, IFCS. Status: name, manufacturer, hull, shields by face around the ship's silhouette, system power (on, off, orange or red when there is a problem; for weapons and shields, a minor issue is ignored when hull and shields are at 100% and every weapon is ready), lights, doors, wings or arms open or closed. Power, lights and IFCS are icons: their name and state show on hover, or on tap on a phone |
+| Ship | Flight (shown at the controls): speed (worked out, with "≈", during quantum travel), heading (compass), altitude, radar altitude, vertical speed, G, atmo density, landing gear, hydrogen, quantum fuel, boost, master mode, IFCS. Status: name, manufacturer, hull, shields by face around the ship's silhouette, system power (on, off, orange or red when there is a problem; for weapons and shields, a minor issue is ignored when hull and shields are at 100% and every weapon is ready), lights, doors, wings or arms open or closed. Power, lights and IFCS are icons: their name and state show on hover, or on tap on a phone |
 | Navigation | Position (system › planet › location), armistice zone, jurisdiction, quantum travel (destination, time, distance, progress, spool, calibration), tracked mission |
 | Character | Name, CrimeStat, aUEC balance, health, oxygen, hunger, thirst, temperature, heart rate, gravity, pressure, radiation, atmosphere, seat and role. At the controls of a ship, reduced to temperature, hunger and thirst |
 | Weapons | Shown at the controls: weapons ready to fire, name and state of each weapon, decoys and noise |
@@ -179,7 +179,7 @@ To see FPS and ping in the top bar, also add `server.game.telemetry.debug.displa
 ## 2. Get the exe
 
 **Easiest way:** the [Releases](https://github.com/akulafr/cockpit-telemetrie/releases) page, latest version.
-Download the zip with the version in its name (e.g. `STARPIT-telemetrie-v1.0.1.zip`) and
+Download the `STARPIT-telemetrie-v…` zip (e.g. `STARPIT-telemetrie-v1.0.1.zip`) and
 extract it: it contains the exe and the license texts. The exe runs on its own, with no installation. It uses WebView2, already included in Windows 11.
 
 **Automatic updates**: at each launch, the app checks for a newer Release. If there is one, it downloads
@@ -193,7 +193,6 @@ folder you can write to (Desktop, Documents, etc.), not in `Program Files`.
 **Name of the exe**: the exe you download carries its version, e.g. `STARPIT-telemetrie-v1.0.1.exe`. At each automatic
 update the number follows the new version: a shortcut to the old name has to be redone, and Windows may ask again for firewall
 permission for sharing. To avoid this, rename the exe without a number (e.g. `STARPIT.exe`): the app then keeps its name.
-The other file in the Release, `Cockpit-telemetrie.zip`, is for the automatic update (same app, no number in the name).
 
 **The version being tested, with nothing to install:** the
 [Actions](https://github.com/akulafr/cockpit-telemetrie/actions/workflows/construire-windows.yml) tab, latest successful run
