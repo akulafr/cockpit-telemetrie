@@ -1,7 +1,7 @@
 {
   "name": "cockpit-telemetrie",
   "private": true,
-  "version": "1.0.2-essai.8",
+  "version": "1.0.2",
   "scripts": {
     "dev": "node licences.mjs && vite",
     "build": "node licences.mjs && node verif-langues.mjs && tsc --noEmit -p . && vite build"

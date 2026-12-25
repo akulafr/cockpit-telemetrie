@@ -180,18 +180,18 @@ Pour voir les FPS et le ping dans la barre du haut, ajoute aussi `server.game.te
 ## 2. Obtenir l'exe
 
 **Le plus simple :** page [Releases](https://github.com/akulafr/cockpit-telemetrie/releases), dernière version.
-Télécharge le zip `STARPIT-telemetrie-v…` (ex. `STARPIT-telemetrie-v1.0.1.zip`) et
+Télécharge le zip `STARPIT-telemetrie-v…` (ex. `STARPIT-telemetrie-v1.0.2.zip`) et
 extrais-le : il contient l'exe et les textes de licence. L'exe fonctionne seul, sans installation. Il utilise WebView2, déjà présent dans Windows 11.
 
 **Mises à jour automatiques** : à chaque lancement, l'app regarde s'il existe une Release plus
 récente. Si oui, elle télécharge le zip, vérifie son empreinte, remplace l'exe et les textes de licence dans son dossier,
 puis redémarre toute seule. Si tu as déjà commencé à t'en servir, elle te propose de redémarrer au lieu de le faire d'office.
-Le titre de la fenêtre indique la version en cours (ex. « STARPIT télémétrie v1.0.1 »).
+Le titre de la fenêtre indique la version en cours (ex. « STARPIT télémétrie v1.0.2 »).
 Hors ligne, ou si GitHub ne répond pas, elle se lance normalement et réessaie la fois suivante.
 Pour désactiver : écran de connexion, décoche « Mettre l'app à jour automatiquement au lancement ». L'app doit être dans un
 dossier où tu peux écrire (Bureau, Documents, etc.), pas dans `Program Files`.
 
-**Nom de l'exe** : l'exe téléchargé porte sa version, ex. `STARPIT-telemetrie-v1.0.1.exe`. À chaque mise à jour
+**Nom de l'exe** : l'exe téléchargé porte sa version, ex. `STARPIT-telemetrie-v1.0.2.exe`. À chaque mise à jour
 automatique, le numéro suit la nouvelle version : un raccourci vers l'ancien nom est à refaire, et Windows peut redemander l'autorisation
 du pare-feu pour le partage. Pour l'éviter, renomme l'exe sans numéro (ex. `STARPIT.exe`) : l'app ne change alors plus son nom.
 
@@ -227,7 +227,7 @@ Windows SmartScreen peut avertir que l'exe n'est pas signé : « Informations co
   français, anglais sinon. Le menu **Options** (engrenage) change de langue et le choix est mémorisé, séparément sur chaque appareil.
   Les noms de lieux et les textes envoyés par le jeu (missions, sièges) restent dans la langue du jeu.
 - **Mode démo** (écran de connexion) : données fictives, pour voir l'interface sans le jeu.
-- Autre port, ou autre PC sans passer par le [partage](#sur-un-second-pc) (avancé) : `STARPIT-telemetrie-v1.0.1.exe --endpoint 192.168.1.20:2942`. Pour un autre PC, active d'abord
+- Autre port, ou autre PC sans passer par le [partage](#sur-un-second-pc) (avancé) : `STARPIT-telemetrie-v1.0.2.exe --endpoint 192.168.1.20:2942`. Pour un autre PC, active d'abord
   **Local Services Access > External** dans le jeu. La connexion n'est pas chiffrée : à réserver à ton réseau local.
 
 ## Partage sur téléphone / tablette (réseau local)
@@ -311,7 +311,7 @@ le dossier `crates/` par le sien, puis reconstruis.
 - Chaque envoi de code sur `main` compile l'exe (environ 3 min avec le cache, 11 min sans) et le garde 90 jours en artefact, avec les licences. Une modification
   limitée à la documentation ne lance rien. Pour relancer à la main : onglet **Actions** > **Run workflow**.
 - Pour une nouvelle version : change le numéro dans `app/src-tauri/tauri.conf.json` (et `Cargo.toml`, `package.json`), puis
-  **Releases** > **Draft a new release**, crée le tag du même numéro (ex. `v1.0.1`) et publie. Si les deux diffèrent, la compilation s'arrête.
+  **Releases** > **Draft a new release**, crée le tag du même numéro (ex. `v1.0.2`) et publie. Si les deux diffèrent, la compilation s'arrête.
   Le zip `STARPIT-telemetrie-vX.Y.Z.zip` (exe et licences) y est joint à la fin de la compilation. Il sert au téléchargement et à la mise à jour
   automatique : ne renomme ni le zip ni l'exe qu'il contient, les apps installées les cherchent sous ces noms.
   Exception : la première Release après la 1.0.1 reçoit aussi `Cockpit-telemetrie.zip`, le nom que cherchent la 1.0.0 et la 1.0.1.
@@ -329,5 +329,5 @@ Tout texte affiché passe par `t("…")`. `npm run build` échoue si une traduct
 
 ```
 cargo run -p sc-telemetry-mock --example serve_demo     # affiche MOCK_ADDR=127.0.0.1:xxxxx
-STARPIT-telemetrie-v1.0.1.exe --endpoint 127.0.0.1:xxxxx        # phrase de passe : demo-pass
+STARPIT-telemetrie-v1.0.2.exe --endpoint 127.0.0.1:xxxxx        # phrase de passe : demo-pass
 ```
