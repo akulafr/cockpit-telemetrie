@@ -18,6 +18,7 @@ import { silhouetteVehicule } from "./silhouettes-vehicules";
 import { groundSeat, isGroundType, type GroundKind } from "./vehicles";
 import { $, duration, el, escapeHtml, forgetNodes, html, show, state, text } from "./dom";
 import { armed, armesHtml, renderArmes } from "./armes";
+import { chosenOnMap, gamelogFrame, gamelogStop } from "./gamelog";
 import { bilan, noteJournal, setupJournal } from "./journal";
 import { renderServeur, setupServeur } from "./serveur";
 import { drawOptions, setupOptions } from "./options";
@@ -533,7 +534,9 @@ function render(f: TelemetryFrame): void {
   const q = v.quantum_travel;
   text("qt.state", q ? tr("qt", q.state) : DASH);
   state("qt.state", q?.state === "traveling" ? "on" : q?.state === "aligning" ? "warn" : "");
-  text("qt.dest", q?.destination?.display_name || t(q && q.calibration_ratio > 0 ? "Destination non transmise par le jeu" : "Aucune destination"));
+  const onMap = mode === "connected" && q && (q.state === "idle" || q.state === "aligning") ? chosenOnMap() : null;
+  text("qt.dest", q?.destination?.display_name || (onMap ? t("Choisie sur la carte : {0}", onMap)
+    : t(q && q.calibration_ratio > 0 ? "Destination non transmise par le jeu" : "Aucune destination")));
   text("qt.eta", q?.eta_seconds != null ? duration(q.eta_seconds) : DASH);
   text("qt.dist", q?.remaining_distance_m != null ? distance(q.remaining_distance_m, true) : DASH);
   if (q?.state === "traveling" && q.remaining_distance_m != null) {
@@ -1488,7 +1491,7 @@ function acceptFrame(f: TelemetryFrame | null): boolean {
   if (!f || !f.vehicle || !f.actor || f.header.sequence === lastSeq) return false;
   lastSeq = f.header.sequence; lastFrameAt = performance.now();
   render(f);
-  if (mode === "connected") commandesFrame(f);
+  if (mode === "connected") { commandesFrame(f); gamelogFrame(f, settings.address, gameDirSaved(), invoke); }
   return true;
 }
 
@@ -1553,7 +1556,7 @@ async function main(): Promise<void> {
 
   await listen("tick", backgroundTick);
   await listen<string>("telemetry-connected", () => {
-    mode = "connected"; lastFrameAt = 0; lastSeq = -1; commandesStop(); starmap?.clearReading();
+    mode = "connected"; lastFrameAt = 0; lastSeq = -1; commandesStop(); gamelogStop(); starmap?.clearReading();
     setStatus("ok", "Connecté · {0}", settings.address);
     askShare();
   });

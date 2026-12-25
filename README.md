@@ -73,11 +73,15 @@ estimés d'après ton dernier clic, et faux si tu les changes au joystick ou à 
 
 **Confirmé en jeu :** les lumières et le VTOL. Les autres commandes n'ont pas encore été toutes confirmées en jeu.
 
+**Destination avant le saut :** le jeu n'envoie son nom qu'une fois le saut lancé. En attendant, l'app affiche « Choisie sur la carte : … » quand elle connaît le nom du dernier lieu
+choisi sur la carte du jeu : planètes, lunes, et lieux au sol déjà approchés depuis le lancement du jeu. Une cible prise directement dans le viseur n'est pas détectée.
+
 **Alertes :** un cadre passe en rouge quand quelque chose manque : carburant, boucliers, faim ou soif. Une coque basse met en rouge sa barre et la silhouette.
 Les seuils se règlent dans **Options**, tout comme l'unité des grandes distances : gigamètres (Gm, par défaut, comme dans le jeu) ou kilomètres (« 45,2 M km » pour 45,2 millions de km).
 
 **Journal de session** (bouton à gauche de l'engrenage) : gains, dépenses, sauts quantiques, lieux, vaisseaux, morts et CrimeStat, avec le bilan de la session.
 L'app le construit pendant qu'elle est ouverte, même fenêtre réduite, et garde les dernières sessions sur l'appareil. Le jeu n'indique pas la raison d'un gain ou d'une dépense.
+Sur le PC de jeu, il note aussi les **blueprints reçus** (jeu en anglais).
 Sur un téléphone, il s'arrête quand l'écran est verrouillé.
 
 **Détail du serveur** : clique sur les FPS en haut (sur le ping, en petite fenêtre ou sur téléphone) pour voir les performances du serveur, le ping et les paquets perdus.
@@ -290,6 +294,9 @@ aucune action n'est possible par le réseau.
 Tout reste sur ton PC. Réglages, phrase de passe (si « Se souvenir » est coché) et code de partage sont gardés
 en clair dans le profil Windows de l'app. Seules connexions Internet, toutes vers GitHub : les données de la carte et la
 recherche de mise à jour au lancement (désactivable). L'app n'y envoie rien sur toi ; comme tout site, GitHub voit ton adresse IP.
+
+Pour les blueprints et la destination choisie sur la carte, l'app lit `Game.log`, le journal que le jeu écrit dans son dossier. Lecture seule, sur ce PC :
+seuls ces noms sont gardés ou affichés, rien n'est envoyé. CIG n'a pas dit si cette lecture est autorisée ; elle sera retirée au besoin.
 
 ## Licence
 
