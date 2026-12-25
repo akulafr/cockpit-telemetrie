@@ -49,7 +49,7 @@ Pour voir l'interface sans le jeu : **Mode démo**, sur l'écran de connexion.
 <td align="center">Demi-écran (zoom auto)</td><td align="center">Téléphone (partage)</td><td align="center">Boucliers par face</td>
 </tr></table>
 
-**Couleurs :** le menu **Options** (engrenage) propose six thèmes : bleu, rouge, violet, jaune, vert et clair (fond blanc, contraste élevé ; la carte reste sombre). Les alertes sont en rouge, ou en bleu dans le thème rouge.
+**Couleurs :** le menu **Options** (engrenage) propose une apparence, sombre ou claire (contraste élevé ; la carte reste sombre), et cinq couleurs pour chacune : bleu, rouge, violet, jaune et vert. Les alertes sont en rouge, ou en bleu avec la couleur rouge.
 Le fond de la carte se choisit à part, pour chaque système (Stanton, Pyro, Nyx). Les choix sont gardés sur chaque appareil.
 
 <img src="docs/captures/theme-clair.png" alt="Thème clair" width="420">

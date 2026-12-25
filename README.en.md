@@ -49,7 +49,7 @@ To see the interface without the game: **Demo mode**, on the connection screen.
 <td align="center">Half screen (auto zoom)</td><td align="center">Phone (sharing)</td><td align="center">Shields by face</td>
 </tr></table>
 
-**Colours:** the **Options** menu (gear) offers six themes: blue, red, purple, yellow, green and light (white background, high contrast; the map stays dark). Alerts are red, or blue in the red theme.
+**Colours:** the **Options** menu (gear) offers a dark or a light look (high contrast; the map stays dark), each in five colours: blue, red, purple, yellow and green. Alerts are red, or blue with the red colour.
 The map background is a separate setting for each system (Stanton, Pyro, Nyx). Your choices are kept on each device.
 
 <img src="docs/captures/en/theme-clair.png" alt="Light theme" width="420">
