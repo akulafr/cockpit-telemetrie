@@ -52,7 +52,8 @@ function cruise(t: number): TelemetryFrame {
   };
 
   return {
-    header: { sequence: Math.floor(t * 20), game_time_unix_ms: Date.now() },
+    // Horloge dix fois plus rapide : le voyage de démonstration dure une minute, sa vitesse calculée dépasserait sinon celle de la lumière.
+    header: { sequence: Math.floor(t * 20), game_time_unix_ms: Math.round(t * 10_000) },
     has_actor: true,
     game: {
       state: "in_game", menu_open: false, game_mode: "",

@@ -1,6 +1,7 @@
 // Journal de session : ce qui s'est passé pendant que l'app était ouverte. Le jeu n'envoie aucun historique, l'app
 // compare les trames entre elles. Elle voit donc qu'un solde a changé, jamais pourquoi. Gardé sur cet appareil seulement.
 
+import { distance } from "./distance";
 import { $, duration, escapeHtml, store, stored } from "./dom";
 import { icon, type Icon } from "./icons";
 import { locale, percent, t, type Key } from "./i18n";
@@ -85,20 +86,24 @@ function reset(): void { place = placeNew = ship = contract = ""; crime = null; 
 
 const num = (n: number) => Math.round(n).toLocaleString(locale());
 const signed = (n: number) => `${n < 0 ? "−" : "+"}${num(Math.abs(n))}`;
-const gm = (m: number) => `${(m / 1e9).toLocaleString(locale(), { maximumFractionDigits: 1 })} Gm`;
 
 function line(e: Entry): [string, string, string] { // texte, détail à droite, couleur
   switch (e.k) {
     case "money": return [t(e.n! > 0 ? "Gain" : "Dépense"), `${signed(e.n!)} aUEC`, e.n! > 0 ? "on" : "warn"];
     case "place": return [e.s!, "", ""];
     case "jump": case "stop": return [t(e.k === "jump" ? "Saut vers {0}" : "Saut interrompu vers {0}", e.s || "?"),
-      [gm(e.m ?? 0), duration(e.n ?? 0), e.fuel ? `−${percent(String(Math.round(e.fuel * 100)))}` : ""].filter(Boolean).join(" · "), e.k === "stop" ? "warn" : ""];
+      [distance(e.m ?? 0), duration(e.n ?? 0), e.fuel ? `−${percent(String(Math.round(e.fuel * 100)))}` : ""].filter(Boolean).join(" · "), e.k === "stop" ? "warn" : ""];
     case "dead": return [t("Mort"), "", "bad"];
     case "down": return [t("À terre"), "", "bad"];
     case "ship": return [t("À bord : {0}", e.s!), "", ""];
     case "contract": return [t("Mission suivie : {0}", e.s!), "", ""];
     case "crime": return [`CrimeStat ${e.n}`, "", e.n ? "bad" : "on"];
   }
+}
+/** Bilan de la session en cours, dépenses comprises : le même que dans la fenêtre Journal ; null tant qu'aucun solde n'est reçu. */
+export function bilan(): string | null {
+  const s = sessions[0];
+  return s?.first == null || s.last == null ? null : signed(s.last - s.first);
 }
 let drawn = "";
 function draw(): void {
@@ -114,7 +119,7 @@ function draw(): void {
     const cells: [Key, string, string][] = [
       ["Durée", duration((s.end - s.start) / 1000), ""], ["Bilan", `${signed(net)}`, net < 0 ? "warning" : "good"], ["Par heure", hours > 0.1 ? signed(net / hours) : "—", ""],
       ["Gains", signed(up), "good"], ["Dépenses", down ? signed(down) : "0", down ? "warning" : ""], ["Solde", num(s.last ?? 0), ""],
-      ["Sauts", String(jumps.length), ""], ["Distance", gm(jumps.reduce((a, e) => a + (e.m ?? 0), 0)), ""], ["Morts", String(s.log.filter((e) => e.k === "dead").length), ""],
+      ["Sauts", String(jumps.length), ""], ["Distance", distance(jumps.reduce((a, e) => a + (e.m ?? 0), 0)), ""], ["Morts", String(s.log.filter((e) => e.k === "dead").length), ""],
     ];
     body = `<div class="cells">${cells.map(([l, v, c]) => `<div class="cell"><span>${t(l)}</span><b data-s="${c}">${v}</b></div>`).join("")}</div>
       <ol class="jolog">${[...s.log].reverse().map((e) => { const [a, b, c] = line(e); return `<li data-s="${c}"><time>${hour(e.at)}</time>${icon(ICONS[e.k])}<span>${escapeHtml(a)}</span><b>${escapeHtml(b)}</b></li>`; }).join("")}</ol>`;

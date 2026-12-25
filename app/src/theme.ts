@@ -1,17 +1,19 @@
-// Thèmes de couleurs, choisis dans la fenêtre Options. Les teintes sont dans style.css ; le choix est gardé sur chaque appareil.
+// Thèmes : une apparence (sombre ou claire) et une couleur, choisies dans la fenêtre Options. Les teintes sont dans style.css ; le choix est gardé sur chaque appareil.
 // La carte et la boussole sont dessinées sur un canvas, qui ne connaît pas les variables CSS : `pal` leur en donne une copie.
 
 import { $, store, stored } from "./dom";
 import type { Key } from "./i18n";
 
-const KEY = "cockpit.theme";
+const KEY = "cockpit.theme", MODE_KEY = "cockpit.mode";
 /** Identifiant, nom, couleur de la pastille. */
-export const THEMES: [string, Key, string][] = [["bleu", "Bleu", "#4fd1ff"], ["rouge", "Rouge", "#ff5f57"], ["violet", "Violet", "#b794ff"], ["jaune", "Jaune", "#f7e14b"], ["vert", "Vert", "#4fe07f"], ["clair", "Clair", "#ffffff"]];
+export const THEMES: [string, Key, string][] = [["bleu", "Bleu", "#4fd1ff"], ["rouge", "Rouge", "#ff5f57"], ["violet", "Violet", "#b794ff"], ["jaune", "Jaune", "#f7e14b"], ["vert", "Vert", "#4fe07f"]];
+/** Apparence, indépendante de la couleur. */
+export const MODES: [string, Key][] = [["sombre", "Sombre"], ["clair", "Clair"]];
 const root = document.documentElement;
 
 const VARS = { acc: "cyan", station: "station", warn: "amber", warnRgb: "warn-rgb", warnSoft: "warn-soft", edge: "edge-rgb", tick: "tick-rgb",
   poi: "poi", old: "old", city: "city", citySoft: "city-soft", jump: "jump", jumpSoft: "jump-soft" } as const;
-/** La boussole, sur le fond des panneaux : la carte a ses propres teintes dans le thème clair. */
+/** La boussole, sur le fond des panneaux : la carte a ses propres teintes dans l'apparence claire. */
 const VARS_BOUSSOLE = { compass: "compass", compass2: "compass2", compassTick: "tick-rgb", compassMark: "amber" } as const;
 export const pal = {} as Record<keyof typeof VARS | keyof typeof VARS_BOUSSOLE, string>;
 function readPal(): void {
@@ -22,7 +24,9 @@ function readPal(): void {
 }
 
 export const theme = (): string => root.dataset.theme ?? "bleu";
-function apply(id: string): void {
+export const apparence = (): string => root.dataset.mode ?? "sombre";
+function apply(id: string, m: string): void {
+  if (m === "clair") root.dataset.mode = m; else delete root.dataset.mode;
   if (id !== "bleu" && THEMES.some(([k]) => k === id)) root.dataset.theme = id; else delete root.dataset.theme;
   readPal();
 }
@@ -35,8 +39,8 @@ export const FOND_SYSTEMES: [string, string, string, string][] = [["stanton", "S
 const fonds: Record<string, string> = {};
 /** Couleur choisie pour ce système, ou "" pour celle par défaut. */
 export const fond = (sys: string): string => fonds[sys] ?? "";
-/** Les thèmes proposés comme fond de carte : pas le clair, la carte reste sombre. */
-export const FOND_CHOIX = THEMES.filter(([id]) => id in FONDS);
+/** Les thèmes proposés comme fond de carte : la carte reste sombre dans les deux apparences. */
+export const FOND_CHOIX = THEMES;
 /** Les deux teintes du dégradé, ou null pour garder celles du système. */
 export const fondCarte = (sys: string): [string, string] | null => FONDS[fond(sys)] ?? null;
 export function setFond(sys: string, id: string): void {
@@ -44,14 +48,15 @@ export function setFond(sys: string, id: string): void {
   store(FOND_KEY, fonds);
 }
 
-export function setTheme(id: string): void {
-  apply(id);
-  try { localStorage.setItem(KEY, theme()); } catch { /* stockage indisponible */ }
+export function setTheme(id: string, m: string): void {
+  apply(id, m);
+  try { localStorage.setItem(KEY, theme()); localStorage.setItem(MODE_KEY, apparence()); } catch { /* stockage indisponible */ }
 }
 export function loadTheme(): void {
-  let id = "";
-  try { id = localStorage.getItem(KEY) ?? ""; } catch { /* stockage indisponible */ }
-  apply(id);
+  let id = "", m = "";
+  try { id = localStorage.getItem(KEY) ?? ""; m = localStorage.getItem(MODE_KEY) ?? ""; } catch { /* stockage indisponible */ }
+  if (id === "clair") { id = "bleu"; m = "clair"; } // STARPIT 1.0.1 : « Clair » était un thème, devenu le bleu clair
+  apply(id, m);
   const v = stored(FOND_KEY);
   for (const [sys] of FOND_SYSTEMES) { const c = v[sys]; if (typeof c === "string" && c in FONDS) fonds[sys] = c; }
 }

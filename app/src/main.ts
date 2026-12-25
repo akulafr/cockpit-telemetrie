@@ -2,11 +2,13 @@
 // Outil non officiel, non affilié à Cloud Imperium Games. Basé sur le Telemetry Viewer du SDK.
 // L'app lit le flux de télémétrie. Les seules actions envoyées au jeu viennent d'un clic du joueur (commandes.ts), et c'est éteint par défaut.
 
+import { distance, setupDistance } from "./distance";
+import { vitesseQuantique } from "./vitesse-quantique";
 import "@fontsource/saira-condensed/400.css";
 import "@fontsource/saira-condensed/600.css";
 import "@fontsource/saira-condensed/700.css";
 import type { TelemetryFrame, FieldReading, Availability } from "./types";
-import { commandeHint, commandesFrame, commandesStop, drawCommandes, setupCommandes } from "./commandes";
+import { commandeHint, commandesFrame, commandesStop, drawCommandes, setupCommandes, vtolOn } from "./commandes";
 import { demoFrame } from "./demo";
 import qrcode from "qrcode-generator";
 import { StarMap, type ReadPosition } from "./starmap";
@@ -16,10 +18,10 @@ import { silhouetteVehicule } from "./silhouettes-vehicules";
 import { groundSeat, isGroundType, type GroundKind } from "./vehicles";
 import { $, duration, el, escapeHtml, forgetNodes, html, show, state, text } from "./dom";
 import { armed, armesHtml, renderArmes } from "./armes";
-import { noteJournal, setupJournal } from "./journal";
+import { bilan, noteJournal, setupJournal } from "./journal";
 import { renderServeur, setupServeur } from "./serveur";
 import { drawOptions, setupOptions } from "./options";
-import { loadTheme, pal, theme } from "./theme";
+import { apparence, loadTheme, pal, theme } from "./theme";
 import { renderRouge } from "./seuils";
 import { collectPage, lang, locale, percent, say, sayRaw, setLang, t, translatePage, type Key } from "./i18n";
 
@@ -88,14 +90,6 @@ function setFormats(): void {
 }
 setFormats();
 
-function distance(m: number): string {
-  const v = Math.max(0, m);
-  if (v < 1e3) return `${fmtInt.format(v)} m`;
-  if (v < 1e6) return `${fmt1.format(v / 1e3)} km`;
-  if (v < 1e9) return `${(v / 1e6).toLocaleString(locale(), { maximumFractionDigits: 2, minimumFractionDigits: 2 })} Mm`;
-  return `${(v / 1e9).toLocaleString(locale(), { maximumFractionDigits: 2, minimumFractionDigits: 2 })} Gm`;
-}
-
 // ───────────────────────── Traductions ─────────────────────────
 
 const T: Record<string, Record<string, Key | "—" | "">> = {
@@ -103,7 +97,6 @@ const T: Record<string, Record<string, Key | "—" | "">> = {
   gear: { retracted: "Rentré", deploying: "Sortie…", deployed: "Sorti", retracting: "Rentrée…", unspecified: DASH },
   qt: { off: "Éteint", idle: "Prêt", aligning: "Alignement", traveling: "En voyage", cooldown: "Refroidissement", unspecified: DASH },
   loco: { on_foot: "À pied", eva: "EVA", seated: "Assis", unspecified: DASH },
-  role: { pilot: "Pilote", gunner: "Artilleur", crew: "Équipage", unspecified: DASH },
   op: {
     inactive: "Inactif", flight: "Vol", combat: "Combat", turret: "Tourelle", missile: "Missiles", scanning: "Scan",
     mining: "Minage", quantum_navigation: "Navigation quantique", refuel: "Ravitaillement", salvage: "Récupération", unspecified: DASH,
@@ -133,7 +126,16 @@ const LUMIERES: [string, Icon, Key][] = [["lights", "light", "Lumières"]];
 const IFCS: [string, Icon, Key][] = [["ifcs_coupled", "coupled", "Mode couplé (stabilisation auto par les propulseurs)"], ["ifcs_cruise_mode", "cruise", "Croisière"], ["ifcs_g_safe", "gsafe", "G-Safe"],
   ["ifcs_esp", "esp", "ESP (aide à la visée)"], ["ifcs_speed_limiter", "limiter", "Limiteur de vitesse"], ["ifcs_proximity_assist", "proximity", "Assistance de proximité"],
   ["ifcs_gravity_compensation", "antigravity", "Compensation de gravité"], ["ifcs_stability", "stability", "Stabilité"]];
+const VTOL: [string, Icon, Key][] = [["vtol", "vtol", "VTOL (propulseurs vers le bas)"]];
 const PANNES: Record<string, Key> = { minor_on: "Problème mineur", minor_flashing: "Problème mineur", major_on: "Problème grave", major_flashing: "Problème grave" };
+/** Voyants dont un « problème mineur » est contredit par un vaisseau en parfait état (choix de Kevin). Un problème grave reste toujours affiché. */
+const CONTREDITS = ["weapons", "shield_generators"];
+/** Coque et boucliers à 100 % (tels qu'affichés), générateurs et armes allumés, toutes les armes prêtes. Une donnée absente ne prouve rien : faux. */
+function toutParfait(v: TelemetryFrame["vehicle"]["state"], armes: TelemetryFrame["weapons"]["weapons"] | undefined): boolean {
+  const plein = (x: number | null | undefined) => x != null && x >= 0.995;
+  return plein(v.health) && plein(v.shields?.level) && (v.shields?.faces ?? []).every(plein)
+    && !!v.power?.weapons && !!v.power.shield_generators && !!armes?.length && armes.every((x) => x.ready_to_fire);
+}
 const SYS_STATE: Record<string, Key> = { ...PANNES, on: "Actif", off: "Inactif", na: "Indisponible" };
 /** Rangée d'icônes d'état. `prefix` : clé des éléments. */
 const icons = (list: [string, Icon, Key][], prefix: string) =>
@@ -157,10 +159,19 @@ function setupIconTips(): void {
   tip.className = "icotip"; tip.hidden = true;
   document.body.append(tip);
   let timer: number | undefined;
-  const hide = () => { window.clearTimeout(timer); tip.hidden = true; };
+  // L'état peut changer pendant que la bulle est ouverte : elle suit le voyant.
+  const suivi = new MutationObserver((m) => fill(m[0].target as HTMLElement));
+  const hide = () => { window.clearTimeout(timer); suivi.disconnect(); tip.hidden = true; };
   const open = (target: EventTarget | null): boolean => {
     const n = (target as Element | null)?.closest?.<HTMLElement>("[data-name]");
     if (!n) { hide(); return false; }
+    fill(n);
+    suivi.disconnect();
+    suivi.observe(n, { attributes: true, attributeFilter: ["data-state", "data-cmd"] });
+    window.clearTimeout(timer);
+    return true;
+  };
+  const fill = (n: HTMLElement): void => {
     const name = document.createElement("b"), st = document.createElement("span");
     name.textContent = n.dataset.name!; st.textContent = n.dataset.state ?? "";
     tip.replaceChildren(name, st);
@@ -171,8 +182,6 @@ function setupIconTips(): void {
     const r = n.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
     tip.style.left = `${Math.max(4, Math.min(window.innerWidth - w - 4, r.left + r.width / 2 - w / 2))}px`;
     tip.style.top = `${r.top - h - 6 >= 4 ? r.top - h - 6 : r.bottom + 6}px`;
-    window.clearTimeout(timer);
-    return true;
   };
   $("grid").addEventListener("pointerover", (e) => { if (e.pointerType === "mouse") open(e.target); });
   $("grid").addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") hide(); });
@@ -201,7 +210,7 @@ function buildPanels(): void {
         ${meter("flt.h2", "Hydrogène")}${meter("flt.qf", "Carburant quantique")}${meter("flt.boost", "Boost (réserve)")}
         <div class="chips"><span class="chip" data-k="flt.landed">${DASH}</span><span class="chip" data-k="flt.boosting">${t("BOOST")}</span><span class="chip" data-k="flt.spool">${DASH}</span><span class="chip" data-k="flt.pli" hidden></span></div>
         </div><div data-k="shp.ifcs"><h3>${t("IFCS")}</h3>
-        <div class="icos">${icons(IFCS, "ifcs")}</div></div>
+        <div class="icos">${icons(IFCS, "ifcs")}${icons(VTOL, "flt")}</div></div>
       </div>
       <div class="hullside half"><div>
         <div class="shipname"><b data-k="shp.name">${DASH}</b><span data-k="shp.manu"></span></div>
@@ -213,8 +222,8 @@ function buildPanels(): void {
         </div><div data-k="shp.power"><h3>${t("Énergie")}</h3>
         <div class="icos">${icons(POWER, "pwr")}${icons(LUMIERES, "shp")}</div>
         <div class="doorline" data-k="shp.doors.c"><div class="cell doors"><span>${t("Portes")}</span><b data-k="shp.doors">${DASH}</b><b class="lockt" data-k="shp.doors.lock"></b></div>
-          <button type="button" class="sys" data-k="cmd.doors" data-name="${t("Portes")}" aria-label="${t("Portes")}" hidden></button><button type="button" class="sys" data-k="cmd.locks" data-name="${t("Verrous")}" aria-label="${t("Verrous")}" hidden></button>
-          <span class="ports"><button type="button" class="sys" data-k="cmd.ports.unlock" data-name="${t("Ports d'armes")}" data-state="${t("état non donné par le jeu")}" aria-label="${t("Ports d'armes")} : ${t("déverrouiller")}" hidden>${icon("portUnlocked")}</button><button type="button" class="sys" data-k="cmd.ports.lock" data-name="${t("Ports d'armes")}" data-state="${t("état non donné par le jeu")}" aria-label="${t("Ports d'armes")} : ${t("verrouiller")}" hidden>${icon("portLocked")}</button></span></div></div>
+          <button type="button" class="sys" data-k="cmd.doors" data-name="${t("Portes")}" aria-label="${t("Portes")}" hidden></button>
+          <button type="button" class="sys" data-k="cmd.ports" data-name="${t("Ports d'armes")}" aria-label="${t("Ports d'armes")}" hidden>${icon("port")}</button></div></div>
       </div>
     </div>
     </div>
@@ -262,7 +271,7 @@ function buildPanels(): void {
       <div class="cells">
         ${cell("act.temp", "Temp. corporelle")}${cell("act.bpm", "Rythme cardiaque")}${cell("act.grav", "Gravité")}
         ${cell("act.press", "Pression")}${cell("act.ext", "Temp. extérieure")}${cell("act.rad", "Radiations")}
-        ${cell("act.atmo", "Atmosphère")}${cell("act.drunk", "Intoxication")}${cell("act.role", "Rôle")}
+        ${cell("act.atmo", "Atmosphère")}${cell("act.drunk", "Intoxication")}${cell("act.gain", "Gain de la session")}
       </div>
       <div class="seat" data-k="act.seat"></div>
     </div>
@@ -277,7 +286,7 @@ function buildPanels(): void {
 
 let compassKey = "";
 function drawCompass(heading: number): void {
-  const key = `${heading.toFixed(1)}|${document.fonts?.status}|${lang()}|${theme()}`;
+  const key = `${heading.toFixed(1)}|${document.fonts?.status}|${lang()}|${theme()}|${apparence()}`;
   if (key === compassKey) return;
   compassKey = key;
   const c = el("flt.compass")[0] as HTMLCanvasElement | undefined;
@@ -424,15 +433,19 @@ function render(f: TelemetryFrame): void {
   renderRouge(f);
 
   // ── Vol
+  const vq = vitesseQuantique(v.quantum_travel, f.header.game_time_unix_ms);
   show("flt.body", !!fl1);
   text("flt.mode", v.master_mode ? tr("master", v.master_mode.mode) : "");
   if (fl1) {
     const ins = fl1.instruments;
-    // En saut quantique la vitesse dépasse les millions de m/s : au-delà de 10 000 m/s, on passe en km/s.
-    const fast = ins.speed >= 10000;
-    text("flt.speed", fast ? fmtInt.format(ins.speed / 1000) : fmtInt.format(ins.speed));
+    // En voyage quantique, la vitesse du jeu reste figée : vitesse calculée (« ≈ », trois chiffres significatifs), ou un tiret.
+    // Au-delà de 10 000 m/s, on passe en km/s.
+    const saut = v.quantum_travel?.state === "traveling";
+    const speed = saut ? vq && Number(vq.toPrecision(3)) : ins.speed;
+    const fast = saut || ins.speed >= 10000, env = saut ? "≈ " : "";
+    text("flt.speed", speed == null ? DASH : env + (fast ? fmtInt.format(speed / 1000) : fmtInt.format(speed)));
     text("flt.unit", fast ? "km/s" : "m/s");
-    text("flt.kmh", fast ? `${percent(fmt1.format((ins.speed / 299792458) * 100))} c` : `${fmtInt.format(ins.speed * 3.6)} km/h`);
+    text("flt.kmh", speed == null ? "" : env + (fast ? `${percent(fmt1.format((speed / 299792458) * 100))} c` : `${fmtInt.format(speed * 3.6)} km/h`));
     drawCompass(ins.heading);
     text("flt.alt", ft("alt")); text("flt.ralt", ft("radar_alt")); text("flt.vsi", ft("vsi"));
     text("flt.g", ins.g_meter ? `${fmt1.format(ins.g_meter.current)} / ${fmt1.format(ins.g_meter.max)}` : DASH);
@@ -485,22 +498,24 @@ function render(f: TelemetryFrame): void {
     // Pas d'interrupteur quantique dans l'API : état du moteur (absent = pas de moteur quantique), et voyant, éteint en mode combat.
     const qd = v.quantum_travel?.state;
     const power = { ...p, quantum: !!qd && qd !== "off" && a?.qdrv !== "off" } as unknown as Record<string, boolean>;
+    const parfait = toutParfait(v, f.weapons?.weapons);
     for (const [k] of POWER) {
       const known = k === "quantum" ? !!qd && qd !== "unspecified" : !!p;
       const lamp = a?.[VOYANT[k]] ?? "";
-      const panne = lamp in PANNES;
+      const panne = lamp in PANNES && !(parfait && lamp.startsWith("minor") && CONTREDITS.includes(k));
       iconState(`pwr.${k}`, panne ? lamp : !known ? "na" : power[k] ? "on" : "off", SYS_STATE);
     }
     const st = fl1?.settings as unknown as Record<string, Availability> | undefined;
     for (const [k] of IFCS) iconState(`ifcs.${k}`, st ? avail(st[k]) : "off", SYS_STATE);
+    const vtol = vtolOn(v);
+    iconState("flt.vtol", vtol === null ? "na" : vtol ? "on" : "off", SYS_STATE);
     iconState("shp.lights", v.lights_enabled ? "on" : "off", { on: "Allumées", off: "Éteintes" });
     const lock = v.doors ? tr("lock", v.doors.lock_state).toLowerCase() : "";
     text("shp.doors", tr("door", v.doors?.open_state)); text("shp.doors.lock", lock && `· ${lock}`);
-    // Boutons des portes : l'icône et la couleur montrent l'état actuel (jaune : ouvertes, rouge : déverrouillées), la bulle dit ce que fait le clic.
-    state("cmd.doors", v.doors?.open_state === "opened" ? "open" : ""); state("cmd.locks", v.doors?.lock_state === "unlocked" ? "unlocked" : "");
-    html("cmd.doors", icon(v.doors?.open_state === "opened" ? "doorOpen" : "doorClosed")); html("cmd.locks", icon(v.doors?.lock_state === "locked" ? "locked" : "unlocked"));
+    // Bouton des portes : l'icône et la couleur montrent l'état actuel (jaune : ouvertes, vert : fermées, neutre : inconnu).
+    state("cmd.doors", { opened: "open", closed: "closed" }[v.doors?.open_state ?? ""] ?? "");
+    html("cmd.doors", icon(v.doors?.open_state === "opened" ? "doorOpen" : "doorClosed"));
     for (const n of el("cmd.doors")) n.dataset.state = tr("door", v.doors?.open_state);
-    for (const n of el("cmd.locks")) n.dataset.state = tr("lock", v.doors?.lock_state);
   }
 
   // ── Navigation
@@ -518,9 +533,9 @@ function render(f: TelemetryFrame): void {
   const q = v.quantum_travel;
   text("qt.state", q ? tr("qt", q.state) : DASH);
   state("qt.state", q?.state === "traveling" ? "on" : q?.state === "aligning" ? "warn" : "");
-  text("qt.dest", q?.destination?.display_name || t("Aucune destination"));
+  text("qt.dest", q?.destination?.display_name || t(q && q.calibration_ratio > 0 ? "Destination non transmise par le jeu" : "Aucune destination"));
   text("qt.eta", q?.eta_seconds != null ? duration(q.eta_seconds) : DASH);
-  text("qt.dist", q?.remaining_distance_m != null ? distance(q.remaining_distance_m) : DASH);
+  text("qt.dist", q?.remaining_distance_m != null ? distance(q.remaining_distance_m, true) : DASH);
   if (q?.state === "traveling" && q.remaining_distance_m != null) {
     if (qtStartDist == null || q.remaining_distance_m > qtStartDist) qtStartDist = q.remaining_distance_m;
     const r = qtStartDist > 0 ? 1 - q.remaining_distance_m / qtStartDist : 0;
@@ -565,7 +580,8 @@ function render(f: TelemetryFrame): void {
   const mini = f.has_actor && aboard.mini;
   const moto = mini && kind === "gravlev"; // pilote exposé : oxygène et environnement en plus
   show("act.empty", !f.has_actor); show("act.body", f.has_actor && !mini); show("mini", mini);
-  renderArmes(f.weapons, mini, Object.prototype.hasOwnProperty.call(PANNES, v.annunciators?.wpn ?? ""));
+  const wpn = v.annunciators?.wpn ?? "";
+  renderArmes(f.weapons, mini, wpn in PANNES && !(wpn.startsWith("minor") && toutParfait(v, f.weapons?.weapons)));
   if (mini) for (const [k, id] of [["mini.temp", "body_temp"], ["mini.hunger", "hunger"], ["mini.thirst", "thirst"], ["mini.health", "health"], ["mini.oxygen", "oxygen"]]) {
     text(k, ft(id)); state(k, fl(id));
     if (id === "health" || id === "oxygen") show(`${k}.c`, !!fl(id) || (moto && id === "oxygen" && !!F[id]));
@@ -586,6 +602,8 @@ function render(f: TelemetryFrame): void {
       if (n.dataset.h !== html) { n.innerHTML = html; n.dataset.h = html; }
       n.dataset.s = cs === 0 ? "on" : cs >= 3 ? "critical" : "warning";
     }
+    const gain = bilan();
+    text("act.gain", gain == null ? DASH : `${gain} aUEC`);
     text("act.uec", `${fmtInt.format(act.state.uec_balance)} aUEC`);
     const vt = act.vitals;
     const g = (x: { current: number; max: number }) => (x.max > 0 ? x.current / x.max : 0);
@@ -598,7 +616,6 @@ function render(f: TelemetryFrame): void {
     text("act.atmo", act.environment.breathable_atmosphere ? t("Respirable") : t("Dangereuse"));
     const drunk = (["Sobre", "Léger", "Ivre", "Overdose"] as const)[Math.max(0, Math.min(3, Math.round(vt.intoxication_level)))];
     text("act.drunk", drunk ? t(drunk) : DASH);
-    text("act.role", seat?.kind === "ground" && act.state.crew_role === "pilot" ? t("Conducteur") : tr("role", act.state.crew_role));
     // Le jeu n'envoie que le siège des véhicules au sol : symbole et nom ici. S'il envoie leur état, le panneau Véhicule s'ouvre.
     const ride = ground && !hasVehicle ? seat : null;
     show("act.ride", !!ride);
@@ -1171,15 +1188,17 @@ function setupRemote(): void {
 
 // Côté PC : réglages du partage
 const SHARE_KEY = "cockpit.share";
-interface ShareCfg { enabled: boolean; port: number; code: string; id: string; }
+/** `asked` : le joueur a déjà choisi, l'app ne propose plus le partage. */
+interface ShareCfg { enabled: boolean; port: number; code: string; id: string; asked: boolean; }
 interface RelayInfo { running: boolean; port: number; code: string; urls: string[]; name: string; discoverable: boolean; }
 /** Identifiant aléatoire de cette app, annoncé aux autres PC : il leur permet de la retrouver si son adresse change. */
 const newShareId = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, "0")).join("");
 let share: ShareCfg = (() => {
   try {
     const v = JSON.parse(localStorage.getItem(SHARE_KEY) ?? "{}");
-    return { enabled: !!v.enabled, port: Number(v.port) || 8420, code: typeof v.code === "string" ? v.code : "", id: /^[0-9a-f]{16}$/.test(v.id) ? v.id : newShareId() };
-  } catch { return { enabled: false, port: 8420, code: "", id: newShareId() }; }
+    return { enabled: !!v.enabled, port: Number(v.port) || 8420, code: typeof v.code === "string" ? v.code : "", id: /^[0-9a-f]{16}$/.test(v.id) ? v.id : newShareId(),
+      asked: !!v.asked || !!v.enabled || !!v.code }; // un code existe dès que le partage a servi une fois, même avant cette version
+  } catch { return { enabled: false, port: 8420, code: "", id: newShareId(), asked: false }; }
 })();
 function saveShare(): void { try { localStorage.setItem(SHARE_KEY, JSON.stringify(share)); } catch { /* rien */ } }
 
@@ -1211,22 +1230,33 @@ function showShareInfo(info: RelayInfo | null, error = ""): void {
 
 async function shareApply(): Promise<void> {
   if (!IS_TAURI) return;
-  if (!share.enabled) { await invoke("share_stop").catch(() => {}); showShareInfo(null); return; }
+  if (!share.enabled) { saveShare(); await invoke("share_stop").catch(() => {}); showShareInfo(null); return; }
   if (!share.code) share.code = await invoke<string>("share_new_code");
   saveShare();
   try { showShareInfo(await invoke<RelayInfo>("share_start", { port: share.port, code: share.code, id: share.id })); }
   catch (e) { share.enabled = false; saveShare(); showShareInfo(null, String(e)); }
 }
 
+/** Proposé une seule fois, à la première connexion directe au jeu : un second PC n'a rien à partager. */
+function askShare(): void { if (!share.asked) $("ask-share").hidden = false; }
+
 function setupShare(): void {
   if (!IS_TAURI) return;
+  const answer = async (yes: boolean) => {
+    $("ask-share").hidden = true;
+    share.asked = true; share.enabled = yes;
+    await shareApply();
+    if (yes && !share.enabled) $("share").hidden = false; // échec : la fenêtre de partage dit pourquoi
+  };
+  $("ask-yes").addEventListener("click", () => { void answer(true); });
+  $("ask-no").addEventListener("click", () => { void answer(false); });
   $("btn-share").hidden = false;
   $("btn-share").addEventListener("click", async () => {
     $("share").hidden = false;
     showShareInfo(await invoke<RelayInfo>("share_status").catch(() => null));
   });
   $("sh-close").addEventListener("click", () => { $("share").hidden = true; });
-  $("sh-on").addEventListener("change", () => { share.enabled = $<HTMLInputElement>("sh-on").checked; shareApply(); });
+  $("sh-on").addEventListener("change", () => { share.asked = true; share.enabled = $<HTMLInputElement>("sh-on").checked; shareApply(); });
   $("sh-port").addEventListener("change", () => {
     const p = Number($<HTMLInputElement>("sh-port").value);
     if (!Number.isInteger(p) || p < 1024 || p > 65535) { say("sh-error", "Port entre 1024 et 65535."); return; }
@@ -1243,7 +1273,6 @@ function setupShare(): void {
 
 const GAMEDIR_KEY = "cockpit.gamedir";
 const K_ENABLED = "server.game.telemetry.enabled";
-const K_PASS = "server.game.telemetry.passphrase";
 const K_DEBUG = "server.game.telemetry.debug.displayinfo";
 const K_ACTIONS = "server.game.telemetry.trigger.actions.enabled";
 interface CfgState { dir: string; cfg_path: string; looks_like_game: boolean; cfg_exists: boolean; values: Record<string, string>; }
@@ -1272,7 +1301,7 @@ async function showGameState(dir: string): Promise<void> {
     st.looks_like_game ? `<span class="good">${t("✓ Dossier du jeu reconnu (Data.p4k présent)")}</span>`
       : `<span class="warn">${t("⚠ Pas de Data.p4k ici : choisis le dossier LIVE (ou PTU), pas le dossier parent.")}</span>`,
     `${t("Fichier :")} <b>${escapeHtml(st.cfg_path)}</b> ${st.cfg_exists ? "" : t("(sera créé)")}`,
-    `${t("Télémétrie :")} <b>${t(yes(K_ENABLED) ? "activée" : "non activée")}</b> · ${t("Phrase de passe :")} <b>${t(v[K_PASS] ? "définie dans user.cfg" : "non définie (le jeu en génère une)")}</b> · ${t("FPS/ping :")} <b>${t(yes(K_DEBUG) ? "oui" : "non")}</b>`,
+    `${t("Télémétrie :")} <b>${t(yes(K_ENABLED) ? "activée" : "non activée")}</b> · ${t("FPS/ping :")} <b>${t(yes(K_DEBUG) ? "oui" : "non")}</b>`,
   ].join("<br>");
   $<HTMLInputElement>("g-debug").checked = yes(K_DEBUG);
   $<HTMLInputElement>("g-actions").checked = yes(K_ACTIONS);
@@ -1289,12 +1318,6 @@ async function openGameDialog(): Promise<void> {
   if (pick && pick !== saved) await showGameState(pick);
 }
 
-/** Adresse et choix « Se souvenir » en vigueur : ceux du formulaire s'il est affiché, même pas encore validé. */
-function currentChoice(): Pick<Settings, "address" | "remember"> {
-  if ($("login").hidden) return settings;
-  return { address: $<HTMLInputElement>("in-addr").value.trim() || settings.address, remember: $<HTMLInputElement>("in-remember").checked };
-}
-const isThisPc = (address: string) => /^(https?:\/\/)?(127(\.\d{1,3}){3}|localhost|\[::1\])(:\d+)?\/?$/i.test(address);
 
 async function applyGameCfg(): Promise<void> {
   say("g-error", ""); say("g-ok", "");
@@ -1305,26 +1328,12 @@ async function applyGameCfg(): Promise<void> {
     { key: K_DEBUG, value: $<HTMLInputElement>("g-debug").checked ? "1" : null },
     { key: K_ACTIONS, value: $<HTMLInputElement>("g-actions").checked ? "1" : null },
   ];
-  let pass: string | null = null;
-  if ($<HTMLInputElement>("g-pass").checked) {
-    // On garde la phrase déjà présente dans user.cfg (d'autres outils, comme StarDeck, peuvent l'utiliser).
-    const existing = gameState?.dir === dir ? gameState.values[K_PASS] : undefined;
-    pass = existing && /^[\x21-\x7e]([\x20-\x7e]{0,126}[\x21-\x7e])?$/.test(existing) ? existing : await invoke<string>("game_new_passphrase");
-    changes.push({ key: K_PASS, value: pass });
-  }
   try {
     gameState = await invoke<CfgState>("game_cfg_write", { dir, changes });
     gameDirSave(dir);
     await showGameState(dir);
-    if (!pass) { say("g-ok", "Appliqué. Le jeu lit user.cfg au démarrage : lance-le (ou relance-le s'il tourne déjà)."); return; }
-    const { address, remember } = currentChoice();
-    // La phrase vient du jeu de ce PC : elle ne part pas d'elle-même vers un autre.
-    if (!isThisPc(address)) { say("g-ok", "Appliqué. Le jeu lit user.cfg au démarrage : lance-le (ou relance-le s'il tourne déjà). L'app est réglée sur une autre adresse ({0}) : la phrase ne lui a pas été envoyée. Si le jeu tourne sur ce PC, mets 127.0.0.1:2942 comme adresse de connexion, puis reviens cliquer sur Appliquer.", address); return; }
-    settings = { address, passphrase: pass, remember };
-    saveSettings(settings);
-    say("g-ok", remember ? "Appliqué. Le jeu lit user.cfg au démarrage : lance-le (ou relance-le s'il tourne déjà). L'app connaît la phrase de passe et se connectera toute seule."
-      : "Appliqué. Le jeu lit user.cfg au démarrage : lance-le (ou relance-le s'il tourne déjà). L'app se connecte avec cette phrase, mais ne la garde pas (« Se souvenir » est décoché) : au prochain lancement de l'app, reviens ici et clique sur Appliquer.");
-    if (mode === "idle" || !$("login").hidden) { showLogin(false); connect(); }
+    say("g-ok", settings.passphrase ? "Appliqué. Le jeu lit user.cfg au démarrage : lance-le (ou relance-le s'il tourne déjà)."
+      : "Appliqué. Le jeu lit user.cfg au démarrage : lance-le (ou relance-le s'il tourne déjà). Copie ensuite la phrase de passe dans ses options (Comms, FOIP, VR & Head Tracking) et colle-la dans l'écran de connexion.");
   } catch (e) {
     sayRaw("g-error", String(e));
   }
@@ -1536,6 +1545,7 @@ async function main(): Promise<void> {
   for (const b of document.querySelectorAll("[data-lang-switch]")) b.addEventListener("click", switchLang);
   buildPanels();
   setupView(); setupJournal(); setupServeur();
+  setupDistance(repaint);
   setupOptions(switchLang, repaint, () => (IS_TAURI ? () => { invoke("open_repo").catch(() => {}); } : null));
   await loadTauri();
   setupCommandes(IS_TAURI ? invoke : null, () => (mode === "connected" ? "game" : mode === "relay" || mode === "demo" ? mode : "none"));
@@ -1545,6 +1555,7 @@ async function main(): Promise<void> {
   await listen<string>("telemetry-connected", () => {
     mode = "connected"; lastFrameAt = 0; lastSeq = -1; commandesStop(); starmap?.clearReading();
     setStatus("ok", "Connecté · {0}", settings.address);
+    askShare();
   });
   await listen<{ reason: string; message: string | null }>("telemetry-disconnected", (e) => {
     commandesStop();

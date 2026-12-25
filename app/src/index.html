@@ -50,13 +50,15 @@
       <h1>Options</h1>
       <div><h3>Langue</h3>
         <div class="row"><button type="button" class="tog" data-lang="fr">Français</button><button type="button" class="tog" data-lang="en">English</button></div></div>
-      <div><h3>Thème</h3><div id="opt-themes" class="themes"></div></div>
+      <div><h3>Thème</h3><div id="opt-modes" class="themes" role="group" aria-label="Apparence"></div><div id="opt-themes" class="themes" role="group" aria-label="Couleur"></div></div>
       <div><h3>Fond de carte</h3><div id="opt-fonds"></div></div>
       <div><h3>Seuils d'alerte (en %)</h3>
         <div id="opt-seuils" class="seuils"></div>
         <button type="button" id="opt-reset" class="linkbtn">Revenir aux valeurs par défaut</button></div>
+      <div><h3>Grandes distances</h3>
+        <div class="row"><button type="button" class="tog" data-unit="gm">Gigamètres (Gm)</button><button type="button" class="tog" data-unit="km">Kilomètres (km)</button></div></div>
       <div id="opt-game" hidden><h3>Configuration du jeu</h3>
-        <p class="hint">Activer la télémétrie, la phrase de passe et les FPS dans <code>user.cfg</code>. Rien n'est modifié sans ton clic sur « Appliquer ».</p>
+        <p class="hint">Activer la télémétrie et les FPS dans <code>user.cfg</code>. Rien n'est modifié sans ton clic sur « Appliquer ».</p>
         <div class="row"><button type="button" id="btn-game" class="ghost">Configurer le jeu…</button></div></div>
       <div id="opt-commandes" hidden><h3>Commandes</h3>
         <p class="hint">Un clic sur un voyant agit dans le jeu : lumières, armes, moteurs, boucliers, centrale (tout le vaisseau), moteur quantique, portes, train, mode SCM / NAV et aides au pilotage. À activer aussi dans le jeu : Options &gt; Comms, « Game Telemetry Actions ».</p>
@@ -72,9 +74,9 @@
     <form id="login-form" class="card">
       <h1>Connexion au jeu</h1>
       <p class="hint unoff">Outil non officiel, non affilié à Cloud Imperium Games. L'app n'agit sur le jeu que si tu actives les commandes, et seulement à ton clic.</p>
-      <p class="hint">Le plus simple : <b>Configurer le jeu automatiquement</b> ci-dessous. Sinon, active la télémétrie dans <code>user.cfg</code>
-        (<code>server.game.telemetry.enabled = 1</code>), lance le jeu, puis copie la phrase de passe dans
-        <b>Options &gt; Comms, FOIP, VR &amp; Head Tracking</b>.</p>
+      <p class="hint">Active d'abord la télémétrie : bouton <b>Configurer le jeu automatiquement</b> ci-dessous, ou à la main dans <code>user.cfg</code>
+        (<code>server.game.telemetry.enabled = 1</code>).</p>
+      <p class="hint">Lance ensuite le jeu, copie la phrase de passe dans <b>Options &gt; Comms, FOIP, VR &amp; Head Tracking</b>, puis colle-la ici.</p>
       <div id="lan" class="lan" hidden>
         <p class="hint">Le jeu tourne sur un autre PC ? Ouvre l'app là-bas et active <b>Partage</b>. Ce PC apparaîtra ici.</p>
         <div id="lan-list" class="urls"></div>
@@ -129,6 +131,19 @@
     </div>
   </div>
 
+  <div id="ask-share" class="overlay" hidden>
+    <div class="card">
+      <h1>Afficher aussi sur un autre écran ?</h1>
+      <p class="hint">L'app peut partager ce tableau de bord avec ton téléphone, ta tablette ou un autre PC de ton réseau local. Un code est demandé, et rien ne peut être envoyé au jeu.</p>
+      <p class="hint">Si tu actives le partage, Windows peut demander d'autoriser l'app dans le pare-feu&nbsp;: coche « Réseaux privés ». Ton choix est retenu et se change à tout moment avec le bouton « Partage », en haut.</p>
+      <p class="hint unoff">La licence du SDK demande de garder la télémétrie sur ton appareil et tes périphériques
+        locaux ; ce relais n'est pas un mode prévu par la documentation. À utiliser chez toi, en connaissance de cause.
+        La page n'est pas chiffrée : le code d'accès empêche seulement les autres appareils du réseau de la lire.</p>
+      <div class="row"><button type="button" id="ask-yes">Activer le partage</button>
+        <button type="button" id="ask-no" class="ghost">Non merci</button></div>
+    </div>
+  </div>
+
   <div id="game" class="overlay" hidden>
     <div class="card wide">
       <h1>Configuration du jeu</h1>
@@ -141,8 +156,6 @@
       <div id="g-state" class="gstate"></div>
       <label class="check"><input id="g-enabled" type="checkbox" checked /> Activer la télémétrie
         <small>(server.game.telemetry.enabled = 1)</small></label>
-      <label class="check"><input id="g-pass" type="checkbox" checked /> Fixer la phrase de passe depuis l'app
-        <small>(plus besoin de la copier depuis le jeu)</small></label>
       <label class="check"><input id="g-debug" type="checkbox" /> Statistiques FPS et ping
         <small>(server.game.telemetry.debug.displayinfo = 1)</small></label>
       <label class="check"><input id="g-actions" type="checkbox" /> Autoriser les commandes, pour les voyants cliquables

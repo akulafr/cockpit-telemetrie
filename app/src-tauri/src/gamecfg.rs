@@ -13,10 +13,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::lang::tr;
 
-/// Clés que l'app sait lire et écrire.
+/// Clés que l'app sait lire et écrire. Pas la phrase de passe : le joueur la copie depuis le jeu, et sa ligne reste intacte.
 pub const KEYS: &[&str] = &[
     "server.game.telemetry.enabled",
-    "server.game.telemetry.passphrase",
     "server.game.telemetry.debug.displayinfo",
     "server.game.telemetry.trigger.actions.enabled",
 ];
@@ -210,12 +209,6 @@ pub fn detect() -> Vec<String> {
     found
 }
 
-/// Phrase de passe aléatoire (lettres et chiffres), conforme aux règles du jeu.
-pub fn new_passphrase() -> String {
-    const CHARS: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
-    (0..24).map(|_| CHARS[rand::random_range(0..CHARS.len())] as char).collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -248,6 +241,17 @@ mod tests {
     }
 
     #[test]
+    fn existing_passphrase_is_kept_and_never_reported() {
+        let dir = std::env::temp_dir().join(format!("cockpit-cfg-test3-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("user.cfg"), "server.game.telemetry.passphrase = secret\r\n").unwrap();
+        let st = write(dir.to_str().unwrap(), &[ch("server.game.telemetry.enabled", Some("1"))]).unwrap();
+        assert_eq!(fs::read_to_string(dir.join("user.cfg")).unwrap(), "server.game.telemetry.passphrase = secret\r\nserver.game.telemetry.enabled = 1\r\n");
+        assert!(!st.values.values().any(|v| v == "secret"));
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
     fn empty_file_gets_crlf() {
         assert_eq!(apply_to_text("", &[ch("server.game.telemetry.enabled", Some("1"))]), "server.game.telemetry.enabled = 1\r\n");
     }
@@ -255,9 +259,9 @@ mod tests {
     #[test]
     fn rejects_unknown_key_and_bad_values() {
         assert!(validate(&[ch("r_displayinfo", Some("1"))]).is_err());
-        assert!(validate(&[ch("server.game.telemetry.passphrase", Some(" ab"))]).is_err());
-        assert!(validate(&[ch("server.game.telemetry.passphrase", Some("a b"))]).is_ok());
-        assert!(validate(&[ch("server.game.telemetry.passphrase", Some(&new_passphrase()))]).is_ok());
+        assert!(validate(&[ch("server.game.telemetry.enabled", Some(" 1"))]).is_err());
+        assert!(validate(&[ch("server.game.telemetry.enabled", Some("1"))]).is_ok());
+        assert!(validate(&[ch("server.game.telemetry.passphrase", Some("abc"))]).is_err());
     }
 
     #[test]

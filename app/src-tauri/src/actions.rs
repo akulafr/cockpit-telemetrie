@@ -36,7 +36,6 @@ pub enum System {
     Power,
     Quantum,
     Doors,
-    Locks,
     Ports,
     Gear,
     Nav,
@@ -48,12 +47,13 @@ pub enum System {
     Proximity,
     Gravity,
     Stability,
+    Vtol,
 }
 
 impl System {
     const ALL: [System; 19] = [
-        System::Lights, System::Weapons, System::Engines, System::Shields, System::Power, System::Quantum, System::Doors, System::Locks, System::Ports, System::Gear, System::Nav,
-        System::Coupled, System::Cruise, System::Gsafe, System::Esp, System::Limiter, System::Proximity, System::Gravity, System::Stability,
+        System::Lights, System::Weapons, System::Engines, System::Shields, System::Power, System::Quantum, System::Doors, System::Ports, System::Gear, System::Nav,
+        System::Coupled, System::Cruise, System::Gsafe, System::Esp, System::Limiter, System::Proximity, System::Gravity, System::Stability, System::Vtol,
     ];
 
     /// Actions du jeu pour activer et désactiver. Deux actions explicites dès que le jeu en a : une trame en retard ne peut
@@ -69,8 +69,8 @@ impl System {
             // Engage ou désengage le moteur ; le saut se lance avec la touche du jeu.
             System::Quantum => ("v_toggle_qdrive_engagement", "v_toggle_qdrive_engagement"),
             System::Doors => ("v_open_all_doors", "v_close_all_doors"),
-            System::Locks => ("v_lock_all_doors", "v_unlock_all_doors"),
-            // Emplacements d'armes et de composants. Le jeu ne donne pas leur état.
+            // Emplacements d'armes et de composants. Le jeu ne donne pas leur état : deux ordres explicites
+            // plutôt que la bascule, pour que chaque clic remette la couleur du bouton en accord avec le jeu.
             System::Ports => ("v_lock_all_ports", "v_unlock_all_ports"),
             System::Gear => ("v_deploy_landing_system", "v_retract_landing_system"),
             System::Nav => ("v_master_mode_set_nav", "v_master_mode_set_scm"),
@@ -83,6 +83,7 @@ impl System {
             System::Proximity => ("v_ifcs_proximity_assist_on", "v_ifcs_proximity_assist_off"),
             System::Gravity => ("v_ifcs_gravity_compensation_on", "v_ifcs_gravity_compensation_off"),
             System::Stability => ("v_ifcs_stability_on", "v_ifcs_stability_off"),
+            System::Vtol => ("v_vtol_on", "v_vtol_off"),
         }
     }
 }

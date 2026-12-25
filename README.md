@@ -22,7 +22,7 @@ des commandes prévues par ce service. Elle ne déclenche jamais rien toute seul
 1. **Télécharge l'app** : le zip de la dernière [Release](https://github.com/akulafr/cockpit-telemetrie/releases/latest), extrais-le, lance l'exe.
    Détails : [Obtenir l'exe](#2-obtenir-lexe).
 2. **Relie l'app au jeu** : clique sur « Configurer le jeu automatiquement… », vérifie le dossier du jeu, puis **Appliquer**. Relance le jeu s'il tournait déjà.
-   L'app se connecte seule. Détails, et méthode à la main : [Activer la télémétrie dans le jeu](#1-activer-la-télémétrie-dans-le-jeu).
+   Dans le jeu, copie la phrase de passe (**Options > Comms, FOIP, VR & Head Tracking**) et colle-la dans l'app. Détails, et méthode à la main : [Activer la télémétrie dans le jeu](#1-activer-la-télémétrie-dans-le-jeu).
 3. **Pour l'afficher ailleurs** (facultatif), active **Partage** dans l'app du PC de jeu, puis :
    - téléphone ou tablette : scanne le QR code. Voir [Partage sur téléphone / tablette](#partage-sur-téléphone--tablette-réseau-local) ;
    - autre PC : ouvre l'app dessus, clique sur « PC de jeu trouvé » et tape le code. Voir [Sur un second PC](#sur-un-second-pc).
@@ -35,9 +35,9 @@ Pour voir l'interface sans le jeu : **Mode démo**, sur l'écran de connexion.
 
 | Panneau | Contenu |
 |---|---|
-| Vaisseau | Vol (affiché aux commandes) : vitesse, cap (boussole), altitude, altitude radar, vitesse verticale, G, densité atmo, train, hydrogène, carburant quantique, boost, mode maître, IFCS. État : nom, constructeur, coque, boucliers par face autour de la silhouette du vaisseau, énergie des systèmes (allumé, éteint, en orange ou rouge en cas de problème), lumières, portes, ailes ou bras ouverts ou fermés. Énergie, lumières et IFCS sont des icônes : leur nom et leur état s'affichent au survol, ou au toucher sur téléphone |
+| Vaisseau | Vol (affiché aux commandes) : vitesse (calculée, avec « ≈ », pendant un voyage quantique), cap (boussole), altitude, altitude radar, vitesse verticale, G, densité atmo, train, hydrogène, carburant quantique, boost, mode maître, IFCS. État : nom, constructeur, coque, boucliers par face autour de la silhouette du vaisseau, énergie des systèmes (allumé, éteint, en orange ou rouge en cas de problème ; pour les armes et les boucliers, un problème mineur est ignoré si coque et boucliers sont à 100 % et toutes les armes prêtes), lumières, portes, ailes ou bras ouverts ou fermés. Énergie, lumières et IFCS sont des icônes : leur nom et leur état s'affichent au survol, ou au toucher sur téléphone |
 | Navigation | Position (système › planète › lieu), zone d'armistice, juridiction, saut quantique (destination, temps, distance, progression, spool, calibration), mission suivie |
-| Personnage | Nom, CrimeStat, solde aUEC, santé, oxygène, faim, soif, température, rythme cardiaque, gravité, pression, radiations, atmosphère, siège et rôle. Aux commandes d'un vaisseau, réduit à la température, la faim et la soif |
+| Personnage | Nom, CrimeStat, solde aUEC, santé, oxygène, faim, soif, température, rythme cardiaque, gravité, pression, radiations, atmosphère, gain de la session (dépenses comprises, tant que l'app est ouverte), siège. Aux commandes d'un vaisseau, réduit à la température, la faim et la soif |
 | Armes | Affiché aux commandes : armes prêtes au tir, nom et état de chaque arme, leurres et brouillage |
 | Carte | Stanton, Pyro et Nyx, avec ta position approximative et ta trajectoire quantique |
 
@@ -49,7 +49,7 @@ Pour voir l'interface sans le jeu : **Mode démo**, sur l'écran de connexion.
 <td align="center">Demi-écran (zoom auto)</td><td align="center">Téléphone (partage)</td><td align="center">Boucliers par face</td>
 </tr></table>
 
-**Couleurs :** le menu **Options** (engrenage) propose six thèmes : bleu, rouge, violet, jaune, vert et clair (fond blanc, contraste élevé ; la carte reste sombre). Les alertes sont en rouge, ou en bleu dans le thème rouge.
+**Couleurs :** le menu **Options** (engrenage) propose une apparence, sombre ou claire (contraste élevé ; la carte reste sombre), et cinq couleurs pour chacune : bleu, rouge, violet, jaune et vert. Les alertes sont en rouge, ou en bleu avec la couleur rouge.
 Le fond de la carte se choisit à part, pour chaque système (Stanton, Pyro, Nyx). Les choix sont gardés sur chaque appareil.
 
 <img src="docs/captures/theme-clair.png" alt="Thème clair" width="420">
@@ -59,8 +59,9 @@ Le fond de la carte se choisit à part, pour chaque système (Stanton, Pyro, Nyx
 <img src="docs/captures/commandes.png" alt="Voyants cliquables et boutons des portes" width="520">
 
 Dans l'app du PC de jeu, un clic sur un voyant agit dans le jeu : lumières, armes, moteurs, boucliers, centrale, moteur quantique,
-train, mode SCM / NAV et aides au pilotage (IFCS). À droite des portes, des boutons ouvrent et ferment les portes, verrouillent le vaisseau,
-et verrouillent ou déverrouillent les ports d'armes. Une bulle dit ce que fera le clic.
+train, VTOL, mode SCM / NAV et aides au pilotage (IFCS). À droite des portes, un bouton ouvre et ferme les portes, et un autre
+verrouille ou déverrouille les ports d'armes. Le jeu ne donne pas leur état : le vert (verrouillés) et le rouge (déverrouillés) sont
+estimés d'après ton dernier clic, et faux si tu les changes au joystick ou à bord. Une bulle dit ce que fera le clic.
 
 - **À activer dans le jeu** : Options > Comms, « Game Telemetry Actions », ou la case « Autoriser les commandes » dans la
   [configuration du jeu](#1-activer-la-télémétrie-dans-le-jeu) de l'app.
@@ -70,10 +71,10 @@ et verrouillent ou déverrouillent les ports d'armes. Une bulle dit ce que fera 
 - Rien ne part si les données du jeu sont en retard ou si l'état est inconnu, et l'app ne renvoie jamais une commande d'elle-même.
 - Le téléphone et le second PC restent en lecture seule.
 
-**Confirmé en jeu :** les lumières. Les autres commandes n'ont pas encore été toutes confirmées en jeu.
+**Confirmé en jeu :** les lumières et le VTOL. Les autres commandes n'ont pas encore été toutes confirmées en jeu.
 
 **Alertes :** un cadre passe en rouge quand quelque chose manque : carburant, boucliers, faim ou soif. Une coque basse met en rouge sa barre et la silhouette.
-Les seuils se règlent dans **Options**.
+Les seuils se règlent dans **Options**, tout comme l'unité des grandes distances : gigamètres (Gm, par défaut, comme dans le jeu) ou kilomètres (« 45,2 M km » pour 45,2 millions de km).
 
 **Journal de session** (bouton à gauche de l'engrenage) : gains, dépenses, sauts quantiques, lieux, vaisseaux, morts et CrimeStat, avec le bilan de la session.
 L'app le construit pendant qu'elle est ouverte, même fenêtre réduite, et garde les dernières sessions sur l'appareil. Le jeu n'indique pas la raison d'un gain ou d'une dépense.
@@ -159,8 +160,6 @@ choisis avec **Parcourir…**, puis **Appliquer** écrit les réglages dans `use
 <img src="docs/captures/reglage-jeu.png" alt="Fenêtre de configuration du jeu" width="480">
 
 - `server.game.telemetry.enabled = 1` (télémétrie activée) ;
-- en option, une **phrase de passe fixée par l'app** (`server.game.telemetry.passphrase`) : l'app la connaît
-  et se connecte seule, sans copier-coller. Si une phrase est déjà dans `user.cfg`, elle est gardée ;
 - en option, les statistiques FPS et ping (`server.game.telemetry.debug.displayinfo = 1`).
 
 Seules ces lignes sont modifiées, et l'original est copié dans `user.cfg.bak` à la première modification. Le jeu lit
@@ -175,27 +174,26 @@ server.game.telemetry.enabled = 1
 
 Pour voir les FPS et le ping dans la barre du haut, ajoute aussi `server.game.telemetry.debug.displayinfo = 1`.
 
-Lance le jeu, puis copie la phrase de passe dans **Options > Comms, FOIP, VR & Head Tracking**
-(bouton « Game Telemetry Passphrase »). Garde-la pour toi : elle donne accès à tes données.
+**Dans tous les cas**, lance ensuite le jeu et copie la phrase de passe dans **Options > Comms, FOIP, VR & Head Tracking**
+(bouton « Game Telemetry Passphrase »), puis colle-la dans l'écran de connexion de l'app. L'app ne la crée pas et ne la lit pas dans `user.cfg`. Garde-la pour toi : elle donne accès à tes données.
 
 ## 2. Obtenir l'exe
 
 **Le plus simple :** page [Releases](https://github.com/akulafr/cockpit-telemetrie/releases), dernière version.
-Télécharge le zip dont le nom contient la version (ex. `STARPIT-telemetrie-v1.0.1.zip`) et
+Télécharge le zip `STARPIT-telemetrie-v…` (ex. `STARPIT-telemetrie-v1.0.2.zip`) et
 extrais-le : il contient l'exe et les textes de licence. L'exe fonctionne seul, sans installation. Il utilise WebView2, déjà présent dans Windows 11.
 
 **Mises à jour automatiques** : à chaque lancement, l'app regarde s'il existe une Release plus
 récente. Si oui, elle télécharge le zip, vérifie son empreinte, remplace l'exe et les textes de licence dans son dossier,
 puis redémarre toute seule. Si tu as déjà commencé à t'en servir, elle te propose de redémarrer au lieu de le faire d'office.
-Le titre de la fenêtre indique la version en cours (ex. « STARPIT télémétrie v1.0.1 »).
+Le titre de la fenêtre indique la version en cours (ex. « STARPIT télémétrie v1.0.2 »).
 Hors ligne, ou si GitHub ne répond pas, elle se lance normalement et réessaie la fois suivante.
 Pour désactiver : écran de connexion, décoche « Mettre l'app à jour automatiquement au lancement ». L'app doit être dans un
 dossier où tu peux écrire (Bureau, Documents, etc.), pas dans `Program Files`.
 
-**Nom de l'exe** : l'exe téléchargé porte sa version, ex. `STARPIT-telemetrie-v1.0.1.exe`. À chaque mise à jour
+**Nom de l'exe** : l'exe téléchargé porte sa version, ex. `STARPIT-telemetrie-v1.0.2.exe`. À chaque mise à jour
 automatique, le numéro suit la nouvelle version : un raccourci vers l'ancien nom est à refaire, et Windows peut redemander l'autorisation
 du pare-feu pour le partage. Pour l'éviter, renomme l'exe sans numéro (ex. `STARPIT.exe`) : l'app ne change alors plus son nom.
-L'autre fichier de la Release, `Cockpit-telemetrie.zip`, sert à la mise à jour automatique (même app, sans numéro dans le nom).
 
 **La version en cours de test, sans rien installer :** onglet
 [Actions](https://github.com/akulafr/cockpit-telemetrie/actions/workflows/construire-windows.yml), dernière exécution
@@ -212,7 +210,7 @@ Windows SmartScreen peut avertir que l'exe n'est pas signé : « Informations co
 
 ## 3. Utilisation
 
-- Au premier lancement, colle la phrase de passe. Avec « Se souvenir », l'app se reconnecte seule ensuite,
+- À la première connexion, colle la phrase de passe. Avec « Se souvenir », l'app se reconnecte seule ensuite,
   et réessaie toutes les 3 s tant que le jeu n'est pas lancé.
 - **Demi-écran :** place la fenêtre avec `Win + ←` ou `Win + →`. L'app retient sa taille et sa position.
 - **Taille de la carte** : glisse la poignée entre les panneaux et la carte, à la souris ou au doigt. Les panneaux s'adaptent à la place
@@ -229,12 +227,13 @@ Windows SmartScreen peut avertir que l'exe n'est pas signé : « Informations co
   français, anglais sinon. Le menu **Options** (engrenage) change de langue et le choix est mémorisé, séparément sur chaque appareil.
   Les noms de lieux et les textes envoyés par le jeu (missions, sièges) restent dans la langue du jeu.
 - **Mode démo** (écran de connexion) : données fictives, pour voir l'interface sans le jeu.
-- Autre port, ou autre PC sans passer par le [partage](#sur-un-second-pc) (avancé) : `STARPIT-telemetrie-v1.0.1.exe --endpoint 192.168.1.20:2942`. Pour un autre PC, active d'abord
+- Autre port, ou autre PC sans passer par le [partage](#sur-un-second-pc) (avancé) : `STARPIT-telemetrie-v1.0.2.exe --endpoint 192.168.1.20:2942`. Pour un autre PC, active d'abord
   **Local Services Access > External** dans le jeu. La connexion n'est pas chiffrée : à réserver à ton réseau local.
 
 ## Partage sur téléphone / tablette (réseau local)
 
-Bouton **Partage** dans la barre du haut, puis coche « Partager sur le réseau local ».
+À la première connexion au jeu, l'app propose d'activer le partage. Rien n'est partagé sans ton accord, et ton choix est retenu.
+Pour le changer : bouton **Partage** dans la barre du haut, puis « Partager sur le réseau local ».
 
 <img src="docs/captures/partage.png" alt="Fenêtre de partage" width="420">
 
@@ -312,9 +311,10 @@ le dossier `crates/` par le sien, puis reconstruis.
 - Chaque envoi de code sur `main` compile l'exe (environ 3 min avec le cache, 11 min sans) et le garde 90 jours en artefact, avec les licences. Une modification
   limitée à la documentation ne lance rien. Pour relancer à la main : onglet **Actions** > **Run workflow**.
 - Pour une nouvelle version : change le numéro dans `app/src-tauri/tauri.conf.json` (et `Cargo.toml`, `package.json`), puis
-  **Releases** > **Draft a new release**, crée le tag du même numéro (ex. `v1.0.1`) et publie. Si les deux diffèrent, la compilation s'arrête.
-  Deux zips (exe et licences) y sont joints à la fin de la compilation : celui à télécharger, avec la version dans son nom, et
-  `Cockpit-telemetrie.zip` pour la mise à jour automatique. Ne renomme ni ce dernier ni l'exe qu'il contient : les apps installées les cherchent sous ces noms.
+  **Releases** > **Draft a new release**, crée le tag du même numéro (ex. `v1.0.2`) et publie. Si les deux diffèrent, la compilation s'arrête.
+  Le zip `STARPIT-telemetrie-vX.Y.Z.zip` (exe et licences) y est joint à la fin de la compilation. Il sert au téléchargement et à la mise à jour
+  automatique : ne renomme ni le zip ni l'exe qu'il contient, les apps installées les cherchent sous ces noms.
+  Exception : la première Release après la 1.0.1 reçoit aussi `Cockpit-telemetrie.zip`, le nom que cherchent la 1.0.0 et la 1.0.1.
 - **Publier une Release l'envoie à tous les utilisateurs** à leur prochain lancement, dès que le zip est joint. Pour un essai,
   coche « Set as a pre-release » : la mise à jour automatique ignore les préversions.
 - Pour essayer la mise à jour automatique sous Windows : **Actions** > **Run workflow**, case « Essayer la mise à jour automatique »
@@ -329,5 +329,5 @@ Tout texte affiché passe par `t("…")`. `npm run build` échoue si une traduct
 
 ```
 cargo run -p sc-telemetry-mock --example serve_demo     # affiche MOCK_ADDR=127.0.0.1:xxxxx
-STARPIT-telemetrie-v1.0.1.exe --endpoint 127.0.0.1:xxxxx        # phrase de passe : demo-pass
+STARPIT-telemetrie-v1.0.2.exe --endpoint 127.0.0.1:xxxxx        # phrase de passe : demo-pass
 ```

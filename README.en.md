@@ -22,7 +22,7 @@ commands provided by this service. It never triggers anything by itself.
 1. **Download the app**: the zip from the latest [Release](https://github.com/akulafr/cockpit-telemetrie/releases/latest), extract it, start the exe.
    Details: [Get the exe](#2-get-the-exe).
 2. **Connect the app to the game**: click "Set up the game automatically…", check the game folder, then **Apply**. Restart the game if it was already running.
-   The app connects by itself. Details, and how to do it by hand: [Enable telemetry in the game](#1-enable-telemetry-in-the-game).
+   In the game, copy the passphrase (**Options > Comms, FOIP, VR & Head Tracking**) and paste it in the app. Details, and how to do it by hand: [Enable telemetry in the game](#1-enable-telemetry-in-the-game).
 3. **To show it elsewhere** (optional), turn on **Share** in the app on the gaming PC, then:
    - phone or tablet: scan the QR code. See [Sharing to a phone or tablet](#sharing-to-a-phone-or-tablet-local-network);
    - another PC: open the app there, click "Gaming PC found" and type the code. See [On a second PC](#on-a-second-pc).
@@ -35,9 +35,9 @@ To see the interface without the game: **Demo mode**, on the connection screen.
 
 | Panel | Content |
 |---|---|
-| Ship | Flight (shown at the controls): speed, heading (compass), altitude, radar altitude, vertical speed, G, atmo density, landing gear, hydrogen, quantum fuel, boost, master mode, IFCS. Status: name, manufacturer, hull, shields by face around the ship's silhouette, system power (on, off, orange or red when there is a problem), lights, doors, wings or arms open or closed. Power, lights and IFCS are icons: their name and state show on hover, or on tap on a phone |
+| Ship | Flight (shown at the controls): speed (worked out, with "≈", during quantum travel), heading (compass), altitude, radar altitude, vertical speed, G, atmo density, landing gear, hydrogen, quantum fuel, boost, master mode, IFCS. Status: name, manufacturer, hull, shields by face around the ship's silhouette, system power (on, off, orange or red when there is a problem; for weapons and shields, a minor issue is ignored when hull and shields are at 100% and every weapon is ready), lights, doors, wings or arms open or closed. Power, lights and IFCS are icons: their name and state show on hover, or on tap on a phone |
 | Navigation | Position (system › planet › location), armistice zone, jurisdiction, quantum travel (destination, time, distance, progress, spool, calibration), tracked mission |
-| Character | Name, CrimeStat, aUEC balance, health, oxygen, hunger, thirst, temperature, heart rate, gravity, pressure, radiation, atmosphere, seat and role. At the controls of a ship, reduced to temperature, hunger and thirst |
+| Character | Name, CrimeStat, aUEC balance, health, oxygen, hunger, thirst, temperature, heart rate, gravity, pressure, radiation, atmosphere, session earnings (spending included, while the app is open), seat. At the controls of a ship, reduced to temperature, hunger and thirst |
 | Weapons | Shown at the controls: weapons ready to fire, name and state of each weapon, decoys and noise |
 | Map | Stanton, Pyro and Nyx, with your approximate position and quantum route |
 
@@ -49,7 +49,7 @@ To see the interface without the game: **Demo mode**, on the connection screen.
 <td align="center">Half screen (auto zoom)</td><td align="center">Phone (sharing)</td><td align="center">Shields by face</td>
 </tr></table>
 
-**Colours:** the **Options** menu (gear) offers six themes: blue, red, purple, yellow, green and light (white background, high contrast; the map stays dark). Alerts are red, or blue in the red theme.
+**Colours:** the **Options** menu (gear) offers a dark or a light look (high contrast; the map stays dark), each in five colours: blue, red, purple, yellow and green. Alerts are red, or blue with the red colour.
 The map background is a separate setting for each system (Stanton, Pyro, Nyx). Your choices are kept on each device.
 
 <img src="docs/captures/en/theme-clair.png" alt="Light theme" width="420">
@@ -59,8 +59,9 @@ The map background is a separate setting for each system (Stanton, Pyro, Nyx). Y
 <img src="docs/captures/en/commandes.png" alt="Clickable indicators and door buttons" width="520">
 
 In the app on the gaming PC, clicking an indicator acts in the game: lights, weapons, engines, shields, power plant, quantum drive,
-landing gear, SCM / NAV mode and flight aids (IFCS). Next to the doors, buttons open and close the doors, lock the ship,
-and lock or unlock the weapon ports. A tooltip says what the click will do.
+landing gear, VTOL, SCM / NAV mode and flight aids (IFCS). Next to the doors, one button opens and closes the doors, and another
+locks or unlocks the weapon ports. The game does not give their state: green (locked) and red (unlocked) are estimated from your
+last click, and wrong if you change them with your joystick or on board. A tooltip says what the click will do.
 
 - **Turn it on in the game**: Options > Comms, "Game Telemetry Actions", or the "Enable commands" box in the app's
   [game setup](#1-enable-telemetry-in-the-game).
@@ -70,10 +71,10 @@ and lock or unlock the weapon ports. A tooltip says what the click will do.
 - Nothing is sent if the game data is late or the state is unknown, and the app never sends a command again by itself.
 - The phone and the second PC remain read-only.
 
-**Confirmed in the game:** the lights. The other commands have not all been confirmed in the game yet.
+**Confirmed in the game:** the lights and VTOL. The other commands have not all been confirmed in the game yet.
 
 **Alerts:** a frame turns red when something runs low: fuel, shields, food or water. A low hull turns its bar and the silhouette red.
-The thresholds can be set in **Options**.
+The thresholds can be set in **Options**, and so can the unit for long distances: gigametres (Gm, default, as in the game) or kilometres ("45.2M km" for 45.2 million km).
 
 **Session log** (button left of the gear): income, spending, quantum jumps, locations, ships, deaths and CrimeStat, with the session's balance.
 The app builds it while it is open, even minimized, and keeps the latest sessions on the device. The game does not say why your balance changes.
@@ -159,8 +160,6 @@ choose it with **Browse…**, then **Apply** writes the settings to `user.cfg`:
 <img src="docs/captures/en/reglage-jeu.png" alt="Game setup window" width="480">
 
 - `server.game.telemetry.enabled = 1` (telemetry enabled);
-- optionally, a **passphrase set by the app** (`server.game.telemetry.passphrase`): the app knows it
-  and connects by itself, with no copy and paste. If `user.cfg` already has a passphrase, it is kept;
 - optionally, FPS and ping statistics (`server.game.telemetry.debug.displayinfo = 1`).
 
 Only these lines are changed, and the original is copied to `user.cfg.bak` before the first change. The game reads
@@ -175,27 +174,26 @@ server.game.telemetry.enabled = 1
 
 To see FPS and ping in the top bar, also add `server.game.telemetry.debug.displayinfo = 1`.
 
-Start the game, then copy the passphrase from **Options > Comms, FOIP, VR & Head Tracking**
-("Game Telemetry Passphrase" button). Keep it to yourself: it gives access to your data.
+**Either way**, then start the game and copy the passphrase from **Options > Comms, FOIP, VR & Head Tracking**
+("Game Telemetry Passphrase" button), and paste it in the app's connection screen. The app does not create it and does not read it from `user.cfg`. Keep it to yourself: it gives access to your data.
 
 ## 2. Get the exe
 
 **Easiest way:** the [Releases](https://github.com/akulafr/cockpit-telemetrie/releases) page, latest version.
-Download the zip with the version in its name (e.g. `STARPIT-telemetrie-v1.0.1.zip`) and
+Download the `STARPIT-telemetrie-v…` zip (e.g. `STARPIT-telemetrie-v1.0.2.zip`) and
 extract it: it contains the exe and the license texts. The exe runs on its own, with no installation. It uses WebView2, already included in Windows 11.
 
 **Automatic updates**: at each launch, the app checks for a newer Release. If there is one, it downloads
 the zip, verifies its checksum, replaces the exe and the license texts in its folder, then restarts by itself. If you have already
 started using it, it offers to restart instead of doing it on its own.
-The window title shows the current version (e.g. "STARPIT Telemetry v1.0.1").
+The window title shows the current version (e.g. "STARPIT Telemetry v1.0.2").
 Offline, or if GitHub does not respond, it starts normally and tries again next time.
 To turn this off: on the connection screen, untick "Update the app automatically at launch". The app must be in a
 folder you can write to (Desktop, Documents, etc.), not in `Program Files`.
 
-**Name of the exe**: the exe you download carries its version, e.g. `STARPIT-telemetrie-v1.0.1.exe`. At each automatic
+**Name of the exe**: the exe you download carries its version, e.g. `STARPIT-telemetrie-v1.0.2.exe`. At each automatic
 update the number follows the new version: a shortcut to the old name has to be redone, and Windows may ask again for firewall
 permission for sharing. To avoid this, rename the exe without a number (e.g. `STARPIT.exe`): the app then keeps its name.
-The other file in the Release, `Cockpit-telemetrie.zip`, is for the automatic update (same app, no number in the name).
 
 **The version being tested, with nothing to install:** the
 [Actions](https://github.com/akulafr/cockpit-telemetrie/actions/workflows/construire-windows.yml) tab, latest successful run
@@ -211,7 +209,7 @@ Windows SmartScreen may warn that the exe is not signed: "More info" > "Run anyw
 
 ## 3. Using the app
 
-- At first launch, paste the passphrase. With "Remember", the app then reconnects by itself,
+- The first time you connect, paste the passphrase. With "Remember", the app then reconnects by itself,
   and retries every 3 s until the game is running.
 - **Half screen:** place the window with `Win + ←` or `Win + →`. The app remembers its size and position.
 - **Map size**: drag the handle between the panels and the map, with the mouse or a finger. The panels adapt to the space left
@@ -228,12 +226,13 @@ Windows SmartScreen may warn that the exe is not signed: "More info" > "Run anyw
   French, English otherwise. The **Options** menu (gear) switches language, and the choice is remembered separately on each device.
   Location names and texts sent by the game (missions, seats) stay in the game's language.
 - **Demo mode** (connection screen): fictional data, to see the interface without the game.
-- Another port, or another PC without using [sharing](#on-a-second-pc) (advanced): `STARPIT-telemetrie-v1.0.1.exe --endpoint 192.168.1.20:2942`. For another PC, first enable
+- Another port, or another PC without using [sharing](#on-a-second-pc) (advanced): `STARPIT-telemetrie-v1.0.2.exe --endpoint 192.168.1.20:2942`. For another PC, first enable
   **Local Services Access > External** in the game. The connection is not encrypted: keep it to your local network.
 
 ## Sharing to a phone or tablet (local network)
 
-Click **Share** in the top bar, then tick "Share on the local network".
+The first time it connects to the game, the app offers to turn on sharing. Nothing is shared without your consent, and your choice is remembered.
+To change it: click **Share** in the top bar, then "Share on the local network".
 
 <img src="docs/captures/en/partage.png" alt="Sharing window" width="420">
 

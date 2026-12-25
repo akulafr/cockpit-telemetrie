@@ -22,9 +22,9 @@
   --card: #08131c; --field: #030a10; --glow1: #0d2233; --glow2: #0b1c2a;
   /* Carte */
   --station: #7fd8ff; --warn-soft: #ffcf8a; --poi: #ff8fa3; --old: #f0dc84; --city: #5ee38a; --city-soft: #8ff0b0; --jump: #c8a0ff; --jump-soft: #cdb4ff;
-  /* États des boutons de portes, voulus jaune et rouge dans tous les thèmes */
-  --door-open: #ffd83d; --door-unlocked: #e23b3b;
-  /* Teintes que seul le thème clair change */
+  /* États des boutons de portes, voulus jaune, vert et rouge dans tous les thèmes */
+  --door-open: #ffd83d; --door-closed: #5ee38a; --door-unlocked: #e23b3b;
+  /* Teintes que seule l'apparence claire change */
   --strong: #fff; --on-acc: #04121b; --bar: rgba(4, 10, 16, 0.85); --gap: rgba(5, 9, 14, 0.9); --sunk: #070d13; --hub: rgba(4, 12, 20, 0.85); --letter: #e6f6ff;
   --track: rgba(var(--acc-rgb), 0.1); --star-off: #2d3e4b; --unoff: #6f8799; --demo: #b58cff; --compass: #cdeeff; --compass2: rgba(160, 200, 225, 0.7);
   --font: "Saira Condensed", "Bahnschrift", "Segoe UI", sans-serif;
@@ -68,9 +68,9 @@
   --green: #55c8ff; --ok-rgb: 85, 200, 255; --city: #6fd0ff; --city-soft: #a5e0ff;
 }
 
-/* Clair, à contraste élevé : textes à 7:1 au moins. Voir aussi la fin du fichier, où les états se
+/* ── Apparence claire (data-mode), pour chacune des couleurs ci-dessus : textes à 7:1 au moins. Le bleu clair sert de base. Voir aussi la fin du fichier, où les états se
    distinguent par une forme et pas seulement par la couleur. */
-:root[data-theme="clair"] {
+:root[data-mode="clair"] {
   color-scheme: light;
   --bg: #e3e8ed; --panel: #fff; --card: #fff; --field: #fff; --glow1: #e3e8ed; --glow2: #e3e8ed; --bar: #fff; --gap: #fff; --sunk: #fff; --hub: #fff;
   --txt: #000; --strong: #000; --dim: #25303a; --unoff: #25303a; --letter: #000; --on-acc: #fff; --line: #66727e; --line2: #1c2a38;
@@ -78,13 +78,47 @@
   --green: #00501f; --ok-rgb: 0, 80, 31; --amber: #6a3800; --warn-rgb: 106, 56, 0; --orange: #7a2400; --danger-rgb: 122, 36, 0;
   --red: #a0000f; --alert-rgb: 160, 0, 15; --bad1-rgb: 255, 214, 214; --bad2-rgb: 255, 214, 214; --alert-soft: #7a000b; --alert-ship: #c4212f;
   --ship: #7d9cc0; --ship-edge: #00285c; --n1: #3a4651; --n2: #46525d; --n3: #66727e; --n4: #66727e; --n5: #46525d; --n6: #25303a;
+  --gauge: var(--cyan); --cell: #e3e8ed; --fill: var(--cyan); --on-fill: #fff; --attn: #ffc21a; --bad-deep: #5c0009; --bad-panel: #ffecec;
   --blink: 0.75; --star-off: #66727e; --demo: #5a1fa8; --compass: #000; --compass2: #25303a;
 }
+/* Rouge clair : comme en sombre, les alertes passent en bleu et les jauges sans alerte en gris */
+:root[data-mode="clair"][data-theme="rouge"] {
+  --bg: #f4dedb; --glow1: #f4dedb; --glow2: #f4dedb; --cell: #f7e6e4; --track: #e2cfcc; --line: #9a7470; --line2: #4a1512; --dim: #3a2826;
+  --cyan: #900c12; --acc-rgb: 144, 12, 18; --edge-rgb: 74, 21, 18; --soft-rgb: 74, 21, 18; --shield-rgb: 84, 74, 73;
+  --gauge: #4a4241; --ship: #b5aaa8; --ship-edge: #3a3130; --n1: #4b3b39; --n2: #5a4947; --n3: #8a6f6c; --n4: #8a6f6c; --n5: #5a4947; --n6: #3a2826;
+  --orange: #00466e; --danger-rgb: 0, 70, 110; --red: #003f96; --alert-rgb: 0, 63, 150; --bad1-rgb: 208, 226, 255; --bad2-rgb: 208, 226, 255;
+  --alert-soft: #003070; --alert-ship: #2468c0; --bad-deep: #002152; --bad-panel: #e8f1ff;
+}
+:root[data-mode="clair"][data-theme="violet"] {
+  --bg: #e6def6; --glow1: #e6def6; --glow2: #e6def6; --cell: #ece6f8; --track: #d5cbe8; --line: #83749f; --line2: #2c1757; --dim: #2f2840;
+  --cyan: #4a1d9c; --acc-rgb: 74, 29, 156; --edge-rgb: 44, 23, 87; --soft-rgb: 44, 23, 87; --shield-rgb: 98, 52, 184;
+  --ship: #a48fd0; --ship-edge: #321073; --n1: #453b59; --n2: #524768; --n3: #776a90; --n4: #776a90; --n5: #524768; --n6: #2f2840;
+}
+/* Jaune clair : le jaune franc est illisible en texte sur du blanc. Il sert aux fonds et aux boutons, les textes sont en ocre foncé */
+:root[data-mode="clair"][data-theme="jaune"] {
+  --bg: #f8eba6; --glow1: #f8eba6; --glow2: #f8eba6; --cell: #fbf3ca; --track: #e6dba4; --line: #8c7a30; --line2: #3d3200; --dim: #353019;
+  --cyan: #544200; --acc-rgb: 84, 66, 0; --edge-rgb: 61, 50, 0; --soft-rgb: 61, 50, 0; --shield-rgb: 150, 118, 0; --gauge: #8a6c00;
+  --fill: #ffd91a; --on-fill: #000; --attn: #ff9d47; --ship: #e3c632; --ship-edge: #4a3b00;
+  --n1: #4a4326; --n2: #575031; --n3: #7d7340; --n4: #7d7340; --n5: #575031; --n6: #353019;
+  --amber: #7d2f00; --warn-rgb: 125, 47, 0; --orange: #851c00; --danger-rgb: 133, 28, 0;
+}
+/* Vert clair : « actif » passe au bleu, comme en sombre */
+:root[data-mode="clair"][data-theme="vert"] {
+  --bg: #d6eddc; --glow1: #d6eddc; --glow2: #d6eddc; --cell: #e2f2e6; --track: #c6dccb; --line: #5f8269; --line2: #0d3a1c; --dim: #203326;
+  --cyan: #004d1e; --acc-rgb: 0, 77, 30; --edge-rgb: 13, 58, 28; --soft-rgb: 13, 58, 28; --shield-rgb: 0, 110, 48;
+  --ship: #7fbc92; --ship-edge: #003d17; --n1: #34493a; --n2: #405646; --n3: #5c7a64; --n4: #5c7a64; --n5: #405646; --n6: #203326;
+  --green: #003f8a; --ok-rgb: 0, 63, 138;
+}
 /* La carte reste un ciel sombre, quel que soit le thème : ici blanc sur noir */
-:root[data-theme="clair"] .mapsec {
+:root[data-mode="clair"] .mapsec {
   color-scheme: dark; color: #fff; --txt: #fff; --strong: #fff; --dim: #d5dfe7; --on-acc: #000; --card: #000; --line2: #b9c9d6; --cyan: #7fdcff; --acc-rgb: 127, 220, 255; --edge-rgb: 185, 201, 214;
   --tick-rgb: 120, 210, 255; --amber: #ffc266; --warn-rgb: 255, 194, 102; --n1: #d5dfe7;
 }
+/* … avec l'accent de la couleur choisie */
+:root[data-mode="clair"][data-theme="rouge"] .mapsec { --cyan: #ff9c94; --acc-rgb: 255, 156, 148; --tick-rgb: 255, 140, 130; }
+:root[data-mode="clair"][data-theme="violet"] .mapsec { --cyan: #d0b8ff; --acc-rgb: 208, 184, 255; --tick-rgb: 190, 165, 255; }
+:root[data-mode="clair"][data-theme="jaune"] .mapsec { --cyan: #f7e14b; --acc-rgb: 247, 225, 75; --tick-rgb: 245, 230, 120; --amber: #ff9f4d; --warn-rgb: 255, 159, 77; }
+:root[data-mode="clair"][data-theme="vert"] .mapsec { --cyan: #7deaa0; --acc-rgb: 125, 234, 160; --tick-rgb: 130, 235, 165; }
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -485,7 +519,7 @@ label.check small { color: var(--n1); font-size: 13px; }
 .armlist i[data-s="wait"] { background: rgba(var(--warn-rgb), 0.35); border-color: var(--amber); }
 
 /* ── Choix du thème */
-.themes { display: flex; flex-wrap: wrap; gap: 6px; }
+.themes { display: flex; flex-wrap: wrap; gap: 6px; } #opt-modes { margin-bottom: 6px; }
 .themes .tog { flex: none; display: flex; align-items: center; gap: 6px; }
 .themes i { width: 12px; height: 12px; border-radius: 50%; background: var(--p); }
 #opt-fonds { display: grid; gap: 6px; }
@@ -519,44 +553,47 @@ label.check small { color: var(--n1); font-size: 13px; }
 .sys[data-cmd][data-s^="m"] { outline: 1px solid var(--cyan); outline-offset: 1px; }
 .sys[data-cmd]:hover, .cell[data-cmd]:hover, .tag[data-cmd]:hover { box-shadow: 0 0 0 1px var(--cyan); }
 .cell[data-cmd] { border-left-color: var(--cyan); } .tag[data-cmd] { border-color: var(--cyan); }
-.doorline [data-cmd] { color: var(--cyan); }
+/* État inconnu : gris, car l'accent du thème peut être vert ou rouge */
+.doorline [data-cmd] { color: var(--dim); }
 .doorline [data-s="open"] { color: #1b1200; background: var(--door-open); border-color: var(--door-open); }
+.doorline [data-s="closed"] { color: var(--door-closed); background: color-mix(in srgb, var(--door-closed) 8%, var(--sunk)); }
 .doorline [data-s="unlocked"] { color: #fff; background: var(--door-unlocked); border-color: var(--door-unlocked); }
-.ports { display: flex; } .ports button { clip-path: none; } .ports button + button { border-left: 0; }
-/* Le bouton des verrous montre déjà cet état : la place va aux boutons */
-.doorline:has([data-k="cmd.locks"]:not([hidden])) .lockt { display: none; }
+/* Quand les boutons sont là, la place leur va : l'état des verrous n'est écrit que sans eux */
+.doorline:has([data-k="cmd.doors"]:not([hidden])) .lockt { display: none; }
 [data-cmd="wait"] { opacity: 0.45; cursor: progress; }
 .icotip small { display: block; font-size: 14px; color: var(--cyan); }
 #cmd-toast { position: fixed; z-index: 41; left: 50%; bottom: 84px; translate: -50% 0; width: max-content; max-width: min(560px, calc(100vw - 24px)); padding: 10px 16px; font-size: 16px; color: var(--txt); background: var(--card); border: 1px solid var(--amber); }
 #cmd-toast[hidden] { display: none; }
 
-/* ── Thème clair : aplats pleins, sans halo ni transparence, et une forme en plus de la couleur pour chaque état */
-[data-theme="clair"] :is(.dot, .mbar i, .armlist i, .sh-fill, .speed b) { box-shadow: none; filter: none; text-shadow: none; }
-[data-theme="clair"] :is(.panel, .sys, .chip, .tag, input, select) { border-width: 2px; }
-[data-theme="clair"] :is(.cell span, .meter > span, .hullbar > span, h3, .who > div > span) { font-weight: 600; }
-[data-theme="clair"] :is(.cell, .mbar) { background-color: #e3e8ed; }
-[data-theme="clair"] .mbar { outline: 1px solid var(--n1); }
+/* ── Apparence claire : aplats pleins, sans halo ni transparence, et une forme en plus de la couleur pour chaque état */
+[data-mode="clair"] :is(.dot, .mbar i, .armlist i, .sh-fill, .speed b) { box-shadow: none; filter: none; text-shadow: none; }
+[data-mode="clair"] :is(.panel, .sys, .chip, .tag, input, select) { border-width: 2px; }
+[data-mode="clair"] :is(.cell span, .meter > span, .hullbar > span, h3, .who > div > span) { font-weight: 600; }
+[data-mode="clair"] :is(.cell, .mbar) { background-color: var(--cell); }
+[data-mode="clair"] .mbar { outline: 1px solid var(--n1); }
 /* Actif : plein ; coupé : contour ; absent : barré */
-[data-theme="clair"] :is(.sys, .chip, .tag, .tog)[data-s="on"] { color: #fff; background: var(--green); border-color: var(--green); }
-[data-theme="clair"] :is(.toggles, .themes, .row) > .tog[data-s="on"] { background: var(--cyan); border-color: var(--cyan); }
-[data-theme="clair"] :is(#btn-zoom, #btn-share)[data-s="on"] { color: #fff; background: var(--green); }
-[data-theme="clair"] :is(.chip, .tag)[data-s="warn"] { color: #000; background: #ffc21a; border-color: #000; }
+[data-mode="clair"] :is(.sys, .chip, .tag, .tog)[data-s="on"] { color: #fff; background: var(--green); border-color: var(--green); }
+[data-mode="clair"] :is(.toggles, .themes, .row) > .tog[data-s="on"] { color: var(--on-fill); background: var(--fill); border-color: var(--line2); }
+[data-mode="clair"] .themes i { border: 1px solid currentColor; }
+[data-mode="clair"] :is(#btn-zoom, #btn-share)[data-s="on"] { color: #fff; background: var(--green); }
+[data-mode="clair"] :is(.chip, .tag)[data-s="warn"] { color: #000; background: var(--attn); border-color: #000; }
+[data-mode="clair"] .doorline [data-s="closed"] { color: #fff; background: #00501f; border-color: #00501f; }
 /* Panne : point d'exclamation dans le coin, double si elle est grave */
-[data-theme="clair"] .sys { position: relative; }
-[data-theme="clair"] .sys[data-s^="minor"] { color: #000; background: #ffc21a; border-color: #000; }
-[data-theme="clair"] .sys[data-s^="m"]::after { content: "!"; position: absolute; top: 2px; right: 2px; font-size: 16px; font-weight: 700; line-height: 1; }
-[data-theme="clair"] .sys[data-s^="m"] .ico { transform: translateX(-5px) scale(0.85); }
-[data-theme="clair"] .sys[data-s^="major"]::after { content: "!!"; }
+[data-mode="clair"] .sys { position: relative; }
+[data-mode="clair"] .sys[data-s^="minor"] { color: #000; background: var(--attn); border-color: #000; }
+[data-mode="clair"] .sys[data-s^="m"]::after { content: "!"; position: absolute; top: 2px; right: 2px; font-size: 16px; font-weight: 700; line-height: 1; }
+[data-mode="clair"] .sys[data-s^="m"] .ico { transform: translateX(-5px) scale(0.85); }
+[data-mode="clair"] .sys[data-s^="major"]::after { content: "!!"; }
 /* Jauges : hachures de plus en plus serrées ; valeur en alerte en blanc sur rouge plein */
-[data-theme="clair"] .mbar[data-s="warning"] i { background: repeating-linear-gradient(135deg, var(--c) 0 7px, #fff 7px 9px); }
-[data-theme="clair"] .mbar[data-s="danger"] i { background: repeating-linear-gradient(135deg, var(--c) 0 4px, #fff 4px 6px); }
-[data-theme="clair"] [data-bad="on"]:is(.meter, .cell, .hullbar) { background: var(--red); }
-[data-theme="clair"] [data-bad="on"] .mbar { --c: #fff; --gap: var(--red); background-color: #5c0009; outline-color: #fff; }
-[data-theme="clair"] [data-bad="on"] .mbar i { background: var(--c); }
-[data-theme="clair"] .panel[data-s="on"] { border-width: 3px; background: #ffecec; }
-[data-theme="clair"] .compass { background: #fff; }
-[data-theme="clair"] .armlist i[data-s="wait"] { background: #fff; border-width: 3px; }
-[data-theme="clair"] .armlist li.idle { opacity: 1; color: var(--n1); }
-[data-theme="clair"] .srv { box-shadow: 0 6px 24px rgba(0, 0, 0, 0.4); }
-[data-theme="clair"] .mapsec :is(.map-tab:not([data-s="on"]), .map-btn, .map-card, .map-layers, .map-local, .map-pos, .map-foot) { background: #000; backdrop-filter: none; }
-[data-theme="clair"] .map-layers button { opacity: 1; }
+[data-mode="clair"] .mbar[data-s="warning"] i { background: repeating-linear-gradient(135deg, var(--c) 0 7px, #fff 7px 9px); }
+[data-mode="clair"] .mbar[data-s="danger"] i { background: repeating-linear-gradient(135deg, var(--c) 0 4px, #fff 4px 6px); }
+[data-mode="clair"] [data-bad="on"]:is(.meter, .cell, .hullbar) { background: var(--red); }
+[data-mode="clair"] [data-bad="on"] .mbar { --c: #fff; --gap: var(--red); background-color: var(--bad-deep); outline-color: #fff; }
+[data-mode="clair"] [data-bad="on"] .mbar i { background: var(--c); }
+[data-mode="clair"] .panel[data-s="on"] { border-width: 3px; background: var(--bad-panel); }
+[data-mode="clair"] .compass { background: #fff; }
+[data-mode="clair"] .armlist i[data-s="wait"] { background: #fff; border-width: 3px; }
+[data-mode="clair"] .armlist li.idle { opacity: 1; color: var(--n1); }
+[data-mode="clair"] .srv { box-shadow: 0 6px 24px rgba(0, 0, 0, 0.4); }
+[data-mode="clair"] .mapsec :is(.map-tab:not([data-s="on"]), .map-btn, .map-card, .map-layers, .map-local, .map-pos, .map-foot) { background: #000; backdrop-filter: none; }
+[data-mode="clair"] .map-layers button { opacity: 1; }
