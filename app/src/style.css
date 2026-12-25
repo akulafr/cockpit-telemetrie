@@ -521,6 +521,7 @@ label.check small { color: var(--n1); font-size: 13px; }
 .cell[data-cmd] { border-left-color: var(--cyan); } .tag[data-cmd] { border-color: var(--cyan); }
 .doorline [data-cmd] { color: var(--cyan); }
 .doorline [data-s="open"] { color: #1b1200; background: var(--door-open); border-color: var(--door-open); }
+.doorline [data-s="closed"] { color: var(--green); background: rgba(var(--ok-rgb), 0.08); }
 /* Quand les boutons sont là, la place leur va : l'état des verrous n'est écrit que sans eux */
 .doorline:has([data-k="cmd.doors"]:not([hidden])) .lockt { display: none; }
 [data-cmd="wait"] { opacity: 0.45; cursor: progress; }
@@ -539,6 +540,7 @@ label.check small { color: var(--n1); font-size: 13px; }
 [data-theme="clair"] :is(.toggles, .themes, .row) > .tog[data-s="on"] { background: var(--cyan); border-color: var(--cyan); }
 [data-theme="clair"] :is(#btn-zoom, #btn-share)[data-s="on"] { color: #fff; background: var(--green); }
 [data-theme="clair"] :is(.chip, .tag)[data-s="warn"] { color: #000; background: #ffc21a; border-color: #000; }
+[data-theme="clair"] .doorline [data-s="closed"] { color: #fff; background: var(--green); border-color: var(--green); }
 /* Panne : point d'exclamation dans le coin, double si elle est grave */
 [data-theme="clair"] .sys { position: relative; }
 [data-theme="clair"] .sys[data-s^="minor"] { color: #000; background: #ffc21a; border-color: #000; }

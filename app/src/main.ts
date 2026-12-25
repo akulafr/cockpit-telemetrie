@@ -135,6 +135,14 @@ const IFCS: [string, Icon, Key][] = [["ifcs_coupled", "coupled", "Mode couplé (
   ["ifcs_gravity_compensation", "antigravity", "Compensation de gravité"], ["ifcs_stability", "stability", "Stabilité"]];
 const VTOL: [string, Icon, Key][] = [["vtol", "vtol", "VTOL (propulseurs vers le bas)"]];
 const PANNES: Record<string, Key> = { minor_on: "Problème mineur", minor_flashing: "Problème mineur", major_on: "Problème grave", major_flashing: "Problème grave" };
+/** Voyants dont un « problème mineur » est contredit par un vaisseau en parfait état (choix de Kevin). Un problème grave reste toujours affiché. */
+const CONTREDITS = ["weapons", "shield_generators"];
+/** Coque et boucliers à 100 % (tels qu'affichés), générateurs et armes allumés, toutes les armes prêtes. Une donnée absente ne prouve rien : faux. */
+function toutParfait(v: TelemetryFrame["vehicle"]["state"], armes: TelemetryFrame["weapons"]["weapons"] | undefined): boolean {
+  const plein = (x: number | null | undefined) => x != null && x >= 0.995;
+  return plein(v.health) && plein(v.shields?.level) && (v.shields?.faces ?? []).every(plein)
+    && !!v.power?.weapons && !!v.power.shield_generators && !!armes?.length && armes.every((x) => x.ready_to_fire);
+}
 const SYS_STATE: Record<string, Key> = { ...PANNES, on: "Actif", off: "Inactif", na: "Indisponible" };
 /** Rangée d'icônes d'état. `prefix` : clé des éléments. */
 const icons = (list: [string, Icon, Key][], prefix: string) =>
@@ -158,10 +166,19 @@ function setupIconTips(): void {
   tip.className = "icotip"; tip.hidden = true;
   document.body.append(tip);
   let timer: number | undefined;
-  const hide = () => { window.clearTimeout(timer); tip.hidden = true; };
+  // L'état peut changer pendant que la bulle est ouverte : elle suit le voyant.
+  const suivi = new MutationObserver((m) => fill(m[0].target as HTMLElement));
+  const hide = () => { window.clearTimeout(timer); suivi.disconnect(); tip.hidden = true; };
   const open = (target: EventTarget | null): boolean => {
     const n = (target as Element | null)?.closest?.<HTMLElement>("[data-name]");
     if (!n) { hide(); return false; }
+    fill(n);
+    suivi.disconnect();
+    suivi.observe(n, { attributes: true, attributeFilter: ["data-state", "data-cmd"] });
+    window.clearTimeout(timer);
+    return true;
+  };
+  const fill = (n: HTMLElement): void => {
     const name = document.createElement("b"), st = document.createElement("span");
     name.textContent = n.dataset.name!; st.textContent = n.dataset.state ?? "";
     tip.replaceChildren(name, st);
@@ -172,8 +189,6 @@ function setupIconTips(): void {
     const r = n.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
     tip.style.left = `${Math.max(4, Math.min(window.innerWidth - w - 4, r.left + r.width / 2 - w / 2))}px`;
     tip.style.top = `${r.top - h - 6 >= 4 ? r.top - h - 6 : r.bottom + 6}px`;
-    window.clearTimeout(timer);
-    return true;
   };
   $("grid").addEventListener("pointerover", (e) => { if (e.pointerType === "mouse") open(e.target); });
   $("grid").addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") hide(); });
@@ -486,10 +501,11 @@ function render(f: TelemetryFrame): void {
     // Pas d'interrupteur quantique dans l'API : état du moteur (absent = pas de moteur quantique), et voyant, éteint en mode combat.
     const qd = v.quantum_travel?.state;
     const power = { ...p, quantum: !!qd && qd !== "off" && a?.qdrv !== "off" } as unknown as Record<string, boolean>;
+    const parfait = toutParfait(v, f.weapons?.weapons);
     for (const [k] of POWER) {
       const known = k === "quantum" ? !!qd && qd !== "unspecified" : !!p;
       const lamp = a?.[VOYANT[k]] ?? "";
-      const panne = lamp in PANNES;
+      const panne = lamp in PANNES && !(parfait && lamp.startsWith("minor") && CONTREDITS.includes(k));
       iconState(`pwr.${k}`, panne ? lamp : !known ? "na" : power[k] ? "on" : "off", SYS_STATE);
     }
     const st = fl1?.settings as unknown as Record<string, Availability> | undefined;
@@ -499,8 +515,8 @@ function render(f: TelemetryFrame): void {
     iconState("shp.lights", v.lights_enabled ? "on" : "off", { on: "Allumées", off: "Éteintes" });
     const lock = v.doors ? tr("lock", v.doors.lock_state).toLowerCase() : "";
     text("shp.doors", tr("door", v.doors?.open_state)); text("shp.doors.lock", lock && `· ${lock}`);
-    // Bouton des portes : l'icône et la couleur montrent l'état actuel (jaune : ouvertes).
-    state("cmd.doors", v.doors?.open_state === "opened" ? "open" : "");
+    // Bouton des portes : l'icône et la couleur montrent l'état actuel (jaune : ouvertes, vert : fermées, neutre : inconnu).
+    state("cmd.doors", { opened: "open", closed: "closed" }[v.doors?.open_state ?? ""] ?? "");
     html("cmd.doors", icon(v.doors?.open_state === "opened" ? "doorOpen" : "doorClosed"));
     for (const n of el("cmd.doors")) n.dataset.state = tr("door", v.doors?.open_state);
   }
@@ -567,7 +583,8 @@ function render(f: TelemetryFrame): void {
   const mini = f.has_actor && aboard.mini;
   const moto = mini && kind === "gravlev"; // pilote exposé : oxygène et environnement en plus
   show("act.empty", !f.has_actor); show("act.body", f.has_actor && !mini); show("mini", mini);
-  renderArmes(f.weapons, mini, Object.prototype.hasOwnProperty.call(PANNES, v.annunciators?.wpn ?? ""));
+  const wpn = v.annunciators?.wpn ?? "";
+  renderArmes(f.weapons, mini, wpn in PANNES && !(wpn.startsWith("minor") && toutParfait(v, f.weapons?.weapons)));
   if (mini) for (const [k, id] of [["mini.temp", "body_temp"], ["mini.hunger", "hunger"], ["mini.thirst", "thirst"], ["mini.health", "health"], ["mini.oxygen", "oxygen"]]) {
     text(k, ft(id)); state(k, fl(id));
     if (id === "health" || id === "oxygen") show(`${k}.c`, !!fl(id) || (moto && id === "oxygen" && !!F[id]));
