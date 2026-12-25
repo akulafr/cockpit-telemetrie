@@ -70,7 +70,7 @@ locks or unlocks the weapon ports, whose state the game does not give. A tooltip
 - Nothing is sent if the game data is late or the state is unknown, and the app never sends a command again by itself.
 - The phone and the second PC remain read-only.
 
-**Confirmed in the game:** the lights and the weapon ports. The other commands have not all been confirmed in the game yet.
+**Confirmed in the game:** the lights, the weapon ports and VTOL. The other commands have not all been confirmed in the game yet.
 
 **Alerts:** a frame turns red when something runs low: fuel, shields, food or water. A low hull turns its bar and the silhouette red.
 The thresholds can be set in **Options**.
