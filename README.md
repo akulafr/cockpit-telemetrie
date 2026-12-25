@@ -179,7 +179,7 @@ Pour voir les FPS et le ping dans la barre du haut, ajoute aussi `server.game.te
 ## 2. Obtenir l'exe
 
 **Le plus simple :** page [Releases](https://github.com/akulafr/cockpit-telemetrie/releases), dernière version.
-Télécharge le zip dont le nom contient la version (ex. `STARPIT-telemetrie-v1.0.1.zip`) et
+Télécharge le zip `STARPIT-telemetrie-v…` (ex. `STARPIT-telemetrie-v1.0.1.zip`) et
 extrais-le : il contient l'exe et les textes de licence. L'exe fonctionne seul, sans installation. Il utilise WebView2, déjà présent dans Windows 11.
 
 **Mises à jour automatiques** : à chaque lancement, l'app regarde s'il existe une Release plus
@@ -193,7 +193,6 @@ dossier où tu peux écrire (Bureau, Documents, etc.), pas dans `Program Files`.
 **Nom de l'exe** : l'exe téléchargé porte sa version, ex. `STARPIT-telemetrie-v1.0.1.exe`. À chaque mise à jour
 automatique, le numéro suit la nouvelle version : un raccourci vers l'ancien nom est à refaire, et Windows peut redemander l'autorisation
 du pare-feu pour le partage. Pour l'éviter, renomme l'exe sans numéro (ex. `STARPIT.exe`) : l'app ne change alors plus son nom.
-L'autre fichier de la Release, `Cockpit-telemetrie.zip`, sert à la mise à jour automatique (même app, sans numéro dans le nom).
 
 **La version en cours de test, sans rien installer :** onglet
 [Actions](https://github.com/akulafr/cockpit-telemetrie/actions/workflows/construire-windows.yml), dernière exécution
@@ -312,8 +311,9 @@ le dossier `crates/` par le sien, puis reconstruis.
   limitée à la documentation ne lance rien. Pour relancer à la main : onglet **Actions** > **Run workflow**.
 - Pour une nouvelle version : change le numéro dans `app/src-tauri/tauri.conf.json` (et `Cargo.toml`, `package.json`), puis
   **Releases** > **Draft a new release**, crée le tag du même numéro (ex. `v1.0.1`) et publie. Si les deux diffèrent, la compilation s'arrête.
-  Deux zips (exe et licences) y sont joints à la fin de la compilation : celui à télécharger, avec la version dans son nom, et
-  `Cockpit-telemetrie.zip` pour la mise à jour automatique. Ne renomme ni ce dernier ni l'exe qu'il contient : les apps installées les cherchent sous ces noms.
+  Le zip `STARPIT-telemetrie-vX.Y.Z.zip` (exe et licences) y est joint à la fin de la compilation. Il sert au téléchargement et à la mise à jour
+  automatique : ne renomme ni le zip ni l'exe qu'il contient, les apps installées les cherchent sous ces noms.
+  Exception : la première Release après la 1.0.1 reçoit aussi `Cockpit-telemetrie.zip`, le nom que cherchent la 1.0.0 et la 1.0.1.
 - **Publier une Release l'envoie à tous les utilisateurs** à leur prochain lancement, dès que le zip est joint. Pour un essai,
   coche « Set as a pre-release » : la mise à jour automatique ignore les préversions.
 - Pour essayer la mise à jour automatique sous Windows : **Actions** > **Run workflow**, case « Essayer la mise à jour automatique »
