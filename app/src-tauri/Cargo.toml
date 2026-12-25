@@ -1,6 +1,6 @@
 [package]
 name = "cockpit-telemetrie"
-version = "1.0.2-essai.3"
+version = "1.0.2-essai.4"
 edition = "2021"
 
 [dependencies]

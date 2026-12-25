@@ -22,7 +22,7 @@ commands provided by this service. It never triggers anything by itself.
 1. **Download the app**: the zip from the latest [Release](https://github.com/akulafr/cockpit-telemetrie/releases/latest), extract it, start the exe.
    Details: [Get the exe](#2-get-the-exe).
 2. **Connect the app to the game**: click "Set up the game automatically…", check the game folder, then **Apply**. Restart the game if it was already running.
-   The app connects by itself. Details, and how to do it by hand: [Enable telemetry in the game](#1-enable-telemetry-in-the-game).
+   In the game, copy the passphrase (**Options > Comms, FOIP, VR & Head Tracking**) and paste it in the app. Details, and how to do it by hand: [Enable telemetry in the game](#1-enable-telemetry-in-the-game).
 3. **To show it elsewhere** (optional), turn on **Share** in the app on the gaming PC, then:
    - phone or tablet: scan the QR code. See [Sharing to a phone or tablet](#sharing-to-a-phone-or-tablet-local-network);
    - another PC: open the app there, click "Gaming PC found" and type the code. See [On a second PC](#on-a-second-pc).
@@ -159,8 +159,6 @@ choose it with **Browse…**, then **Apply** writes the settings to `user.cfg`:
 <img src="docs/captures/en/reglage-jeu.png" alt="Game setup window" width="480">
 
 - `server.game.telemetry.enabled = 1` (telemetry enabled);
-- optionally, a **passphrase set by the app** (`server.game.telemetry.passphrase`): the app knows it
-  and connects by itself, with no copy and paste. If `user.cfg` already has a passphrase, it is kept;
 - optionally, FPS and ping statistics (`server.game.telemetry.debug.displayinfo = 1`).
 
 Only these lines are changed, and the original is copied to `user.cfg.bak` before the first change. The game reads
@@ -175,8 +173,8 @@ server.game.telemetry.enabled = 1
 
 To see FPS and ping in the top bar, also add `server.game.telemetry.debug.displayinfo = 1`.
 
-Start the game, then copy the passphrase from **Options > Comms, FOIP, VR & Head Tracking**
-("Game Telemetry Passphrase" button). Keep it to yourself: it gives access to your data.
+**Either way**, then start the game and copy the passphrase from **Options > Comms, FOIP, VR & Head Tracking**
+("Game Telemetry Passphrase" button), and paste it in the app's connection screen. The app does not create it and does not read it from `user.cfg`. Keep it to yourself: it gives access to your data.
 
 ## 2. Get the exe
 
@@ -211,7 +209,7 @@ Windows SmartScreen may warn that the exe is not signed: "More info" > "Run anyw
 
 ## 3. Using the app
 
-- At first launch, paste the passphrase. With "Remember", the app then reconnects by itself,
+- The first time you connect, paste the passphrase. With "Remember", the app then reconnects by itself,
   and retries every 3 s until the game is running.
 - **Half screen:** place the window with `Win + ←` or `Win + →`. The app remembers its size and position.
 - **Map size**: drag the handle between the panels and the map, with the mouse or a finger. The panels adapt to the space left

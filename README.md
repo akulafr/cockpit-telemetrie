@@ -22,7 +22,7 @@ des commandes prévues par ce service. Elle ne déclenche jamais rien toute seul
 1. **Télécharge l'app** : le zip de la dernière [Release](https://github.com/akulafr/cockpit-telemetrie/releases/latest), extrais-le, lance l'exe.
    Détails : [Obtenir l'exe](#2-obtenir-lexe).
 2. **Relie l'app au jeu** : clique sur « Configurer le jeu automatiquement… », vérifie le dossier du jeu, puis **Appliquer**. Relance le jeu s'il tournait déjà.
-   L'app se connecte seule. Détails, et méthode à la main : [Activer la télémétrie dans le jeu](#1-activer-la-télémétrie-dans-le-jeu).
+   Dans le jeu, copie la phrase de passe (**Options > Comms, FOIP, VR & Head Tracking**) et colle-la dans l'app. Détails, et méthode à la main : [Activer la télémétrie dans le jeu](#1-activer-la-télémétrie-dans-le-jeu).
 3. **Pour l'afficher ailleurs** (facultatif), active **Partage** dans l'app du PC de jeu, puis :
    - téléphone ou tablette : scanne le QR code. Voir [Partage sur téléphone / tablette](#partage-sur-téléphone--tablette-réseau-local) ;
    - autre PC : ouvre l'app dessus, clique sur « PC de jeu trouvé » et tape le code. Voir [Sur un second PC](#sur-un-second-pc).
@@ -159,8 +159,6 @@ choisis avec **Parcourir…**, puis **Appliquer** écrit les réglages dans `use
 <img src="docs/captures/reglage-jeu.png" alt="Fenêtre de configuration du jeu" width="480">
 
 - `server.game.telemetry.enabled = 1` (télémétrie activée) ;
-- en option, une **phrase de passe fixée par l'app** (`server.game.telemetry.passphrase`) : l'app la connaît
-  et se connecte seule, sans copier-coller. Si une phrase est déjà dans `user.cfg`, elle est gardée ;
 - en option, les statistiques FPS et ping (`server.game.telemetry.debug.displayinfo = 1`).
 
 Seules ces lignes sont modifiées, et l'original est copié dans `user.cfg.bak` à la première modification. Le jeu lit
@@ -175,8 +173,8 @@ server.game.telemetry.enabled = 1
 
 Pour voir les FPS et le ping dans la barre du haut, ajoute aussi `server.game.telemetry.debug.displayinfo = 1`.
 
-Lance le jeu, puis copie la phrase de passe dans **Options > Comms, FOIP, VR & Head Tracking**
-(bouton « Game Telemetry Passphrase »). Garde-la pour toi : elle donne accès à tes données.
+**Dans tous les cas**, lance ensuite le jeu et copie la phrase de passe dans **Options > Comms, FOIP, VR & Head Tracking**
+(bouton « Game Telemetry Passphrase »), puis colle-la dans l'écran de connexion de l'app. L'app ne la crée pas et ne la lit pas dans `user.cfg`. Garde-la pour toi : elle donne accès à tes données.
 
 ## 2. Obtenir l'exe
 
@@ -212,7 +210,7 @@ Windows SmartScreen peut avertir que l'exe n'est pas signé : « Informations co
 
 ## 3. Utilisation
 
-- Au premier lancement, colle la phrase de passe. Avec « Se souvenir », l'app se reconnecte seule ensuite,
+- À la première connexion, colle la phrase de passe. Avec « Se souvenir », l'app se reconnecte seule ensuite,
   et réessaie toutes les 3 s tant que le jeu n'est pas lancé.
 - **Demi-écran :** place la fenêtre avec `Win + ←` ou `Win + →`. L'app retient sa taille et sa position.
 - **Taille de la carte** : glisse la poignée entre les panneaux et la carte, à la souris ou au doigt. Les panneaux s'adaptent à la place

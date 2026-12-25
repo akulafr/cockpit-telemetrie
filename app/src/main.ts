@@ -1259,7 +1259,6 @@ function setupShare(): void {
 
 const GAMEDIR_KEY = "cockpit.gamedir";
 const K_ENABLED = "server.game.telemetry.enabled";
-const K_PASS = "server.game.telemetry.passphrase";
 const K_DEBUG = "server.game.telemetry.debug.displayinfo";
 const K_ACTIONS = "server.game.telemetry.trigger.actions.enabled";
 interface CfgState { dir: string; cfg_path: string; looks_like_game: boolean; cfg_exists: boolean; values: Record<string, string>; }
@@ -1288,7 +1287,7 @@ async function showGameState(dir: string): Promise<void> {
     st.looks_like_game ? `<span class="good">${t("✓ Dossier du jeu reconnu (Data.p4k présent)")}</span>`
       : `<span class="warn">${t("⚠ Pas de Data.p4k ici : choisis le dossier LIVE (ou PTU), pas le dossier parent.")}</span>`,
     `${t("Fichier :")} <b>${escapeHtml(st.cfg_path)}</b> ${st.cfg_exists ? "" : t("(sera créé)")}`,
-    `${t("Télémétrie :")} <b>${t(yes(K_ENABLED) ? "activée" : "non activée")}</b> · ${t("Phrase de passe :")} <b>${t(v[K_PASS] ? "définie dans user.cfg" : "non définie (le jeu en génère une)")}</b> · ${t("FPS/ping :")} <b>${t(yes(K_DEBUG) ? "oui" : "non")}</b>`,
+    `${t("Télémétrie :")} <b>${t(yes(K_ENABLED) ? "activée" : "non activée")}</b> · ${t("FPS/ping :")} <b>${t(yes(K_DEBUG) ? "oui" : "non")}</b>`,
   ].join("<br>");
   $<HTMLInputElement>("g-debug").checked = yes(K_DEBUG);
   $<HTMLInputElement>("g-actions").checked = yes(K_ACTIONS);
@@ -1305,12 +1304,6 @@ async function openGameDialog(): Promise<void> {
   if (pick && pick !== saved) await showGameState(pick);
 }
 
-/** Adresse et choix « Se souvenir » en vigueur : ceux du formulaire s'il est affiché, même pas encore validé. */
-function currentChoice(): Pick<Settings, "address" | "remember"> {
-  if ($("login").hidden) return settings;
-  return { address: $<HTMLInputElement>("in-addr").value.trim() || settings.address, remember: $<HTMLInputElement>("in-remember").checked };
-}
-const isThisPc = (address: string) => /^(https?:\/\/)?(127(\.\d{1,3}){3}|localhost|\[::1\])(:\d+)?\/?$/i.test(address);
 
 async function applyGameCfg(): Promise<void> {
   say("g-error", ""); say("g-ok", "");
@@ -1321,26 +1314,12 @@ async function applyGameCfg(): Promise<void> {
     { key: K_DEBUG, value: $<HTMLInputElement>("g-debug").checked ? "1" : null },
     { key: K_ACTIONS, value: $<HTMLInputElement>("g-actions").checked ? "1" : null },
   ];
-  let pass: string | null = null;
-  if ($<HTMLInputElement>("g-pass").checked) {
-    // On garde la phrase déjà présente dans user.cfg (d'autres outils, comme StarDeck, peuvent l'utiliser).
-    const existing = gameState?.dir === dir ? gameState.values[K_PASS] : undefined;
-    pass = existing && /^[\x21-\x7e]([\x20-\x7e]{0,126}[\x21-\x7e])?$/.test(existing) ? existing : await invoke<string>("game_new_passphrase");
-    changes.push({ key: K_PASS, value: pass });
-  }
   try {
     gameState = await invoke<CfgState>("game_cfg_write", { dir, changes });
     gameDirSave(dir);
     await showGameState(dir);
-    if (!pass) { say("g-ok", "Appliqué. Le jeu lit user.cfg au démarrage : lance-le (ou relance-le s'il tourne déjà)."); return; }
-    const { address, remember } = currentChoice();
-    // La phrase vient du jeu de ce PC : elle ne part pas d'elle-même vers un autre.
-    if (!isThisPc(address)) { say("g-ok", "Appliqué. Le jeu lit user.cfg au démarrage : lance-le (ou relance-le s'il tourne déjà). L'app est réglée sur une autre adresse ({0}) : la phrase ne lui a pas été envoyée. Si le jeu tourne sur ce PC, mets 127.0.0.1:2942 comme adresse de connexion, puis reviens cliquer sur Appliquer.", address); return; }
-    settings = { address, passphrase: pass, remember };
-    saveSettings(settings);
-    say("g-ok", remember ? "Appliqué. Le jeu lit user.cfg au démarrage : lance-le (ou relance-le s'il tourne déjà). L'app connaît la phrase de passe et se connectera toute seule."
-      : "Appliqué. Le jeu lit user.cfg au démarrage : lance-le (ou relance-le s'il tourne déjà). L'app se connecte avec cette phrase, mais ne la garde pas (« Se souvenir » est décoché) : au prochain lancement de l'app, reviens ici et clique sur Appliquer.");
-    if (mode === "idle" || !$("login").hidden) { showLogin(false); connect(); }
+    say("g-ok", settings.passphrase ? "Appliqué. Le jeu lit user.cfg au démarrage : lance-le (ou relance-le s'il tourne déjà)."
+      : "Appliqué. Le jeu lit user.cfg au démarrage : lance-le (ou relance-le s'il tourne déjà). Copie ensuite la phrase de passe dans ses options (Comms, FOIP, VR & Head Tracking) et colle-la dans l'écran de connexion.");
   } catch (e) {
     sayRaw("g-error", String(e));
   }

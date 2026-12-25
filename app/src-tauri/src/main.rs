@@ -215,11 +215,6 @@ fn game_cfg_write(dir: String, changes: Vec<gamecfg::CfgChange>) -> Result<gamec
     gamecfg::write(&dir, &changes)
 }
 
-#[tauri::command]
-fn game_new_passphrase() -> String {
-    gamecfg::new_passphrase()
-}
-
 // ── Mise à jour automatique ──
 
 /// Version plus récente disponible, sinon rien. Seul l'exe Windows publié se met à jour.
@@ -296,7 +291,7 @@ fn main() {
         .manage(relay::SharedRelay::default())
         .manage(maj::Pending::default())
         .manage(maj::Renamed::default())
-        .invoke_handler(tauri::generate_handler![connect, disconnect, get_latest_frame, commands_enable, command_send, commands_list, position_read, open_repo, toggle_console, get_autoconnect, get_field_catalog, share_start, share_stop, share_status, share_new_code, lan_find, lan_get, game_detect, game_cfg_read, game_cfg_write, game_new_passphrase, maj_check, maj_install, maj_restart, set_lang])
+        .invoke_handler(tauri::generate_handler![connect, disconnect, get_latest_frame, commands_enable, command_send, commands_list, position_read, open_repo, toggle_console, get_autoconnect, get_field_catalog, share_start, share_stop, share_status, share_new_code, lan_find, lan_get, game_detect, game_cfg_read, game_cfg_write, maj_check, maj_install, maj_restart, set_lang])
         .setup(|app| {
             // Titre de la fenêtre suivi de la version réelle, par exemple « STARPIT télémétrie v1.0.0 ».
             if let Some(window) = app.get_webview_window("main") {
