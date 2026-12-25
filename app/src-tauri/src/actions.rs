@@ -59,7 +59,7 @@ impl System {
 
     /// Actions du jeu pour activer et désactiver. Deux actions explicites dès que le jeu en a : une trame en retard ne peut
     /// alors pas inverser l'intention. Croisière, ESP et quantique n'ont qu'une bascule ;
-    /// les ports d'armes en utilisent une, car leur état est inconnu.
+    /// les ports d'armes en utilisent une car leur état est inconnu, les verrous parce que les actions explicites restaient sans effet.
     fn actions(self) -> (&'static str, &'static str) {
         match self {
             System::Lights => ("v_lights_on", "v_lights_off"),
@@ -71,7 +71,8 @@ impl System {
             // Engage ou désengage le moteur ; le saut se lance avec la touche du jeu.
             System::Quantum => ("v_toggle_qdrive_engagement", "v_toggle_qdrive_engagement"),
             System::Doors => ("v_open_all_doors", "v_close_all_doors"),
-            System::Locks => ("v_lock_all_doors", "v_unlock_all_doors"),
+            // Essai : v_lock_all_doors / v_unlock_all_doors sont partis sans refus affiché ni changement d'état chez un joueur (1.0.1).
+            System::Locks => ("v_toggle_all_doorlocks", "v_toggle_all_doorlocks"),
             // Emplacements d'armes et de composants. Le jeu ne donne pas leur état : une seule bascule.
             System::Ports => ("v_toggle_all_portlocks", "v_toggle_all_portlocks"),
             System::Gear => ("v_deploy_landing_system", "v_retract_landing_system"),

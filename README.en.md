@@ -233,7 +233,8 @@ Windows SmartScreen may warn that the exe is not signed: "More info" > "Run anyw
 
 ## Sharing to a phone or tablet (local network)
 
-Click **Share** in the top bar, then tick "Share on the local network".
+The first time it connects to the game, the app offers to turn on sharing. Nothing is shared without your consent, and your choice is remembered.
+To change it: click **Share** in the top bar, then "Share on the local network".
 
 <img src="docs/captures/en/partage.png" alt="Sharing window" width="420">
 

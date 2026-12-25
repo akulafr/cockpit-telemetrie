@@ -234,7 +234,8 @@ Windows SmartScreen peut avertir que l'exe n'est pas signé : « Informations co
 
 ## Partage sur téléphone / tablette (réseau local)
 
-Bouton **Partage** dans la barre du haut, puis coche « Partager sur le réseau local ».
+À la première connexion au jeu, l'app propose d'activer le partage. Rien n'est partagé sans ton accord, et ton choix est retenu.
+Pour le changer : bouton **Partage** dans la barre du haut, puis « Partager sur le réseau local ».
 
 <img src="docs/captures/partage.png" alt="Fenêtre de partage" width="420">
 

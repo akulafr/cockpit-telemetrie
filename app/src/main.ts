@@ -1174,15 +1174,17 @@ function setupRemote(): void {
 
 // Côté PC : réglages du partage
 const SHARE_KEY = "cockpit.share";
-interface ShareCfg { enabled: boolean; port: number; code: string; id: string; }
+/** `asked` : le joueur a déjà choisi, l'app ne propose plus le partage. */
+interface ShareCfg { enabled: boolean; port: number; code: string; id: string; asked: boolean; }
 interface RelayInfo { running: boolean; port: number; code: string; urls: string[]; name: string; discoverable: boolean; }
 /** Identifiant aléatoire de cette app, annoncé aux autres PC : il leur permet de la retrouver si son adresse change. */
 const newShareId = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, "0")).join("");
 let share: ShareCfg = (() => {
   try {
     const v = JSON.parse(localStorage.getItem(SHARE_KEY) ?? "{}");
-    return { enabled: !!v.enabled, port: Number(v.port) || 8420, code: typeof v.code === "string" ? v.code : "", id: /^[0-9a-f]{16}$/.test(v.id) ? v.id : newShareId() };
-  } catch { return { enabled: false, port: 8420, code: "", id: newShareId() }; }
+    return { enabled: !!v.enabled, port: Number(v.port) || 8420, code: typeof v.code === "string" ? v.code : "", id: /^[0-9a-f]{16}$/.test(v.id) ? v.id : newShareId(),
+      asked: !!v.asked || !!v.enabled || !!v.code }; // un code existe dès que le partage a servi une fois, même avant cette version
+  } catch { return { enabled: false, port: 8420, code: "", id: newShareId(), asked: false }; }
 })();
 function saveShare(): void { try { localStorage.setItem(SHARE_KEY, JSON.stringify(share)); } catch { /* rien */ } }
 
@@ -1214,22 +1216,33 @@ function showShareInfo(info: RelayInfo | null, error = ""): void {
 
 async function shareApply(): Promise<void> {
   if (!IS_TAURI) return;
-  if (!share.enabled) { await invoke("share_stop").catch(() => {}); showShareInfo(null); return; }
+  if (!share.enabled) { saveShare(); await invoke("share_stop").catch(() => {}); showShareInfo(null); return; }
   if (!share.code) share.code = await invoke<string>("share_new_code");
   saveShare();
   try { showShareInfo(await invoke<RelayInfo>("share_start", { port: share.port, code: share.code, id: share.id })); }
   catch (e) { share.enabled = false; saveShare(); showShareInfo(null, String(e)); }
 }
 
+/** Proposé une seule fois, à la première connexion directe au jeu : un second PC n'a rien à partager. */
+function askShare(): void { if (!share.asked) $("ask-share").hidden = false; }
+
 function setupShare(): void {
   if (!IS_TAURI) return;
+  const answer = async (yes: boolean) => {
+    $("ask-share").hidden = true;
+    share.asked = true; share.enabled = yes;
+    await shareApply();
+    if (yes && !share.enabled) $("share").hidden = false; // échec : la fenêtre de partage dit pourquoi
+  };
+  $("ask-yes").addEventListener("click", () => { void answer(true); });
+  $("ask-no").addEventListener("click", () => { void answer(false); });
   $("btn-share").hidden = false;
   $("btn-share").addEventListener("click", async () => {
     $("share").hidden = false;
     showShareInfo(await invoke<RelayInfo>("share_status").catch(() => null));
   });
   $("sh-close").addEventListener("click", () => { $("share").hidden = true; });
-  $("sh-on").addEventListener("change", () => { share.enabled = $<HTMLInputElement>("sh-on").checked; shareApply(); });
+  $("sh-on").addEventListener("change", () => { share.asked = true; share.enabled = $<HTMLInputElement>("sh-on").checked; shareApply(); });
   $("sh-port").addEventListener("change", () => {
     const p = Number($<HTMLInputElement>("sh-port").value);
     if (!Number.isInteger(p) || p < 1024 || p > 65535) { say("sh-error", "Port entre 1024 et 65535."); return; }
@@ -1548,6 +1561,7 @@ async function main(): Promise<void> {
   await listen<string>("telemetry-connected", () => {
     mode = "connected"; lastFrameAt = 0; lastSeq = -1; commandesStop(); starmap?.clearReading();
     setStatus("ok", "Connecté · {0}", settings.address);
+    askShare();
   });
   await listen<{ reason: string; message: string | null }>("telemetry-disconnected", (e) => {
     commandesStop();

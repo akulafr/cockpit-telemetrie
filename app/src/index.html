@@ -129,6 +129,19 @@
     </div>
   </div>
 
+  <div id="ask-share" class="overlay" hidden>
+    <div class="card">
+      <h1>Afficher aussi sur un autre écran ?</h1>
+      <p class="hint">L'app peut partager ce tableau de bord avec ton téléphone, ta tablette ou un autre PC de ton réseau local. Un code est demandé, et rien ne peut être envoyé au jeu.</p>
+      <p class="hint">Si tu actives le partage, Windows peut demander d'autoriser l'app dans le pare-feu&nbsp;: coche « Réseaux privés ». Ton choix est retenu et se change à tout moment avec le bouton « Partage », en haut.</p>
+      <p class="hint unoff">La licence du SDK demande de garder la télémétrie sur ton appareil et tes périphériques
+        locaux ; ce relais n'est pas un mode prévu par la documentation. À utiliser chez toi, en connaissance de cause.
+        La page n'est pas chiffrée : le code d'accès empêche seulement les autres appareils du réseau de la lire.</p>
+      <div class="row"><button type="button" id="ask-yes">Activer le partage</button>
+        <button type="button" id="ask-no" class="ghost">Non merci</button></div>
+    </div>
+  </div>
+
   <div id="game" class="overlay" hidden>
     <div class="card wide">
       <h1>Configuration du jeu</h1>
