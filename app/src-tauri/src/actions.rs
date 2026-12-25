@@ -48,16 +48,18 @@ pub enum System {
     Proximity,
     Gravity,
     Stability,
+    Vtol,
 }
 
 impl System {
-    const ALL: [System; 19] = [
+    const ALL: [System; 20] = [
         System::Lights, System::Weapons, System::Engines, System::Shields, System::Power, System::Quantum, System::Doors, System::Locks, System::Ports, System::Gear, System::Nav,
-        System::Coupled, System::Cruise, System::Gsafe, System::Esp, System::Limiter, System::Proximity, System::Gravity, System::Stability,
+        System::Coupled, System::Cruise, System::Gsafe, System::Esp, System::Limiter, System::Proximity, System::Gravity, System::Stability, System::Vtol,
     ];
 
     /// Actions du jeu pour activer et désactiver. Deux actions explicites dès que le jeu en a : une trame en retard ne peut
-    /// alors pas inverser l'intention. Croisière, ESP et quantique n'ont qu'une bascule.
+    /// alors pas inverser l'intention. Croisière, ESP et quantique n'ont qu'une bascule ;
+    /// les ports d'armes en utilisent une, car leur état est inconnu.
     fn actions(self) -> (&'static str, &'static str) {
         match self {
             System::Lights => ("v_lights_on", "v_lights_off"),
@@ -70,8 +72,8 @@ impl System {
             System::Quantum => ("v_toggle_qdrive_engagement", "v_toggle_qdrive_engagement"),
             System::Doors => ("v_open_all_doors", "v_close_all_doors"),
             System::Locks => ("v_lock_all_doors", "v_unlock_all_doors"),
-            // Emplacements d'armes et de composants. Le jeu ne donne pas leur état.
-            System::Ports => ("v_lock_all_ports", "v_unlock_all_ports"),
+            // Emplacements d'armes et de composants. Le jeu ne donne pas leur état : une seule bascule.
+            System::Ports => ("v_toggle_all_portlocks", "v_toggle_all_portlocks"),
             System::Gear => ("v_deploy_landing_system", "v_retract_landing_system"),
             System::Nav => ("v_master_mode_set_nav", "v_master_mode_set_scm"),
             // Le jeu commande le découplage : le sens est inversé.
@@ -83,6 +85,7 @@ impl System {
             System::Proximity => ("v_ifcs_proximity_assist_on", "v_ifcs_proximity_assist_off"),
             System::Gravity => ("v_ifcs_gravity_compensation_on", "v_ifcs_gravity_compensation_off"),
             System::Stability => ("v_ifcs_stability_on", "v_ifcs_stability_off"),
+            System::Vtol => ("v_vtol_on", "v_vtol_off"),
         }
     }
 }

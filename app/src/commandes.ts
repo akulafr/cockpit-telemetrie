@@ -12,9 +12,9 @@ type Invoke = <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
 type Source = "game" | "relay" | "demo" | "none";
 interface Report { status: string; detail: string | null; }
 /** Un voyant : `sys` est le nom connu du programme natif, `get` son état dans la trame (null = inconnu ou absent).
-    `fixed` : le jeu ne donne pas l'état, le bouton a donc toujours le même sens.
+    `fixed` : le jeu ne donne pas l'état, le bouton envoie donc toujours la même bascule.
     `sig` : bascule sans sens connu, seul un changement de cette valeur montre que le jeu a réagi. */
-interface Cible { sys: string; k: string; label: Key; on: Key; off: Key; get: (v: VehicleState) => boolean | null; fixed?: boolean; sig?: (v: VehicleState) => string; wait?: number; }
+interface Cible { sys: string; k: string; label: Key; on: Key; off: Key; get: (v: VehicleState) => boolean | null; fixed?: true; sig?: (v: VehicleState) => string; wait?: number; }
 
 const KEY = "cockpit.commandes";
 /** Au-delà, la dernière trame ne dit plus assez sûrement dans quel état est le vaisseau. */
@@ -24,6 +24,9 @@ const WAIT_MS = 3000;
 /** Nouvelle demande de la liste des actions tant que le jeu n'en donne pas. */
 const LIST_MS = 10000;
 
+/** Sens des propulseurs VTOL, pivotement compris ; null si le jeu n'en donne pas l'état (vaisseau sans VTOL). */
+export const vtolOn = (v: VehicleState): boolean | null =>
+  ({ deployed: true, deploying: true, retracted: false, retracting: false } as Record<string, boolean>)[v.flight?.state.vtol ?? ""] ?? null;
 const ifcs = (sys: string, k: string, label: Key): Cible => ({
   sys, k: `ifcs.${k}`, label, on: "Clic : activer", off: "Clic : désactiver",
   get: (v) => { const a = (v.flight?.settings as unknown as Record<string, Availability | undefined> | undefined)?.[k]; return a?.enabled ? a.active : null; },
@@ -40,8 +43,7 @@ const CIBLES: Cible[] = [
     get: (v) => ({ opened: true, closed: false } as Record<string, boolean>)[v.doors?.open_state ?? ""] ?? null },
   { sys: "locks", k: "cmd.locks", label: "Verrous", on: "Clic : verrouiller", off: "Clic : déverrouiller",
     get: (v) => ({ locked: true, unlocked: false } as Record<string, boolean>)[v.doors?.lock_state ?? ""] ?? null },
-  { sys: "ports", k: "cmd.ports.lock", label: "Ports d'armes", on: "Clic : verrouiller", off: "Clic : verrouiller", get: () => null, fixed: true },
-  { sys: "ports", k: "cmd.ports.unlock", label: "Ports d'armes", on: "Clic : déverrouiller", off: "Clic : déverrouiller", get: () => null, fixed: false },
+  { sys: "ports", k: "cmd.ports", label: "Ports d'armes", on: "Clic : verrouiller ou déverrouiller", off: "Clic : verrouiller ou déverrouiller", get: () => null, fixed: true },
   { sys: "gear", k: "flt.gear.c", label: "Train", on: "Clic : sortir", off: "Clic : rentrer", wait: 10000,
     get: (v) => ({ deployed: true, deploying: true, retracted: false, retracting: false } as Record<string, boolean>)[v.flight?.state.gear ?? ""] ?? null },
   { sys: "nav", k: "flt.mode", label: "Mode SCM / NAV", on: "Clic : passer en NAV", off: "Clic : passer en SCM", wait: 10000,
@@ -50,6 +52,7 @@ const CIBLES: Cible[] = [
   ifcs("esp", "ifcs_esp", "ESP (aide à la visée)"), ifcs("limiter", "ifcs_speed_limiter", "Limiteur de vitesse"),
   ifcs("proximity", "ifcs_proximity_assist", "Assistance de proximité"), ifcs("gravity", "ifcs_gravity_compensation", "Compensation de gravité"),
   ifcs("stability", "ifcs_stability", "Stabilité"),
+  { sys: "vtol", k: "flt.vtol", label: "VTOL", on: "Clic : activer", off: "Clic : désactiver", wait: 10000, get: vtolOn },
 ];
 const SELECTOR = CIBLES.map((c) => `[data-k="${c.k}"]`).join();
 
@@ -119,7 +122,7 @@ export function commandeHint(n: Element): string {
 /** Apparence des voyants : cliquable, appui en cours, en attente. */
 function draw(): void {
   const live = on && source() === "game" && !!frame;
-  for (const k of ["cmd.doors", "cmd.locks", "cmd.ports.lock", "cmd.ports.unlock"]) show(k, live);
+  for (const k of ["cmd.doors", "cmd.locks", "cmd.ports"]) show(k, live);
   for (const c of CIBLES) {
     const s = !live ? "" : waits.has(c.sys) ? "wait" : known(c, frame!.vehicle.state) && listed?.has(c.sys) ? "on" : "";
     for (const n of el(c.k)) {

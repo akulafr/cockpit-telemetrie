@@ -59,8 +59,8 @@ The map background is a separate setting for each system (Stanton, Pyro, Nyx). Y
 <img src="docs/captures/en/commandes.png" alt="Clickable indicators and door buttons" width="520">
 
 In the app on the gaming PC, clicking an indicator acts in the game: lights, weapons, engines, shields, power plant, quantum drive,
-landing gear, SCM / NAV mode and flight aids (IFCS). Next to the doors, buttons open and close the doors, lock the ship,
-and lock or unlock the weapon ports. A tooltip says what the click will do.
+landing gear, VTOL, SCM / NAV mode and flight aids (IFCS). Next to the doors, buttons open and close the doors, lock the ship,
+and a single one locks or unlocks the weapon ports, whose state the game does not give. A tooltip says what the click will do.
 
 - **Turn it on in the game**: Options > Comms, "Game Telemetry Actions", or the "Enable commands" box in the app's
   [game setup](#1-enable-telemetry-in-the-game).

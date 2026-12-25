@@ -6,7 +6,7 @@ import "@fontsource/saira-condensed/400.css";
 import "@fontsource/saira-condensed/600.css";
 import "@fontsource/saira-condensed/700.css";
 import type { TelemetryFrame, FieldReading, Availability } from "./types";
-import { commandeHint, commandesFrame, commandesStop, drawCommandes, setupCommandes } from "./commandes";
+import { commandeHint, commandesFrame, commandesStop, drawCommandes, setupCommandes, vtolOn } from "./commandes";
 import { demoFrame } from "./demo";
 import qrcode from "qrcode-generator";
 import { StarMap, type ReadPosition } from "./starmap";
@@ -133,6 +133,7 @@ const LUMIERES: [string, Icon, Key][] = [["lights", "light", "Lumières"]];
 const IFCS: [string, Icon, Key][] = [["ifcs_coupled", "coupled", "Mode couplé (stabilisation auto par les propulseurs)"], ["ifcs_cruise_mode", "cruise", "Croisière"], ["ifcs_g_safe", "gsafe", "G-Safe"],
   ["ifcs_esp", "esp", "ESP (aide à la visée)"], ["ifcs_speed_limiter", "limiter", "Limiteur de vitesse"], ["ifcs_proximity_assist", "proximity", "Assistance de proximité"],
   ["ifcs_gravity_compensation", "antigravity", "Compensation de gravité"], ["ifcs_stability", "stability", "Stabilité"]];
+const VTOL: [string, Icon, Key][] = [["vtol", "vtol", "VTOL (propulseurs vers le bas)"]];
 const PANNES: Record<string, Key> = { minor_on: "Problème mineur", minor_flashing: "Problème mineur", major_on: "Problème grave", major_flashing: "Problème grave" };
 const SYS_STATE: Record<string, Key> = { ...PANNES, on: "Actif", off: "Inactif", na: "Indisponible" };
 /** Rangée d'icônes d'état. `prefix` : clé des éléments. */
@@ -201,7 +202,7 @@ function buildPanels(): void {
         ${meter("flt.h2", "Hydrogène")}${meter("flt.qf", "Carburant quantique")}${meter("flt.boost", "Boost (réserve)")}
         <div class="chips"><span class="chip" data-k="flt.landed">${DASH}</span><span class="chip" data-k="flt.boosting">${t("BOOST")}</span><span class="chip" data-k="flt.spool">${DASH}</span><span class="chip" data-k="flt.pli" hidden></span></div>
         </div><div data-k="shp.ifcs"><h3>${t("IFCS")}</h3>
-        <div class="icos">${icons(IFCS, "ifcs")}</div></div>
+        <div class="icos">${icons(IFCS, "ifcs")}${icons(VTOL, "flt")}</div></div>
       </div>
       <div class="hullside half"><div>
         <div class="shipname"><b data-k="shp.name">${DASH}</b><span data-k="shp.manu"></span></div>
@@ -214,7 +215,7 @@ function buildPanels(): void {
         <div class="icos">${icons(POWER, "pwr")}${icons(LUMIERES, "shp")}</div>
         <div class="doorline" data-k="shp.doors.c"><div class="cell doors"><span>${t("Portes")}</span><b data-k="shp.doors">${DASH}</b><b class="lockt" data-k="shp.doors.lock"></b></div>
           <button type="button" class="sys" data-k="cmd.doors" data-name="${t("Portes")}" aria-label="${t("Portes")}" hidden></button><button type="button" class="sys" data-k="cmd.locks" data-name="${t("Verrous")}" aria-label="${t("Verrous")}" hidden></button>
-          <span class="ports"><button type="button" class="sys" data-k="cmd.ports.unlock" data-name="${t("Ports d'armes")}" data-state="${t("état non donné par le jeu")}" aria-label="${t("Ports d'armes")} : ${t("déverrouiller")}" hidden>${icon("portUnlocked")}</button><button type="button" class="sys" data-k="cmd.ports.lock" data-name="${t("Ports d'armes")}" data-state="${t("état non donné par le jeu")}" aria-label="${t("Ports d'armes")} : ${t("verrouiller")}" hidden>${icon("portLocked")}</button></span></div></div>
+          <button type="button" class="sys" data-k="cmd.ports" data-name="${t("Ports d'armes")}" data-state="${t("état non donné par le jeu")}" aria-label="${t("Ports d'armes")} : ${t("verrouiller ou déverrouiller")}" hidden>${icon("port")}</button></div></div>
       </div>
     </div>
     </div>
@@ -493,6 +494,8 @@ function render(f: TelemetryFrame): void {
     }
     const st = fl1?.settings as unknown as Record<string, Availability> | undefined;
     for (const [k] of IFCS) iconState(`ifcs.${k}`, st ? avail(st[k]) : "off", SYS_STATE);
+    const vtol = vtolOn(v);
+    iconState("flt.vtol", vtol === null ? "na" : vtol ? "on" : "off", SYS_STATE);
     iconState("shp.lights", v.lights_enabled ? "on" : "off", { on: "Allumées", off: "Éteintes" });
     const lock = v.doors ? tr("lock", v.doors.lock_state).toLowerCase() : "";
     text("shp.doors", tr("door", v.doors?.open_state)); text("shp.doors.lock", lock && `· ${lock}`);
