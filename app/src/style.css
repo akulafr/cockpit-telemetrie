@@ -341,7 +341,7 @@ body.mapfull .grid { display: none !important; }
 .map-x { position: absolute; top: 4px; right: 4px; padding: 0 8px; font-size: 18px; background: transparent; color: var(--dim); clip-path: none; }
 .map-card .go { margin-top: 8px; color: var(--amber); }
 .map-points { position: absolute; top: 46px; right: 10px; z-index: 2; width: 300px; max-height: calc(100% - 90px); overflow: auto; padding: 10px; background: rgba(4, 12, 20, 0.92); border: 1px solid rgba(var(--edge-rgb), 0.35); }
-.map-points[hidden], .map-nav[hidden], .map-nav canvas[hidden] { display: none; }
+.map-points[hidden], .map-nav[hidden], .map-nav canvas[hidden], .map-nav p[hidden] { display: none; }
 .map-points form { display: flex; flex-wrap: wrap; gap: 6px; }
 .map-points input { flex: 1 1 100%; min-width: 0; padding: 6px 8px; font: inherit; font-size: 16px; color: var(--txt); background: var(--card); border: 1px solid rgba(var(--edge-rgb), 0.35); user-select: text; }
 .map-points form button { flex: 1; } .map-points form button:disabled { opacity: 0.45; cursor: default; }
@@ -356,7 +356,7 @@ body.mapfull .grid { display: none !important; }
 .map-nav > b { display: block; padding-right: 24px; font-size: 16px; color: var(--city); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .map-nav .nums { display: flex; justify-content: space-between; align-items: baseline; color: var(--dim); font-size: 14px; }
 .map-nav strong { font-size: 26px; line-height: 1.1; color: var(--strong); font-variant-numeric: tabular-nums; }
-.map-nav canvas { display: block; width: 100%; margin-top: 4px; } .map-nav p { margin: 4px 0 0; font-size: 15px; color: var(--txt); }
+.map-nav canvas { display: block; width: 100%; margin-top: 4px; } .map-nav p { margin: 4px 0 0; font-size: 15px; color: var(--txt); } .map-nav p.loose { color: var(--warn-soft); }
 @media (max-width: 600px) { .maphud .map-points, .maphud .map-layers { top: auto; bottom: 100px; } .map-nav { top: 104px; bottom: auto; left: 10px; width: auto; } }
 .map-foot { position: absolute; left: 0; right: 0; bottom: 0; padding: 4px 10px; font-size: 12px; color: var(--n1); background: linear-gradient(transparent, rgba(3, 8, 14, 0.8)); pointer-events: none; }
 .map-local { position: absolute; left: 10px; bottom: 58px; display: flex; gap: 10px; align-items: center; padding: 6px 12px 6px 6px; background: rgba(4, 12, 20, 0.82); border: 1px solid rgba(var(--warn-rgb), 0.35); pointer-events: none; }

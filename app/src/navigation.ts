@@ -42,7 +42,7 @@ export class Navigation {
       </div>
       <div class="map-nav" hidden><b></b><button class="map-x" data-nav="stop" title="${t("Arrêter le guidage")}" aria-label="${t("Arrêter le guidage")}">×</button>
         <div class="nums"><span>${t("Cap")} <strong data-n="cap"></strong></span><span><strong data-n="km"></strong></span></div>
-        <canvas width="560" height="64"></canvas><p data-n="turn"></p></div>`;
+        <canvas width="560" height="64"></canvas><p data-n="turn"></p><p class="loose" hidden></p></div>`;
   }
 
   /** Cap à suivre, ou null sans but, sans position, une fois arrivé, ou quand la marge d'erreur le rend sans valeur. */
@@ -113,6 +113,8 @@ export class Navigation {
       : want == null ? t("Direction indéterminée : trop près d'un pôle, ou point à l'opposé de l'astre.")
       : off == null ? t("Le jeu n'envoie pas ton cap ici.")
       : a < 2 ? t("Tout droit") : a >= ABOUT ? t("Fais demi-tour") : t(off > 0 ? "Tourne de {0}° à droite" : "Tourne de {0}° à gauche", a));
+    $(".map-nav .loose").hidden = !p?.loose;
+    set(".map-nav .loose", t("Vol découplé : position peu sûre. Refais /showlocation."));
     const c = $<HTMLCanvasElement>(".map-nav canvas");
     c.hidden = this.heading == null;
     const key = `${this.heading?.toFixed(1)}|${want?.toFixed(1)}|${document.fonts?.status}|${theme()}|${apparence()}`;

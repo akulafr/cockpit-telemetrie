@@ -77,3 +77,8 @@ test("copie au milieu d'un pas, trame en retard : ni l'une ni l'autre n'ajoute d
   const u = new Tracker(); u.anchor("Daymar", R, [R, 0, 0], 0, T0); for (const ms of [0, 1000, 500, 1000]) u.frame(f, T0 + ms);
   near(surfaceKm([R, 0, 0], u.get()!.local, R), 0.2, 1e-9);
 });
+test("vol découplé : signalé jusqu'au prochain point connu", () => {
+  const t = new Tracker(); t.anchor("Daymar", R, [R, 0, 0], 1, T0); run(t, fly(), T0, 2); assert.equal(t.get()!.loose, false);
+  run(t, fly({ decoupled: true }), T0 + 2050, 1); run(t, fly(), T0 + 3100, 1); assert.equal(t.get()!.loose, true);
+  t.anchor("Daymar", R, [R, 0, 0], 1, T0 + 4100); assert.equal(t.get()!.loose, false);
+});

@@ -101,10 +101,11 @@ export function advance(p: Vec, heading: number, km: number): Vec {
 
 // ───────────────────────── Suivi en vol ─────────────────────────
 
-/** Instruments du vaisseau aux commandes : m/s, mètres, degrés. */
-export interface Flight { speed: number; vspeed: number; altitude: number | null; heading: number; landed: boolean }
-/** angleKm : part de errKm due à l'angle de l'astre, la même pour tous les relevés de /showlocation faits sur lui. */
-export interface Estimate { body: string; local: Vec; errKm: number; angleKm: number }
+/** Instruments du vaisseau aux commandes : m/s, mètres, degrés. decoupled : le vaisseau peut glisser ailleurs que vers son nez. */
+export interface Flight { speed: number; vspeed: number; altitude: number | null; heading: number; landed: boolean; decoupled?: boolean }
+/** angleKm : part de errKm due à l'angle de l'astre, la même pour tous les relevés de /showlocation faits sur lui.
+    loose : une partie du trajet s'est faite en découplé, l'écart réel peut donc dépasser errKm. */
+export interface Estimate { body: string; local: Vec; errKm: number; angleKm: number; loose: boolean }
 
 const DRIFT = 0.08;        // erreur supposée, en part du trajet
 const STEP_MS = 200;       // un calcul toutes les 200 ms suffit
@@ -125,7 +126,7 @@ export class Tracker {
   private lost = 0;  // m/s : vitesse au moment où les instruments ont disparu
   private noAlt = 0; // ms sans altitude : le jeu ne l'envoie que près d'un astre
 
-  get(): Estimate | null { return this.est && { body: this.est.body, local: this.est.local, errKm: this.est.errKm, angleKm: this.est.angleKm }; }
+  get(): Estimate | null { return this.est && { body: this.est.body, local: this.est.local, errKm: this.est.errKm, angleKm: this.est.angleKm, loose: this.est.loose }; }
   /** Le trajet est rompu : la position est perdue, et une copie faite avant ne peut plus la rétablir. */
   drop(): void { this.est = null; this.log = []; this.since = this.last; }
 
@@ -133,7 +134,7 @@ export class Tracker {
   anchor(body: string, r: number, local: Vec, errKm: number, at: number, now = at, angleKm = 0): boolean {
     if (now - at > KEEP_MS || (at < now && (this.since === null || at < this.since))) return false;
     const old = this.est, noAlt = this.noAlt;
-    this.est = { body, r, local, errKm, angleKm }; this.noAlt = 0;
+    this.est = { body, r, local, errKm, angleKm, loose: false }; this.noAlt = 0;
     for (const s of this.log) if (s.at > at) this.move({ ...s, ms: Math.min(s.ms, s.at - at) }); // seulement la part du pas faite après la copie
     this.check();
     if (this.est) return true;
@@ -164,7 +165,7 @@ export class Tracker {
     if (f.speed > MAX_SPEED) e.errKm += (f.speed * Math.min(ms, GAP_MS)) / 1e6; // fin de saut : la direction ne se lit pas dans le cap
     else if (!f.landed) {
       const s = Math.min(ms, GAP_MS) / 1000, km = (Math.sqrt(Math.max(0, f.speed ** 2 - f.vspeed ** 2)) * s) / 1000;
-      if (km) { e.local = advance(e.local, f.heading, km); e.errKm += km * DRIFT; }
+      if (km) { e.local = advance(e.local, f.heading, km); e.errKm += km * DRIFT; e.loose ||= !!f.decoupled; }
     }
     this.noAlt = f.altitude == null ? this.noAlt + ms : 0;
     if (this.noAlt > 5000) { this.est = null; return; }

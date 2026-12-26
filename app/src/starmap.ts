@@ -535,7 +535,7 @@ export class StarMap {
   /** Meilleure position connue près d'un astre, ou null. */
   groundPos(): GroundPos | null {
     const e = this.tracker.get(), b = e && this.bodyEnt(e.body);
-    return e && b ? { sys: b.s, body: b.n, x: e.local[0], y: e.local[1], z: e.local[2], errKm: e.errKm, angleKm: e.angleKm } : null;
+    return e && b ? { sys: b.s, body: b.n, x: e.local[0], y: e.local[1], z: e.local[2], errKm: e.errKm, angleKm: e.angleKm, loose: e.loose } : null;
   }
   /** Distance le long du sol entre toi et un lieu du même astre. */
   private groundKm(e: Ent): number | null {

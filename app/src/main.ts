@@ -539,7 +539,8 @@ function render(f: TelemetryFrame): void {
     playerName: f.actor.state.player_name,
     atGround: !aboard.vehicle || aboard.ground,
     flight: fl1 ? { speed: fl1.instruments.speed, vspeed: fl1.instruments.vertical_speed_indicator, altitude: fl1.instruments.altitude,
-      heading: fl1.instruments.heading, landed: fl1.state.is_landed } : null,
+      heading: fl1.instruments.heading, landed: fl1.state.is_landed,
+      decoupled: !!fl1.settings?.ifcs_coupled?.enabled && !fl1.settings.ifcs_coupled.active } : null,
     roam: ground ? 30 : 5,
   } : null);
 

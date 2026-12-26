@@ -8,7 +8,7 @@ export interface Margin { errKm: number; angleKm: number; }
 /** Sans marge : point enregistré avant que l'app la garde. */
 export interface Point extends Spot, Partial<Margin> { id: number; n: string; }
 /** Meilleure position connue du joueur, dans le repère des lieux de la carte. */
-export interface GroundPos extends Spot, Margin {}
+export interface GroundPos extends Spot, Margin { loose?: boolean; } // loose : trajet en découplé depuis le dernier point connu
 
 export const MAX_NAME = 40;
 const MAX_POINTS = 200;
