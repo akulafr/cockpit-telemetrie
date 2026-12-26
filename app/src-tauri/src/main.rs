@@ -297,6 +297,7 @@ fn main() {
             if let Some(window) = app.get_webview_window("main") {
                 window.set_title(&format!("{} v{}", window.title()?, app.package_info().version))?;
             }
+            position::watch();
             // Fenêtre réduite : la page ne dessine plus et ses minuteurs ralentissent. Ce battement, sans aucune donnée,
             // lui fait relire la dernière trame pour que le journal de session continue.
             let handle = app.handle().clone();

@@ -121,6 +121,9 @@ et lieux au sol au zoom. La carte suit ta position et bascule toute seule sur le
   et ne garde que ces coordonnées. La position ne suit pas le vaisseau : recommence pour la mettre à jour. Les distances vers les lieux au sol
   ne sont pas calculées. Vérifié avec une position réelle dans Nyx, et avec
   celle publiée par Quantum pour Pyro. Pas encore vérifié dans Stanton.
+- **Points et cap à suivre** : **Points ▾** enregistre ta position sous le nom de ton choix, sur cet appareil. Choisis un point, ou **Y aller** sur la
+  fiche d'un lieu au sol : la carte affiche le cap à suivre, la distance et de combien tourner, et la boussole du vaisseau porte un repère vert.
+  Il faut que ta position soit connue sur le même astre. Rien n'est envoyé au jeu. Pas encore vérifié en jeu.
 - **Données** : positions extraites des fichiers du jeu par la communauté
   ([scunpacked-data](https://github.com/StarCitizenWiki/scunpacked-data), Star Citizen Wiki). Elles ne sont
   **pas incluses** dans ce dépôt : l'app les télécharge au premier affichage de la carte, puis les garde en cache

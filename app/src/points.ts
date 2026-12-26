@@ -4,7 +4,7 @@
 /** Position en km depuis le centre de l'astre ; nord = axe z. */
 export interface Spot { sys: string; body: string; x: number; y: number; z: number; }
 export interface Point extends Spot { id: number; n: string; }
-/** Meilleure position connue du joueur. errKm : écart possible. */
+/** Meilleure position connue du joueur, dans le repère des lieux de la carte. errKm : écart possible. */
 export interface GroundPos extends Spot { errKm: number; }
 
 export const MAX_NAME = 40;

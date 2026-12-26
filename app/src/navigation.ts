@@ -15,15 +15,20 @@ const degrees = (h: number): string => `${String(Math.round(h) % 360).padStart(3
 export interface Goal extends Spot { n: string; id?: number; }
 
 export class Navigation {
-  points: Point[] = parsePoints(stored(KEY));
+  /** Gardés à la surface, dans le repère de l'astre : si les données de la carte changent d'orientation (microTech), ils restent en place. */
+  private saved: Point[] = parsePoints(stored(KEY));
+  /** Points dans le repère des lieux de la carte. */
+  get points(): Point[] { return this.saved.map((p) => ({ ...p, ...this.place(p) })); }
   goal: Goal | null = null;
   open = false;
   private pos: GroundPos | null = null;
   private heading: number | null = null;
   private listHtml = ""; private tapeKey = "";
 
-  /** `hud` : calque au-dessus de la carte. `changed` : la carte est à redessiner. */
-  constructor(private hud: HTMLElement, private changed: () => void) {
+  /** `hud` : calque au-dessus de la carte. `changed` : la carte est à redessiner. `frame` : passe du repère de l'astre à celui de la carte,
+      et inversement. `radius` : rayon d'un astre (km), 0 si inconnu. */
+  constructor(private hud: HTMLElement, private changed: () => void,
+    private frame: (body: string, v: [number, number, number]) => [number, number, number], private radius: (body: string) => number) {
     hud.addEventListener("click", (e) => this.click(e));
     hud.addEventListener("submit", (e) => { if ((e.target as HTMLElement).closest(".map-points")) { e.preventDefault(); this.save(); } });
   }
@@ -47,6 +52,10 @@ export class Navigation {
     const s = steer(p, g);
     return s.km <= p.errKm ? null : s.heading; // le but est dans la marge d'erreur : un cap serait faux
   }
+  private place(p: Spot): { x: number; y: number; z: number } {
+    const [x, y, z] = this.frame(p.body, [p.x, p.y, p.z]);
+    return { x, y, z };
+  }
   private near(): GroundPos | null {
     const p = this.pos, g = this.goal;
     return p && (!g || (p.sys === g.sys && p.body === g.body)) ? p : null;
@@ -57,9 +66,11 @@ export class Navigation {
   private save(): void {
     const input = this.hud.querySelector<HTMLInputElement>(".map-points input")!;
     if (!this.pos) return;
-    const n = input.value.trim() || t("Point {0}", this.points.reduce((m, p) => Math.max(m, p.id), 0) + 1);
-    this.points = addPoint(this.points, n, this.pos);
-    input.value = ""; store(KEY, { points: this.points }); this.changed(); this.draw();
+    const n = input.value.trim() || t("Point {0}", this.saved.reduce((m, p) => Math.max(m, p.id), 0) + 1);
+    const k = (this.radius(this.pos.body) || Math.hypot(this.pos.x, this.pos.y, this.pos.z)) / Math.hypot(this.pos.x, this.pos.y, this.pos.z);
+    const { x, y, z } = this.place(this.pos);
+    this.saved = addPoint(this.saved, n, { ...this.pos, x: x * k, y: y * k, z: z * k });
+    input.value = ""; store(KEY, { points: this.saved }); this.changed(); this.draw();
   }
   private click(e: Event): void {
     const b = (e.target as HTMLElement).closest<HTMLElement>("[data-nav]");
@@ -68,7 +79,7 @@ export class Navigation {
     if (b.dataset.nav === "stop") this.goal = null;
     if (b.dataset.nav === "go" && p) this.goal = this.goal?.id === p.id ? null : p;
     if (b.dataset.nav === "del" && p) {
-      this.points = this.points.filter((o) => o !== p); store(KEY, { points: this.points });
+      this.saved = this.saved.filter((o) => o.id !== p.id); store(KEY, { points: this.saved });
       if (this.goal?.id === p.id) this.goal = null;
     }
     this.changed(); this.draw();
@@ -86,7 +97,7 @@ export class Navigation {
         const d = this.pos && this.pos.sys === p.sys && this.pos.body === p.body ? km(steer(this.pos, p).km) : p.body;
         return `<div class="${this.goal?.id === p.id ? "on" : ""}"><button data-nav="go" data-id="${p.id}" aria-pressed="${this.goal?.id === p.id}"><span>${escapeHtml(p.n)}</span><i>${escapeHtml(d)}</i></button><button data-nav="del" data-id="${p.id}" title="${t("Supprimer")}" aria-label="${escapeHtml(`${t("Supprimer")} ${p.n}`)}">×</button></div>`;
       };
-      const html = this.points.length ? this.points.map(row).join("") : `<p>${t("Aucun point enregistré.")}</p>`;
+      const html = this.saved.length ? this.points.map(row).join("") : `<p>${t("Aucun point enregistré.")}</p>`;
       if (html !== this.listHtml) this.listHtml = $(".map-points .list").innerHTML = html;
     }
     const g = this.goal, p = this.near();

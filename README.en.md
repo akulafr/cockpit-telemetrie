@@ -121,6 +121,9 @@ and ground locations when you zoom in. The map follows your position and switche
   and keeps only these coordinates. The position does not follow the ship: do it again to update it. Distances to ground locations
   are not computed. Checked against a real position in Nyx, and against
   the one published by Quantum for Pyro. Not yet checked in Stanton.
+- **Points and heading**: **Points ▾** saves your position under a name you choose, on this device. Pick a point, or **Go there** on a ground
+  location's card: the map shows the heading to follow, the distance and how far to turn, and the ship's compass carries a green marker.
+  Your position must be known on the same planet or moon. Nothing is sent to the game. Not checked in game yet.
 - **Data**: positions extracted from the game files by the community
   ([scunpacked-data](https://github.com/StarCitizenWiki/scunpacked-data), Star Citizen Wiki). They are
   **not included** in this repository: the app downloads them the first time the map is shown, then keeps them in a cache
