@@ -1360,6 +1360,29 @@ function showUpdate(canRestart: boolean, msg: Key, ...args: string[]): void {
   $("maj").hidden = false;
   say("maj-text", msg, ...args);
   $("maj-restart").hidden = !canRestart;
+  $("maj-allow").hidden = true;
+}
+
+/** Dossier protégé : Windows demande l'autorisation au clic, jamais d'office. En cas de refus, le bouton reste. */
+function askPermission(version: string): void {
+  const allow = $<HTMLButtonElement>("maj-allow");
+  showUpdate(false, "Mise à jour {0} : Windows protège le dossier de l'app. Autorise l'écriture pour l'installer.", version);
+  allow.hidden = false;
+  allow.addEventListener("click", async () => {
+    allow.disabled = true;
+    try {
+      if (await invoke<boolean>("maj_authorize")) {
+        localStorage.setItem(MAJ_DONE_KEY, version);
+        showUpdate(true, "Version {0} installée. Elle sera active au prochain lancement.", version);
+      } else {
+        showUpdate(false, "Autorisation refusée : la version {0} n'est pas installée.", version);
+        allow.hidden = false;
+      }
+    } catch (e) {
+      showUpdate(false, "Mise à jour {0} impossible : {1}. Tu peux la télécharger ici : {2}", version, String(e), MAJ_PAGE);
+    }
+    allow.disabled = false;
+  });
 }
 
 async function autoUpdate(): Promise<void> {
@@ -1392,11 +1415,13 @@ async function autoUpdate(): Promise<void> {
     return;
   }
   showUpdate(false, "Mise à jour {0} : téléchargement…", version);
-  try { await invoke("maj_install"); }
+  let installed: boolean;
+  try { installed = await invoke<boolean>("maj_install"); }
   catch (e) {
     showUpdate(false, "Mise à jour {0} impossible : {1}. Tu peux la télécharger ici : {2}", version, String(e), MAJ_PAGE);
     return;
   }
+  if (!installed) { askPermission(version); return; }
   localStorage.setItem(MAJ_DONE_KEY, version);
   if (!touched && performance.now() < MAJ_AUTO_RESTART_MS) await invoke("maj_restart");
   else showUpdate(true, "Version {0} installée. Elle sera active au prochain lancement.", version);
