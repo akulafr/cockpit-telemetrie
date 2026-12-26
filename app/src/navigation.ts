@@ -1,10 +1,10 @@
 // Navigation sur la carte : liste des points personnels et bande de cap vers le point choisi.
 
-import { drawTape } from "./compass";
+import { ABOUT, drawTape } from "./compass";
 import { distance } from "./distance";
 import { escapeHtml, store, stored } from "./dom";
 import { t } from "./i18n";
-import { addPoint, MAX_NAME, parsePoints, steer, turn, type GroundPos, type Point, type Spot } from "./points";
+import { addPoint, MAX_NAME, margin, parsePoints, steer, turn, vague, type GroundPos, type Margin, type Point, type Spot } from "./points";
 import { apparence, theme } from "./theme";
 
 const KEY = "starpit.points.v1";
@@ -12,7 +12,7 @@ const km = (v: number): string => distance(v * 1000);
 const degrees = (h: number): string => `${String(Math.round(h) % 360).padStart(3, "0")}°`;
 
 /** But suivi : un point personnel (id) ou un lieu de la carte. */
-export interface Goal extends Spot { n: string; id?: number; }
+export interface Goal extends Spot, Partial<Margin> { n: string; id?: number; }
 
 export class Navigation {
   /** Gardés à la surface, dans le repère de l'astre : si les données de la carte changent d'orientation (microTech), ils restent en place. */
@@ -45,12 +45,12 @@ export class Navigation {
         <canvas width="560" height="64"></canvas><p data-n="turn"></p></div>`;
   }
 
-  /** Cap à suivre, ou null sans but, sans position ou une fois arrivé. */
+  /** Cap à suivre, ou null sans but, sans position, une fois arrivé, ou quand la marge d'erreur le rend sans valeur. */
   get wanted(): number | null {
     const g = this.goal, p = this.near();
     if (!g || !p) return null;
-    const s = steer(p, g);
-    return s.km <= p.errKm ? null : s.heading; // le but est dans la marge d'erreur : un cap serait faux
+    const s = steer(p, g), err = margin(p, g);
+    return s.km <= err || vague(p, g, err) ? null : s.heading; // le but est dans la marge d'erreur : un cap serait faux
   }
   private place(p: Spot): { x: number; y: number; z: number } {
     const [x, y, z] = this.frame(p.body, [p.x, p.y, p.z]);
@@ -103,15 +103,16 @@ export class Navigation {
     const g = this.goal, p = this.near();
     $(".map-nav").hidden = !g;
     if (!g) return;
-    const s = p && steer(p, g), want = this.wanted, off = want != null && this.heading != null ? turn(this.heading, want) : null, a = Math.round(Math.abs(off ?? 0));
+    const s = p && steer(p, g), want = this.wanted, off = want != null && this.heading != null ? turn(this.heading, want) : null, a = Math.round(Math.abs(off ?? 0)), err = p ? margin(p, g) : 0;
     set(".map-nav > b", g.n);
     set('[data-n="cap"]', want == null ? "–" : degrees(want));
-    set('[data-n="km"]', s ? `${p.errKm >= 0.1 ? "≈ " : ""}${km(s.km)}` : "–");
+    set('[data-n="km"]', s ? `${err >= 0.1 ? "≈ " : ""}${km(s.km)}` : "–");
     set('[data-n="turn"]', !this.pos ? t("Position inconnue : tape /showlocation, puis « Ma position ».")
       : !p ? t("Ce point est sur {0}.", g.body)
-      : s!.km <= p.errKm ? t("Dans la marge d'erreur ({0}) : refais /showlocation pour finir.", km(p.errKm))
+      : s!.km <= err ? t("Dans la marge d'erreur ({0}) : refais /showlocation pour finir.", km(err))
+      : want == null ? t("Direction indéterminée : trop près d'un pôle, ou point à l'opposé de l'astre.")
       : off == null ? t("Le jeu n'envoie pas ton cap ici.")
-      : a < 2 ? t("Tout droit") : t(off > 0 ? "Tourne de {0}° à droite" : "Tourne de {0}° à gauche", a));
+      : a < 2 ? t("Tout droit") : a >= ABOUT ? t("Fais demi-tour") : t(off > 0 ? "Tourne de {0}° à droite" : "Tourne de {0}° à gauche", a));
     const c = $<HTMLCanvasElement>(".map-nav canvas");
     c.hidden = this.heading == null;
     const key = `${this.heading?.toFixed(1)}|${want?.toFixed(1)}|${document.fonts?.status}|${theme()}|${apparence()}`;

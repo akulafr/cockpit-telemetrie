@@ -70,8 +70,13 @@ pub enum Reading {
 }
 
 pub fn read() -> Reading {
-    let copied = note(sequence(), Instant::now());
-    match clipboard_text() {
+    let seq = sequence();
+    let copied = note(seq, Instant::now());
+    let text = clipboard_text();
+    if sequence() != seq {
+        return Reading::Busy; // nouvelle copie pendant la lecture : son texte aurait l'heure de l'ancienne
+    }
+    match text {
         Err(()) => Reading::Busy,
         Ok(text) => match text.as_deref().and_then(parse) {
             Some(metres) => Reading::Ok { metres, age_ms: copied.map(|at| at.elapsed().as_millis() as u64) },

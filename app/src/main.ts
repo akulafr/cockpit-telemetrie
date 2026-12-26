@@ -540,7 +540,7 @@ function render(f: TelemetryFrame): void {
     atGround: !aboard.vehicle || aboard.ground,
     flight: fl1 ? { speed: fl1.instruments.speed, vspeed: fl1.instruments.vertical_speed_indicator, altitude: fl1.instruments.altitude,
       heading: fl1.instruments.heading, landed: fl1.state.is_landed } : null,
-    roam: ground ? 30 : hasVehicle ? 0 : 5,
+    roam: ground ? 30 : 5,
   } : null);
 
   const tc = f.has_actor ? f.actor.state.tracked_contract : null;

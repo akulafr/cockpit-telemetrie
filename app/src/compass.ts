@@ -4,6 +4,9 @@ import { t, type Key } from "./i18n";
 import { turn } from "./points";
 import { pal } from "./theme";
 
+/** À partir de cet écart (degrés), le côté où tourner n'a plus d'importance et changerait sans cesse. */
+export const ABOUT = 175;
+
 export function drawTape(c: HTMLCanvasElement, heading: number, want: number | null, onMap = false): void {
   const ctx = c.getContext("2d");
   if (!ctx) return;
@@ -29,7 +32,8 @@ export function drawTape(c: HTMLCanvasElement, heading: number, want: number | n
   ctx.beginPath(); ctx.moveTo(w / 2 - 9, 0); ctx.lineTo(w / 2 + 9, 0); ctx.lineTo(w / 2, 12); ctx.fill();
   ctx.fillRect(w / 2 - 1, 34, 2, h - 34);
   if (want == null) return;
-  // Hors de la bande, le repère reste au bord, du côté où tourner.
-  const m = Math.max(12, Math.min(w - 12, w / 2 + turn(heading, want) * pxPerDeg));
-  ctx.fillStyle = p.goal; ctx.beginPath(); ctx.moveTo(m, h - 26); ctx.lineTo(m + 11, h); ctx.lineTo(m - 11, h); ctx.fill();
+  // Hors de la bande, le repère reste au bord, du côté où tourner ; pour un demi-tour, aux deux bords.
+  const off = turn(heading, want), m = Math.max(12, Math.min(w - 12, w / 2 + off * pxPerDeg));
+  ctx.fillStyle = p.goal;
+  for (const x of Math.abs(off) >= ABOUT ? [12, w - 12] : [m]) { ctx.beginPath(); ctx.moveTo(x, h - 26); ctx.lineTo(x + 11, h); ctx.lineTo(x - 11, h); ctx.fill(); }
 }

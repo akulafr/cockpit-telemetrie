@@ -282,6 +282,8 @@ export type ReadPosition = { status: "ok"; metres: [number, number, number]; age
 interface Reading { metres: [number, number, number]; x: number; y: number; at: number; sys: SysId; on: { body: string; local: Vec } | null; }
 /** Marges supposées, en km : un lieu reconnu s'étend autour de son point, et un saut s'arrête au-dessus de sa destination. */
 const ZONE_KM = 2, CITY_KM = 5, ARRIVAL_KM = 10;
+const STALE_COPY: Key = "Copie trop ancienne, ou faite avant un saut : retape /showlocation, puis reclique.";
+const ARRIVAL_MS = 10_000; // attente du lieu envoyé par le jeu après un saut
 /** Écart entre deux séries d'angles relevés par les joueurs (0,2°), en part du rayon. */
 const ANGLE_ERR = 0.0035;
 const GROUND: Kind[] = ["city", "outpost", "poi", "site", "old"];
@@ -516,11 +518,11 @@ export class StarMap {
     this.reading = null; this.readError = null; this.dirty = true; this.syncHud();
   }
   /** Nouvelle connexion ou changement de système : plus aucune position connue. */
-  forget(): void { this.tracker = new Tracker(); this.placeKey = ""; this.clearReading(); }
+  forget(): void { this.tracker = new Tracker(); this.placeKey = ""; this.arrival = this.near = null; this.moved = false; this.clearReading(); }
 
   // ── Position près d'un astre
   private tracker = new Tracker();
-  private placeKey = ""; private arrival: Ent | null = null; // lieu où le suivi a démarré ; destination du saut en cours
+  private placeKey = ""; private arrival: { e: Ent; km: number; at: number } | null = null; // lieu où le suivi a démarré ; destination du saut, reste à parcourir et heure de la dernière trame du saut
   private near: string | null = null; // astre près duquel le jeu dit que tu voles
   private bodyEnt(name: string): Ent | null { return this.ents.find((e) => (e.k === "planet" || e.k === "moon") && e.n === name) ?? null; }
   private radius(name: string): number { return bodyRadius(name) ?? this.bodyR.get(name) ?? 0; }
@@ -533,7 +535,7 @@ export class StarMap {
   /** Meilleure position connue près d'un astre, ou null. */
   groundPos(): GroundPos | null {
     const e = this.tracker.get(), b = e && this.bodyEnt(e.body);
-    return e && b ? { sys: b.s, body: b.n, x: e.local[0], y: e.local[1], z: e.local[2], errKm: e.errKm } : null;
+    return e && b ? { sys: b.s, body: b.n, x: e.local[0], y: e.local[1], z: e.local[2], errKm: e.errKm, angleKm: e.angleKm } : null;
   }
   /** Distance le long du sol entre toi et un lieu du même astre. */
   private groundKm(e: Ent): number | null {
@@ -541,28 +543,33 @@ export class StarMap {
     return g && b && this.player?.errKm != null ? surfaceKm([g.x, g.y, g.z], [e.x - b.x, e.y - b.y, e.z - b.z], this.radius(b.n)) : null;
   }
   private track(inp: MapInput, fix: Fix | null, dest: Ent | null): void {
-    const now = Date.now(), T = this.tracker, ent = fix?.ent ?? null, ground = !!ent && GROUND.includes(ent.k);
+    const now = performance.now(), T = this.tracker, ent = fix?.ent ?? null, ground = !!ent && GROUND.includes(ent.k);
     const body = ent && this.bodyOf(ent);
     this.near = body && (ground || inp.flight?.altitude != null) ? body.n : null;
     if (inp.qtState === "traveling") {
-      T.drop(); this.placeKey = "";
-      this.arrival = dest && GROUND.includes(dest.k) && (inp.qtRemainingM ?? Infinity) < 2e5 ? dest : null;
-      T.frame(inp.flight, now); return;
+      T.frame(inp.flight, now); T.drop(); this.placeKey = "";
+      this.arrival = dest && GROUND.includes(dest.k) && (inp.qtRemainingM ?? Infinity) < 2e5 ? { e: dest, km: inp.qtRemainingM! / 1000, at: now } : null;
+      return;
     }
     T.frame(inp.flight, now, inp.roam);
     const est = T.get();
     // Le jeu te dit ailleurs : autre astre, ou station.
     if (est && ent && (body ? body.n !== est.body : true)) T.drop();
     else if (est && ent && !fix!.approx && !ground && ent.k !== "planet" && ent.k !== "moon") T.drop();
-    const start = (e: Ent, errKm: number) => {
+    const start = (e: Ent, errKm: number, at = now) => {
       const b = this.bodyOf(e), r = b && this.radius(b.n);
       if (!b || !r) return;
       const local: Vec = [e.x - b.x, e.y - b.y, e.z - b.z], old = T.get();
       // Un point déjà plus précis, et qui concorde, n'est pas remplacé par le centre du lieu.
       if (old?.body === b.n && old.errKm <= errKm && surfaceKm(old.local, local, r) <= old.errKm + errKm) return;
-      T.anchor(b.n, r, local, errKm, now); this.moved = false;
+      if (T.anchor(b.n, r, local, errKm, at, now)) this.moved = false;
     };
-    if (this.arrival) { start(this.arrival, ARRIVAL_KM); this.moved = true; this.arrival = null; }
+    // Fin de saut : l'arrivée ne compte que si le jeu te dit bien sur cet astre. Un saut interrompu laisse le reste du trajet comme marge.
+    if (this.arrival) {
+      const { e, km, at } = this.arrival, there = body ? body.n === e.p : !ent && (!fix || fix.sys === e.s);
+      if (there) { start(e, Math.max(ARRIVAL_KM, km), at); this.moved = true; }
+      if (there || now - at > ARRIVAL_MS) this.arrival = null; // le lieu peut arriver quelques trames après la fin du saut
+    }
     const key = ground && !fix!.approx ? `${ent!.p}/${ent!.n}` : "";
     if (key && key !== this.placeKey) start(ent!, ent!.k === "city" ? CITY_KM : ZONE_KM);
     this.placeKey = key;
@@ -573,6 +580,7 @@ export class StarMap {
   private async importReading(): Promise<void> {
     if (this.readBusy || !this.host.readPosition) return;
     this.readBusy = true;
+    const before = this.playerSys;
     let r: ReadPosition;
     try { r = await this.host.readPosition(); } catch { r = { status: "busy" }; }
     this.readBusy = false;
@@ -581,20 +589,26 @@ export class StarMap {
     window.clearTimeout(this.errTimer);
     this.readError = r.status === "busy" ? "Presse-papiers occupé par une autre app. Reclique dans un instant."
       : r.status !== "ok" ? "Pas de position dans le presse-papiers. Tape /showlocation dans le chat du jeu, puis reclique."
-      : !sys || !this.host.canRead() ? "Le jeu n'indique pas encore ton système : position non importée." : null;
-    const now = Date.now(), at = now - (r.status === "ok" ? r.age_ms ?? 0 : 0);
+      : !sys || !this.host.canRead() ? "Le jeu n'indique pas encore ton système : position non importée."
+      : sys !== before || (r.age_ms != null && performance.now() - r.age_ms < this.sysAt) ? STALE_COPY : null;
+    const now = Date.now(), age = r.status === "ok" ? r.age_ms ?? 0 : 0, at = now - age;
     const hit = r.status === "ok" && sys ? onBody(sys, r.metres, at) : null, b = hit && this.bodyEnt(hit.body);
     if (!this.readError && r.status === "ok") {
       // L'astre tourne : sans l'heure de la copie, ou sans son angle, le point serait placé au hasard.
       if (hit && r.age_ms == null) this.readError = "Heure de la copie inconnue : retape /showlocation, puis reclique.";
       else if (!hit && this.near && bodyRadius(this.near) == null) this.readError = "Position non placée : la rotation de cet astre n'est pas encore connue.";
+      // Copie d'avant un saut, d'avant la connexion ou trop ancienne : le trajet fait depuis n'est pas connu.
+      else if (hit && b) {
+        const tick = performance.now(), r2 = this.radius(b.n), err = r2 * ANGLE_ERR;
+        if (this.tracker.anchor(b.n, r2, this.mapLocal(b.n, hit.local), err, tick - age, tick, err)) this.moved = true;
+        else this.readError = STALE_COPY;
+      }
     }
     if (this.readError) this.errTimer = window.setTimeout(() => { this.readError = null; this.syncHud(); }, 8000);
     else if (r.status === "ok" && sys) {
       const metres = toMapFrame(sys, r.metres), on = hit && b ? { body: b.n, local: this.mapLocal(b.n, hit.local) } : null;
       const [x, y] = on ? [b!.x + on.local[0], b!.y + on.local[1]] : [metres[0] / 1000, metres[1] / 1000];
       this.reading = { metres, x, y, at, sys, on };
-      if (on && this.tracker.anchor(on.body, this.radius(on.body), on.local, this.radius(on.body) * ANGLE_ERR, at, now)) this.moved = true;
       if (sys !== this.sys) this.showSystem(sys);
       this.follow = false;
       const near = this.nearest();
@@ -686,7 +700,7 @@ export class StarMap {
     }
     if (html !== this.localHtml) { el.innerHTML = html; this.localHtml = html; }
   }
-  private playerSys: SysId | null = null;
+  private playerSys: SysId | null = null; private sysAt = -Infinity; // système où tu es, et depuis quand
   private showSystem(sys: SysId): void { this.sys = sys; this.selected = null; this.fitSystem(true); }
   /** Identifiants bruts du dernier niveau, affichés quand le lieu n'est pas reconnu (utile pour corriger). */
   private unknown(l: { id: string }[]): string { const id = l[l.length - 1]?.id; return l.length > 1 && id ? ` [${id}]` : ""; }
@@ -744,7 +758,7 @@ export class StarMap {
     }
     // Changement de système : la carte y va toujours, même si le suivi était coupé.
     if (here && here !== this.playerSys) {
-      if (this.playerSys) this.forget(); // les coordonnées ne valent que dans leur système
+      if (this.playerSys) { this.forget(); this.sysAt = performance.now(); } // les coordonnées ne valent que dans leur système
       this.playerSys = here;
       if (here !== this.sys) this.showSystem(here);
     }

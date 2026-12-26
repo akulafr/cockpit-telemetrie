@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { addPoint, parsePoints, route, steer, turn } from "../src/points.ts";
+import { addPoint, margin, parsePoints, route, steer, turn, vague } from "../src/points.ts";
 
 const at = (x: number, y: number, z: number) => ({ sys: "stanton", body: "Daymar", x, y, z });
 const near = (a: number | null, b: number, e = 1e-6) => assert.ok(a != null && Math.abs(a - b) < e, `${a} ≠ ${b}`);
@@ -47,4 +47,21 @@ test("saved points: bad entries are dropped, ids stay unique", () => {
   assert.deepEqual(parsePoints(JSON.parse(JSON.stringify({ points: l }))), l);
   assert.deepEqual(parsePoints({ points: [null, 3, { ...l[0], x: "1" }, l[1]] }), [l[1]]);
   assert.deepEqual(parsePoints({}), []); assert.deepEqual(parsePoints(null), []);
+});
+test("near a pole or the antipode the heading is not trusted", () => {
+  const o = at(295, 0, 0), side = (y: number) => steer(o, at(-295, y, 0)).heading!;
+  assert.ok(Math.abs(turn(side(0.001), side(-0.001))) > 179); // deux buts à 2 m l'un de l'autre, caps opposés
+  assert.ok(vague(o, at(-295, 0.001, 0), 1)); assert.ok(vague(at(0, 0.001, -295), o, 1));
+  assert.ok(!vague(o, at(0, 295, 0), 1)); assert.ok(!vague(at(100, 0, 277), o, 5));
+  assert.deepEqual(route(o, at(-295, 0, 0)), []);
+});
+test("both margins count, the shared angle error only once", () => {
+  assert.equal(margin({ errKm: 1, angleKm: 1 }, { errKm: 1, angleKm: 1 }), 1);
+  assert.equal(margin({ errKm: 0.5, angleKm: 0 }, { errKm: 5, angleKm: 1 }), 5.5);
+  assert.equal(margin({ errKm: 2, angleKm: 1 }, {}), 2);
+});
+test("a saved point keeps its margin; older points without one still load", () => {
+  const l = addPoint([], "A", { ...at(295, 0, 0), errKm: 5, angleKm: 1 });
+  assert.equal(l[0].errKm, 5); assert.deepEqual(parsePoints({ points: l }), l);
+  assert.deepEqual(parsePoints({ points: [{ ...l[0], errKm: "x" }] }), []);
 });

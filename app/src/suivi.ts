@@ -103,7 +103,8 @@ export function advance(p: Vec, heading: number, km: number): Vec {
 
 /** Instruments du vaisseau aux commandes : m/s, mètres, degrés. */
 export interface Flight { speed: number; vspeed: number; altitude: number | null; heading: number; landed: boolean }
-export interface Estimate { body: string; local: Vec; errKm: number }
+/** angleKm : part de errKm due à l'angle de l'astre, la même pour tous les relevés de /showlocation faits sur lui. */
+export interface Estimate { body: string; local: Vec; errKm: number; angleKm: number }
 
 const DRIFT = 0.08;        // erreur supposée, en part du trajet
 const STEP_MS = 200;       // un calcul toutes les 200 ms suffit
@@ -113,45 +114,53 @@ const MAX_SPEED = 2500;    // m/s : au-delà, ce n'est plus un vol près du sol
 const LEAVE = 0.2;         // plus haut que cette part du rayon, le vaisseau a quitté l'astre
 const LOST = 0.25;         // marge, en part du rayon, au-delà de laquelle le point ne veut plus rien dire
 
-interface Step { at: number; ms: number; f: Flight }
+/** v : plus grande vitesse possible sur ce pas, en m/s, quand les instruments ne la donnent pas. */
+interface Step { at: number; ms: number; f: Flight | null; v: number }
 
 export class Tracker {
-  private est: { body: string; r: number; local: Vec; errKm: number } | null = null;
+  private est: (Estimate & { r: number }) | null = null;
   private log: Step[] = [];
   private last: number | null = null;
+  private since: number | null = null; // début du trajet connu : première trame, ou dernière rupture (saut, autre astre)
   private lost = 0;  // m/s : vitesse au moment où les instruments ont disparu
   private noAlt = 0; // ms sans altitude : le jeu ne l'envoie que près d'un astre
 
-  get(): Estimate | null { return this.est && { body: this.est.body, local: this.est.local, errKm: this.est.errKm }; }
-  drop(): void { this.est = null; }
+  get(): Estimate | null { return this.est && { body: this.est.body, local: this.est.local, errKm: this.est.errKm, angleKm: this.est.angleKm }; }
+  /** Le trajet est rompu : la position est perdue, et une copie faite avant ne peut plus la rétablir. */
+  drop(): void { this.est = null; this.log = []; this.since = this.last; }
 
-  /** Nouveau point connu, valable à l'instant `at` : le vol fait depuis est rejoué. false si ce vol n'est plus en mémoire. */
-  anchor(body: string, r: number, local: Vec, errKm: number, at: number, now = at): boolean {
-    if (now - at > KEEP_MS) return false;
-    this.est = { body, r, local, errKm }; this.noAlt = 0;
-    for (const s of this.log) if (s.at > at) this.move(s);
-    return !!this.est;
+  /** Nouveau point connu, valable à l'instant `at` : le trajet fait depuis est rejoué. false, sans rien changer, si ce trajet n'est pas connu en entier. */
+  anchor(body: string, r: number, local: Vec, errKm: number, at: number, now = at, angleKm = 0): boolean {
+    if (now - at > KEEP_MS || (at < now && (this.since === null || at < this.since))) return false;
+    const old = this.est, noAlt = this.noAlt;
+    this.est = { body, r, local, errKm, angleKm }; this.noAlt = 0;
+    for (const s of this.log) if (s.at > at) this.move({ ...s, ms: Math.min(s.ms, s.at - at) }); // seulement la part du pas faite après la copie
+    this.check();
+    if (this.est) return true;
+    this.est = old; this.noAlt = noAlt;
+    return false;
   }
 
-  /** À appeler à chaque trame. `f` : null hors des commandes d'un vaisseau. Le point reste alors en place, et la marge
+  /** À appeler à chaque trame, avec une horloge qui ne recule pas (ms). `f` : null hors des commandes d'un vaisseau. Le point reste alors en place, et la marge
       grandit de `roam` m/s (à pied, en rover) ou de la dernière vitesse connue si le vaisseau volait encore. */
   frame(f: Flight | null, at: number, roam = 0): void {
-    if (this.last === null || at < this.last) { this.last = at; return; }
-    if (at - this.last < STEP_MS) return;
+    if (this.last === null) { this.last = this.since = at; return; }
+    if (at - this.last < STEP_MS) return; // y compris une trame en retard
     const ms = at - this.last;
     this.last = at;
-    if (!f) { if (this.est) { this.est.errKm += (Math.max(roam, this.lost) * ms) / 1e6; this.check(); } return; }
-    this.lost = f.landed ? 0 : f.speed;
-    const s = { at, ms, f };
+    // Trames manquantes : la vitesse était peut-être celle d'avant, pas celle d'après (un vaisseau posé affiche 0).
+    const s: Step = { at, ms, f, v: f ? Math.max(f.speed, this.lost) : Math.max(roam, this.lost) };
+    if (f) this.lost = f.landed ? 0 : f.speed;
     this.log.push(s);
     while (this.log.length && at - this.log[0].at > KEEP_MS) this.log.shift();
     this.move(s);
   }
 
-  private move({ ms, f }: Step): void {
+  private move({ ms, f, v }: Step): void {
     const e = this.est;
     if (!e) return;
-    if (ms > GAP_MS) e.errKm += (f.speed * (ms - GAP_MS)) / 1e6;
+    if (!f) { e.errKm += (v * ms) / 1e6; this.check(); return; }
+    if (ms > GAP_MS) e.errKm += (v * (ms - GAP_MS)) / 1e6;
     if (f.speed > MAX_SPEED) e.errKm += (f.speed * Math.min(ms, GAP_MS)) / 1e6; // fin de saut : la direction ne se lit pas dans le cap
     else if (!f.landed) {
       const s = Math.min(ms, GAP_MS) / 1000, km = (Math.sqrt(Math.max(0, f.speed ** 2 - f.vspeed ** 2)) * s) / 1000;

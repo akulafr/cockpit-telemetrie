@@ -52,3 +52,28 @@ test("microTech : demi-tour des données 4.10.3, plus aucun en 5.0", () => {
   assert.equal(turned("microTech", [735.9, -678.3, 10.8]), true); assert.equal(turned("microTech", [-735.9, 678.3, 10.8]), false);
   assert.equal(turned("Daymar", [735.9, -678.3, 10.8]), false); assert.deepEqual(halfTurn([1, 2, 3]), [-1, -2, 3]);
 });
+test("un saut coupe le trajet : une copie faite avant ne rétablit pas l'ancien point", () => {
+  const t = new Tracker(); run(t, fly({ heading: 90 }), T0, 1); t.drop(); t.frame(fly({ landed: true }), T0 + 2000);
+  assert.equal(t.anchor("Daymar", R, [R, 0, 0], 1, T0, T0 + 2000), false); assert.equal(t.get(), null);
+  assert.ok(t.anchor("Daymar", R, [R, 0, 0], 1, T0 + 1500, T0 + 2000));
+});
+test("copie plus ancienne que la première trame : refusée, l'estimation en cours reste", () => {
+  const t = new Tracker(); assert.equal(t.anchor("Daymar", R, [R, 0, 0], 1, T0 - 100_000, T0), false);
+  t.frame(null, T0); t.anchor("Daymar", R, [0, R, 0], 2, T0);
+  assert.equal(t.anchor("Daymar", R, [R, 0, 0], 1, T0 - 100_000, T0), false); assert.equal(t.get()!.local[1], R);
+});
+test("trames manquantes avant l'atterrissage : la marge couvre le vol non vu", () => {
+  const t = new Tracker(); t.anchor("Daymar", R, [R, 0, 0], 0, T0);
+  t.frame(fly({ altitude: 0 }), T0); t.frame(fly({ altitude: 0 }), T0 + 1000); t.frame(fly({ altitude: 0, speed: 0, landed: true }), T0 + 11_000);
+  assert.ok(t.get()!.errKm >= 1.7, `${t.get()!.errKm}`);
+});
+test("le temps passé hors du siège compte aussi quand le trajet est rejoué", () => {
+  const t = new Tracker(); t.frame(null, T0, 30); t.anchor("Daymar", R, [R, 0, 0], 0, T0); t.frame(null, T0 + 60_000, 30); near(t.get()!.errKm, 1.8, 1e-9);
+  assert.ok(t.anchor("Daymar", R, [R, 0, 0], 0, T0, T0 + 60_000)); near(t.get()!.errKm, 1.8, 1e-9);
+});
+test("copie au milieu d'un pas, trame en retard : ni l'une ni l'autre n'ajoute de trajet", () => {
+  const f = fly({ heading: 90, altitude: 0 }), t = new Tracker(); t.frame(f, T0); t.frame(f, T0 + 1000);
+  t.anchor("Daymar", R, [R, 0, 0], 0, T0 + 900, T0 + 1000); near(surfaceKm([R, 0, 0], t.get()!.local, R), 0.02, 1e-9);
+  const u = new Tracker(); u.anchor("Daymar", R, [R, 0, 0], 0, T0); for (const ms of [0, 1000, 500, 1000]) u.frame(f, T0 + ms);
+  near(surfaceKm([R, 0, 0], u.get()!.local, R), 0.2, 1e-9);
+});
