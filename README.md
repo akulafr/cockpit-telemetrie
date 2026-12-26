@@ -195,8 +195,12 @@ récente. Si oui, elle télécharge le zip, vérifie son empreinte, remplace l'e
 puis redémarre toute seule. Si tu as déjà commencé à t'en servir, elle te propose de redémarrer au lieu de le faire d'office.
 Le titre de la fenêtre indique la version en cours (ex. « STARPIT télémétrie v1.0.2 »).
 Hors ligne, ou si GitHub ne répond pas, elle se lance normalement et réessaie la fois suivante.
-Pour désactiver : écran de connexion, décoche « Mettre l'app à jour automatiquement au lancement ». L'app doit être dans un
-dossier où tu peux écrire (Bureau, Documents, etc.), pas dans `Program Files`.
+Pour désactiver : écran de connexion, décoche « Mettre l'app à jour automatiquement au lancement ».
+
+**App dans un dossier protégé** (`Program Files`, par exemple) : l'app affiche un bouton **Autoriser**. Un clic ouvre la demande
+d'autorisation de Windows, le temps de remplacer les fichiers ; l'app elle-même ne tourne jamais avec ces droits. L'exe n'étant pas
+signé, Windows indique « Éditeur inconnu ». L'ancien exe (`….ancien`) disparaît au redémarrage du PC. Pour ne rien avoir à autoriser,
+place l'app dans un dossier à toi (Bureau, Documents, etc.).
 
 **Nom de l'exe** : l'exe téléchargé porte sa version, ex. `STARPIT-telemetrie-v1.0.2.exe`. À chaque mise à jour
 automatique, le numéro suit la nouvelle version : un raccourci vers l'ancien nom est à refaire, et Windows peut redemander l'autorisation

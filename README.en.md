@@ -195,8 +195,12 @@ the zip, verifies its checksum, replaces the exe and the license texts in its fo
 started using it, it offers to restart instead of doing it on its own.
 The window title shows the current version (e.g. "STARPIT Telemetry v1.0.2").
 Offline, or if GitHub does not respond, it starts normally and tries again next time.
-To turn this off: on the connection screen, untick "Update the app automatically at launch". The app must be in a
-folder you can write to (Desktop, Documents, etc.), not in `Program Files`.
+To turn this off: on the connection screen, untick "Update the app automatically at launch".
+
+**App in a protected folder** (`Program Files`, for example): the app shows an **Allow** button. Clicking it opens the Windows
+permission prompt, only for the time it takes to replace the files; the app itself never runs with these rights. As the exe is not
+signed, Windows says "Unknown publisher". The old exe (`….ancien`) goes away when the PC restarts. To avoid the prompt altogether,
+put the app in a folder of your own (Desktop, Documents, etc.).
 
 **Name of the exe**: the exe you download carries its version, e.g. `STARPIT-telemetrie-v1.0.2.exe`. At each automatic
 update the number follows the new version: a shortcut to the old name has to be redone, and Windows may ask again for firewall

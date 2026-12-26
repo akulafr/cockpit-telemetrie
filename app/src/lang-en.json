@@ -63,6 +63,9 @@
   "Entre le code à 6 chiffres affiché sur le PC, dans": "Enter the 6-digit code shown on the PC, under",
   "Valider": "OK",
   "Redémarrer": "Restart",
+  "Autoriser": "Allow",
+  "Mise à jour {0} : Windows protège le dossier de l'app. Autorise l'écriture pour l'installer.": "Update {0}: Windows protects the app's folder. Allow writing to install it.",
+  "Autorisation refusée : la version {0} n'est pas installée.": "Permission denied: version {0} is not installed.",
   "Afficher / masquer les panneaux": "Show / hide panels",
   "Zoom : clic = automatique · Ctrl + molette ou Ctrl +/− pour régler · Ctrl 0 = automatique": "Zoom: click = automatic · Ctrl + wheel or Ctrl +/− to adjust · Ctrl 0 = automatic",
 

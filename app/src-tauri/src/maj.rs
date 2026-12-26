@@ -6,6 +6,10 @@
 // d'écraser un exe en cours d'exécution mais accepte de le renommer : l'ancien devient « .ancien » et il est
 // supprimé au lancement suivant. Les textes de licence du zip sont copiés avec l'exe, dans le dossier licences.
 //
+// Dossier protégé (Program Files, par exemple) : l'app reste sans droits particuliers. Au clic du joueur, elle lance son
+// propre exe avec INSTALLER_ARG et le verbe « runas » : Windows affiche sa demande d'autorisation, cette copie remplace les
+// fichiers puis se ferme aussitôt, sans ouvrir de fenêtre.
+//
 // Limite connue : l'empreinte prouve que le fichier est bien celui de la Release, pas qui a publié la Release.
 
 use std::ffi::OsString;
@@ -62,6 +66,29 @@ pub struct Pending(pub Mutex<Option<Update>>);
 #[derive(Default)]
 pub struct Renamed(pub Mutex<Option<PathBuf>>);
 
+/// Mise à jour téléchargée que Windows a refusé d'écrire dans le dossier de l'app, en attente de l'autorisation du joueur.
+#[derive(Default)]
+pub struct Blocked(pub Mutex<Option<(Update, Vec<u8>)>>);
+
+/// Échec de l'installation. `denied` : Windows a refusé l'accès au dossier, une autorisation peut suffire.
+#[derive(Debug)]
+pub struct Failure {
+    pub message: String,
+    pub denied: bool,
+}
+
+impl From<String> for Failure {
+    fn from(message: String) -> Self {
+        Failure { message, denied: false }
+    }
+}
+
+impl From<&str> for Failure {
+    fn from(message: &str) -> Self {
+        message.to_owned().into()
+    }
+}
+
 /// Mise à jour à installer, si la Release est plus récente et complète.
 /// Une Release sans zip est ignorée : le zip n'arrive qu'à la fin de la compilation.
 fn select(release: Release, current: &Version) -> Option<Update> {
@@ -113,11 +140,14 @@ pub async fn download(update: &Update) -> Result<Vec<u8>, String> {
             return Err(tr("fichier trop gros", "file too large").into());
         }
     }
-    let sum: String = Sha256::digest(&data).iter().map(|b| format!("{b:02x}")).collect();
-    if sum != update.sha256 {
+    if checksum(&data) != update.sha256 {
         return Err(tr("fichier abîmé (empreinte différente de celle de GitHub)", "damaged file (its checksum differs from the one on GitHub)").into());
     }
     Ok(data)
+}
+
+fn checksum(data: &[u8]) -> String {
+    Sha256::digest(data).iter().map(|b| format!("{b:02x}")).collect()
 }
 
 fn with_suffix(exe: &Path, suffix: &str) -> PathBuf {
@@ -137,7 +167,7 @@ fn updated_path(exe: &Path, current: &Version, new: &str) -> PathBuf {
 
 /// Remplace `exe` par celui du zip et met à jour les licences à côté. En cas d'échec, l'exe actuel reste en place.
 /// Renvoie l'emplacement du nouvel exe.
-pub fn install(zip_data: &[u8], exe: &Path, current: &Version, new: &str) -> Result<PathBuf, String> {
+pub fn install(zip_data: &[u8], exe: &Path, current: &Version, new: &str) -> Result<PathBuf, Failure> {
     let unreadable = |e: &dyn std::fmt::Display| tr(format!("zip illisible ({e})"), format!("unreadable zip ({e})"));
     let dir = exe.parent().ok_or_else(|| tr("dossier de l'app introuvable", "app folder not found"))?;
     let mut zip = zip::ZipArchive::new(Cursor::new(zip_data)).map_err(|e| unreadable(&e))?;
@@ -171,7 +201,10 @@ pub fn install(zip_data: &[u8], exe: &Path, current: &Version, new: &str) -> Res
 
     let refused = |e: std::io::Error| {
         let d = dir.display();
-        tr(format!("écriture refusée dans {d} ({e})"), format!("cannot write to {d} ({e})"))
+        Failure {
+            message: tr(format!("écriture refusée dans {d} ({e})"), format!("cannot write to {d} ({e})")),
+            denied: e.kind() == std::io::ErrorKind::PermissionDenied,
+        }
     };
     let lic_dir = dir.join("licences");
     fs::create_dir_all(&lic_dir).map_err(refused)?;
@@ -192,6 +225,114 @@ pub fn install(zip_data: &[u8], exe: &Path, current: &Version, new: &str) -> Res
         refused(e)
     })?;
     Ok(target)
+}
+
+/// Premier argument de la copie lancée avec autorisation. Suivent : le zip, son empreinte, la version actuelle, la nouvelle.
+const INSTALLER_ARG: &str = "--maj-installer";
+const EXIT_FAILED: i32 = 1;
+const EXIT_DENIED: i32 = 5;
+
+/// Copie lancée avec autorisation : installe la mise à jour à côté de cet exe et renvoie le code de sortie.
+/// Renvoie None au lancement normal de l'app.
+pub fn run_installer() -> Option<i32> {
+    let mut args = std::env::args_os().skip(1);
+    if args.next()? != INSTALLER_ARG {
+        return None;
+    }
+    let args: Vec<OsString> = args.collect();
+    let result = std::env::current_exe().map_err(|e| e.to_string().into()).and_then(|exe| install_from_args(&args, &exe));
+    Some(match result {
+        Ok(()) => 0,
+        Err(e) if e.denied => EXIT_DENIED,
+        Err(_) => EXIT_FAILED,
+    })
+}
+
+fn install_from_args(args: &[OsString], exe: &Path) -> Result<(), Failure> {
+    let [zip, sha256, current, new] = args else { return Err("arguments".into()) };
+    let text = |s: &OsString| s.to_str().map(str::to_owned).ok_or("arguments");
+    let version = |s: &OsString| Version::parse(&text(s)?).map_err(|e| e.to_string());
+    let (current, new) = (version(current)?, version(new)?);
+    let data = fs::read(zip).map_err(|e| e.to_string())?;
+    // Le zip attend dans un dossier que tout programme du joueur peut modifier : on revérifie ce qui a été lu.
+    if checksum(&data) != text(sha256)? {
+        return Err("empreinte".into());
+    }
+    let target = install(&data, exe, &current, &new.to_string())?;
+    // Sans droits, la nouvelle app ne pourra pas supprimer l'ancien exe, encore ouvert ici : Windows le fera au redémarrage du PC.
+    #[cfg(windows)]
+    unsafe {
+        use windows::core::HSTRING;
+        use windows::Win32::Storage::FileSystem::{MoveFileExW, MOVEFILE_DELAY_UNTIL_REBOOT};
+        let _ = MoveFileExW(&HSTRING::from(with_suffix(&target, ".ancien").as_path()), None, MOVEFILE_DELAY_UNTIL_REBOOT);
+    }
+    #[cfg(not(windows))]
+    let _ = target;
+    Ok(())
+}
+
+/// Demande l'autorisation à Windows, puis installe. `owner` : fenêtre de l'app, pour que la demande s'affiche devant.
+/// Renvoie l'emplacement du nouvel exe, ou None si le joueur refuse.
+#[cfg(windows)]
+pub fn install_with_permission(zip_data: &[u8], update: &Update, exe: &Path, current: &Version, owner: isize) -> Result<Option<PathBuf>, String> {
+    let target = updated_path(exe, current, &update.version);
+    let zip = std::env::temp_dir().join(format!("starpit-maj-{}.zip", std::process::id()));
+    fs::write(&zip, zip_data).map_err(|e| e.to_string())?;
+    let args = format!("{INSTALLER_ARG} \"{}\" {} {current} {}", zip.display(), update.sha256, update.version);
+    let code = run_as_admin(exe, &args, owner);
+    let _ = fs::remove_file(&zip);
+    match code? {
+        None => Ok(None),
+        Some(0) => Ok(Some(target)),
+        Some(EXIT_DENIED) => Err(tr(
+            "écriture refusée même avec l'autorisation, un antivirus ou la protection contre les ransomwares bloque peut-être ce dossier",
+            "writing was refused even with permission, an antivirus or ransomware protection may be blocking this folder",
+        ).into()),
+        Some(code) => Err(tr(format!("installation interrompue (code {code})"), format!("installation interrupted (code {code})"))),
+    }
+}
+
+#[cfg(not(windows))]
+pub fn install_with_permission(_: &[u8], _: &Update, _: &Path, _: &Version, _: isize) -> Result<Option<PathBuf>, String> {
+    Err("Windows".into())
+}
+
+/// Lance `exe` avec les droits d'administrateur et attend sa fin. Renvoie son code de sortie, ou None si le joueur refuse.
+#[cfg(windows)]
+fn run_as_admin(exe: &Path, args: &str, owner: isize) -> Result<Option<i32>, String> {
+    use windows::core::{w, HRESULT, HSTRING, PCWSTR};
+    use windows::Win32::Foundation::{CloseHandle, ERROR_CANCELLED, HWND};
+    use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED};
+    use windows::Win32::System::Threading::{GetExitCodeProcess, WaitForSingleObject, INFINITE};
+    use windows::Win32::UI::Shell::{ShellExecuteExW, SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW};
+
+    let (file, params) = (HSTRING::from(exe), HSTRING::from(args));
+    let mut info = SHELLEXECUTEINFOW {
+        cbSize: std::mem::size_of::<SHELLEXECUTEINFOW>() as u32,
+        fMask: SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC,
+        hwnd: HWND(owner as *mut _),
+        lpVerb: w!("runas"),
+        lpFile: PCWSTR(file.as_ptr()),
+        lpParameters: PCWSTR(params.as_ptr()),
+        ..Default::default()
+    };
+    unsafe {
+        let com = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        let launched = ShellExecuteExW(&mut info);
+        if com.is_ok() {
+            CoUninitialize();
+        }
+        match launched {
+            Err(e) if e.code() == HRESULT::from_win32(ERROR_CANCELLED.0) => return Ok(None),
+            other => other.map_err(|e| e.to_string())?,
+        }
+        let mut code = 0;
+        WaitForSingleObject(info.hProcess, INFINITE);
+        let read = GetExitCodeProcess(info.hProcess, &mut code);
+        let _ = CloseHandle(info.hProcess);
+        read.map_err(|e| e.to_string())?;
+        Ok(Some(code as i32))
+    }
 }
 
 /// Supprime l'exe d'avant la mise à jour. Il peut rester verrouillé un instant, le temps que l'ancienne app se ferme.
@@ -290,6 +431,26 @@ mod tests {
         assert_eq!(install(&zip, &exe, &cur, "1.4.0").unwrap(), exe);
         assert_eq!(fs::read(&next).unwrap(), b"MZ autre");
         assert_eq!(fs::read(&exe).unwrap(), b"MZ nouveau");
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn installer_checks_the_zip_again() {
+        let dir = temp_dir("autorisation");
+        let app = dir.join("app");
+        fs::create_dir(&app).unwrap();
+        let exe = app.join("STARPIT-telemetrie-v1.3.1.exe");
+        fs::write(&exe, b"MZ ancien").unwrap();
+        let data = make_zip(&[("STARPIT-telemetrie-v1.4.0.exe", b"MZ nouveau"), ("licences/LICENSE.txt", b"L")]);
+        let zip = dir.join("maj.zip");
+        fs::write(&zip, &data).unwrap();
+        let args = |sum: &str| [zip.clone().into_os_string(), sum.into(), "1.3.1".into(), "1.4.0".into()];
+        assert!(install_from_args(&args(&"0".repeat(64)), &exe).is_err());
+        assert!(install_from_args(&args(&checksum(&data))[..3], &exe).is_err());
+        assert_eq!(fs::read_dir(&app).unwrap().count(), 1);
+        install_from_args(&args(&checksum(&data)), &exe).unwrap();
+        assert_eq!(fs::read(app.join("STARPIT-telemetrie-v1.4.0.exe")).unwrap(), b"MZ nouveau");
+        assert!(!exe.exists());
         fs::remove_dir_all(dir).unwrap();
     }
 
