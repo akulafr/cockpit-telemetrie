@@ -11,6 +11,7 @@ import type { TelemetryFrame, FieldReading, Availability } from "./types";
 import { commandeHint, commandesFrame, commandesStop, drawCommandes, setupCommandes, vtolOn } from "./commandes";
 import { demoFrame } from "./demo";
 import qrcode from "qrcode-generator";
+import { drawTape } from "./compass";
 import { StarMap, type ReadPosition } from "./starmap";
 import { icon, type Icon } from "./icons";
 import { silhouetteVaisseau, voyantAiles } from "./silhouettes";
@@ -286,32 +287,12 @@ function buildPanels(): void {
 
 let compassKey = "";
 function drawCompass(heading: number): void {
-  const key = `${heading.toFixed(1)}|${document.fonts?.status}|${lang()}|${theme()}|${apparence()}`;
+  const want = starmap?.wantedHeading() ?? null;
+  const key = `${heading.toFixed(1)}|${want?.toFixed(1)}|${document.fonts?.status}|${lang()}|${theme()}|${apparence()}`;
   if (key === compassKey) return;
   compassKey = key;
   const c = el("flt.compass")[0] as HTMLCanvasElement | undefined;
-  if (!c) return;
-  const ctx = c.getContext("2d");
-  if (!ctx) return;
-  const w = c.width, h = c.height, pxPerDeg = 4;
-  ctx.clearRect(0, 0, w, h);
-  ctx.font = "600 20px 'Saira Condensed', sans-serif";
-  ctx.textAlign = "center";
-  const cards: Record<number, Key> = { 0: "N", 45: "NE", 90: "E", 135: "SE", 180: "S", 225: "SO", 270: "O", 315: "NO" };
-  const start = Math.floor(heading - w / 2 / pxPerDeg);
-  for (let d = start; d <= heading + w / 2 / pxPerDeg; d++) {
-    const deg = ((d % 360) + 360) % 360;
-    const x = w / 2 + (d - heading) * pxPerDeg;
-    if (deg % 5 !== 0) continue;
-    const major = deg % 15 === 0;
-    ctx.strokeStyle = major ? `rgba(${pal.compassTick},.9)` : `rgba(${pal.compassTick},.35)`;
-    ctx.beginPath(); ctx.moveTo(x, h - 4); ctx.lineTo(x, h - (major ? 22 : 12)); ctx.stroke();
-    if (deg % 45 === 0) { ctx.fillStyle = pal.compass; ctx.fillText(t(cards[deg]), x, 26); }
-    else if (major) { ctx.fillStyle = pal.compass2; ctx.fillText(String(deg), x, 26); }
-  }
-  ctx.fillStyle = pal.compassMark;
-  ctx.beginPath(); ctx.moveTo(w / 2 - 9, 0); ctx.lineTo(w / 2 + 9, 0); ctx.lineTo(w / 2, 12); ctx.fill();
-  ctx.fillRect(w / 2 - 1, 34, 2, h - 34);
+  if (c) drawTape(c, heading, want);
 }
 
 // ───────────────────────── Boucliers ronds ─────────────────────────
@@ -553,6 +534,7 @@ function render(f: TelemetryFrame): void {
     qtDest: q?.destination ?? null,
     qtRemainingM: q?.remaining_distance_m ?? null,
     playerName: f.actor.state.player_name,
+    flight: v.flight ? { heading: v.flight.instruments.heading } : null, // BOUCHON
     atGround: !aboard.vehicle || aboard.ground,
   } : null);
 

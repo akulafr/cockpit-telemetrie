@@ -10,6 +10,8 @@ import { distance } from "./distance";
 import { fond, fondCarte, pal } from "./theme";
 import { bodyTexture, paintTextures } from "./planets";
 import { relativePosition, toMapFrame } from "./position";
+import { Navigation } from "./navigation";
+import { route } from "./points";
 import { OLD_POIS } from "./releves2022";
 import { locale, t, tAny, type Key } from "./i18n";
 
@@ -238,6 +240,7 @@ export interface MapInput {
   qtDest: { id: string; display_name: string } | null;
   qtRemainingM: number | null;
   playerName: string;
+  flight?: { heading: number } | null; // BOUCHON
   atGround: boolean; // à pied ou en véhicule au sol
 }
 
@@ -295,11 +298,13 @@ export class StarMap {
   private pinch: { d: number; scale: number } | null = null;
   private pointers = new Map<number, { x: number; y: number }>();
   private ctx: CanvasRenderingContext2D;
+  private nav: Navigation;
   private W = 0; private H = 0; private px = 1; // taille du canevas en pixels réels, pixels réels par px CSS
 
   constructor(private canvas: HTMLCanvasElement, private hud: HTMLElement,
     private host: { toggleFull: () => boolean; isFull: () => boolean; readPosition?: () => Promise<ReadPosition>; canRead: () => boolean }) {
     this.ctx = canvas.getContext("2d")!;
+    this.nav = new Navigation(hud, () => { this.dirty = true; this.syncHud(); });
     this.buildHud();
     new ResizeObserver(() => this.resize()).observe(canvas);
     new IntersectionObserver((es) => { this.onScreen = es[es.length - 1].isIntersecting; this.dirty = true; }).observe(canvas);
@@ -379,6 +384,7 @@ export class StarMap {
         <button class="map-btn" data-act="follow" title="${t("Centrer sur ta position et la suivre")}">${t("◎ Suivre")}</button>
         <button class="map-btn" data-act="fit" title="${t("Voir tout le système")}">${t("⤢ Système")}</button>
         <button class="map-btn" data-act="places" title="${t("Choisir les lieux affichés sur les planètes et les lunes")}">${t("Lieux ▾")}</button>
+        <button class="map-btn" data-act="points" title="${t("Tes points enregistrés et le cap pour y aller")}">${t("Points ▾")}</button>
         <button class="map-btn" data-act="full" title="${t("Carte sur toute la fenêtre")}">⛶</button>
         <button class="map-btn" data-act="refresh" title="${t("Retélécharger les données de la carte")}">↻</button>
       </div>
@@ -386,6 +392,7 @@ export class StarMap {
         ${LAYERS.map((l) => `<button data-layer="${l.id}" data-off="${t("masqué")}" data-on="${t("affiché")}" aria-pressed="false"><i class="${l.id}"></i><span>${t(l.name)}<small>${t(l.hint)}</small></span></button>`).join("")}
         <p>${t("Zoome sur une planète ou une lune pour les voir.")}</p>
       </div>
+      ${this.nav.markup()}
       <div class="map-zoom">
         <button class="map-btn" data-act="in" title="${t("Zoomer (molette, ou touche +)")}">+</button>
         <button class="map-btn" data-act="out" title="${t("Dézoomer (molette, ou touche −)")}">−</button>
@@ -419,7 +426,9 @@ export class StarMap {
       if (act === "in") this.zoomCenter(3);
       if (act === "out") this.zoomCenter(1 / 3);
       if (act === "fit") { this.follow = false; this.fitSystem(); }
-      if (act === "places") this.layersOpen = !this.layersOpen;
+      if (act === "places") { this.layersOpen = !this.layersOpen; this.nav.open = false; }
+      if (act === "points") { this.nav.open = !this.nav.open; this.layersOpen = false; }
+      if (act === "goto" && this.selected) this.goTo(this.selected);
       if (act === "refresh") this.load(true);
       if (act === "full") this.host.toggleFull();
       if (act === "close") this.selected = null;
@@ -432,6 +441,8 @@ export class StarMap {
     for (const b of this.hud.querySelectorAll<HTMLElement>(".map-tab")) b.dataset.s = b.dataset.sys === this.sys ? "on" : "";
     this.hud.querySelector<HTMLElement>('[data-act="follow"]')!.dataset.s = this.follow && this.player ? "on" : "";
     this.hud.querySelector<HTMLElement>('[data-act="places"]')!.dataset.s = this.layersOpen ? "on" : "";
+    this.hud.querySelector<HTMLElement>('[data-act="points"]')!.dataset.s = this.nav.open ? "on" : "";
+    this.nav.draw();
     this.hud.querySelector<HTMLElement>(".map-layers")!.hidden = !this.layersOpen;
     for (const b of this.hud.querySelectorAll<HTMLElement>("[data-layer]")) b.setAttribute("aria-pressed", String(this.layers[b.dataset.layer as Layer]));
     this.hud.querySelector<HTMLElement>('[data-act="full"]')!.dataset.s = this.host.isFull() ? "on" : "";
@@ -453,11 +464,42 @@ export class StarMap {
       const html = `<button class="map-x" data-act="close">×</button>
         <b>${esc(placeName(e))}</b><span>${esc(tAny(e.t ?? KIND[e.k]))}${e.p && e.k !== "planet" ? ` · ${esc(e.p)}` : ""}</span>
         <dl><dt>${t("Distance à l'étoile")}</dt><dd>${t("{0} UA", (fromStar * 1000 / AU).toLocaleString(locale(), { maximumFractionDigits: 3 }))}</dd>
-        ${me != null ? `<dt>${t("Distance de toi")}</dt><dd>${this.player!.approx ? "≈ " : ""}${fmtDist(me)}</dd>` : ""}${this.readingRows(e)}</dl>${e.k === "old" ? `<em>${t("Relevé de mai 2022 (3.17), non vérifié depuis : ce lieu a pu bouger ou disparaître.")}</em>` : ""}`;
+        ${me != null ? `<dt>${t("Distance de toi")}</dt><dd>${this.player!.approx ? "≈ " : ""}${fmtDist(me)}</dd>` : ""}${this.readingRows(e)}</dl>${e.k === "old" ? `<em>${t("Relevé de mai 2022 (3.17), non vérifié depuis : ce lieu a pu bouger ou disparaître.")}</em>` : ""}${GROUND.includes(e.k) && this.bodyOf(e) ? `<button class="map-btn go" data-act="goto">${t("Y aller")}</button>` : ""}`;
       // Réécrit seulement si le contenu change : sinon le bouton × est recréé sous le clic.
       if (html !== this.cardHtml) { card.innerHTML = html; this.cardHtml = html; }
     }
   }
+
+  // ── Guidage vers un lieu au sol ou un point personnel
+  /** Cap à suivre vers le but choisi, pour la boussole du panneau de vol. */
+  wantedHeading(): number | null { return this.nav.wanted; }
+  private goTo(e: Ent): void {
+    const b = this.bodyOf(e);
+    if (b) this.nav.to({ n: placeName(e), sys: e.s, body: b.n, x: e.x - b.x, y: e.y - b.y, z: e.z - b.z });
+  }
+  /** Points personnels, et route jusqu'au but. Vue de dessus : les deux hémisphères se superposent, comme pour les lieux. */
+  private drawPoints(label: (txt: string, x: number, y: number, size: number, color: string, weight?: number, upper?: boolean) => void): void {
+    const { ctx, px } = this, g = this.nav.goal, me = this.groundPos();
+    this.visiblePoints = [];
+    const on = (s: { sys: string; body: string }) => (s.sys === this.sys ? this.names.get(s.body) : undefined);
+    const gb = g && on(g);
+    if (g && gb && me && me.sys === g.sys && me.body === g.body) {
+      ctx.save(); ctx.lineWidth = 2 * px; ctx.strokeStyle = pal.goal; ctx.setLineDash([7 * px, 5 * px]); ctx.beginPath();
+      for (const [x, y] of route(me, g)) ctx.lineTo(...this.toScreen(gb.x + x, gb.y + y));
+      ctx.stroke(); ctx.restore();
+    }
+    for (const p of g && g.id == null ? [...this.nav.points, g] : this.nav.points) {
+      const b = on(p);
+      if (!b || (this.bodyR.get(b.n) ?? 0) * this.view.scale < 24 * px) continue; // astre trop petit à l'écran
+      const [x, y] = this.toScreen(b.x + p.x, b.y + p.y), s = 5 * px, goal = p === g || (g?.id != null && g.id === p.id), color = goal ? pal.goal : pal.acc;
+      ctx.beginPath(); ctx.moveTo(x, y - s); ctx.lineTo(x + s, y); ctx.lineTo(x, y + s); ctx.lineTo(x - s, y); ctx.closePath();
+      ctx.strokeStyle = HALO; ctx.lineWidth = 3 * px; ctx.stroke(); ctx.fillStyle = color; ctx.fill();
+      if (goal) { ctx.strokeStyle = color; ctx.lineWidth = 1.5 * px; ctx.beginPath(); ctx.arc(x, y, 10 * px, 0, Math.PI * 2); ctx.stroke(); }
+      if (p.id != null) { label(p.n, x + 9 * px, y + 4 * px, 12, color, 700, false); this.visiblePoints.push({ id: p.id, x, y }); }
+    }
+  }
+  groundPos(): import("./points").GroundPos | null { return (window as unknown as { __gp?: import("./points").GroundPos }).__gp ?? null; } // BOUCHON
+  private visiblePoints: { id: number; x: number; y: number }[] = [];
 
   // ── Position importée : coordonnées de /showlocation, copiées par le joueur. Un instantané, jamais une position en direct.
   private reading: Reading | null = null;
@@ -571,6 +613,11 @@ export class StarMap {
   /** Identifiants bruts du dernier niveau, affichés quand le lieu n'est pas reconnu (utile pour corriger). */
   private unknown(l: { id: string }[]): string { const id = l[l.length - 1]?.id; return l.length > 1 && id ? ` [${id}]` : ""; }
   update(inp: MapInput | null): void {
+    this.locate(inp);
+    this.nav.update(inp ? this.groundPos() : null, inp?.flight?.heading ?? null); // à chaque trame : le cap change sans que le lieu change
+    if (this.nav.goal) this.dirty = true;
+  }
+  private locate(inp: MapInput | null): void {
     if (!this.loc || !inp) return;
     const key = `${this.cacheAt}|${inp.location.map((l) => l.id + l.display_name).join(">")}|${inp.qtState}|${inp.qtDest?.id}|${inp.qtRemainingM}|${inp.atGround}`;
     if (key === this.inputKey) return; // rien de neuf pour la carte
@@ -761,6 +808,8 @@ export class StarMap {
     if (g && sx > g.x - m && sx < g.x + g.w + m && sy > g.y - m && sy < g.y + g.h + m) {
       this.follow = true; this.selected = null; this.centerOnPlayer(); this.syncHud(); this.dirty = true; return;
     }
+    const mine = this.visiblePoints.find((v) => Math.hypot(v.x - sx, v.y - sy) < 12 * this.px), p = mine && this.nav.points.find((o) => o.id === mine.id);
+    if (p) { this.nav.to(p); return; }
     let best: Ent | null = null, bd = 16 * this.px;
     for (const v of this.visibleEnts) { const d = Math.hypot(v.x - sx, v.y - sy); if (d < bd) { bd = d; best = v.e; } }
     const again = !!best && best === this.selected; // second clic sur le même astre : on descend à sa surface
@@ -1034,6 +1083,8 @@ export class StarMap {
       }
       this.visibleEnts.push({ e, x, y });
     }
+
+    this.drawPoints(label);
 
     // Position importée : réticule, et trait vers le lieu choisi.
     if (this.reading?.sys === this.sys) {
