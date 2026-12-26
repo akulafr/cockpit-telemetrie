@@ -743,9 +743,14 @@ export class StarMap {
     if (instant) this.view = v; else this.target = v;
     this.dirty = true;
   }
+  /** Échelle qui montre l'astre entier, quand la position est suivie près de lui : plus loin, on ne verrait pas le point avancer. */
+  private bodyScale(): number | null {
+    const g = this.player?.errKm != null ? this.groundPos() : null;
+    return g && Math.min(MAX_SCALE, Math.min(this.W, this.H) / 2 / Math.max(500, this.radius(g.body) * 1.35));
+  }
   private centerOnPlayer(soft = false): void {
     if (!this.player || this.player.sys !== this.sys) return;
-    const scale = soft ? (this.target?.scale ?? this.view.scale) : Math.max(this.view.scale, (Math.min(this.W, this.H) / 2) / 3e6);
+    const scale = soft ? (this.target?.scale ?? this.view.scale) : Math.max(this.view.scale, this.bodyScale() ?? (Math.min(this.W, this.H) / 2) / 3e6);
     this.target = { cx: this.player.x, cy: this.player.y, scale };
   }
   private toScreen(x: number, y: number): [number, number] {
