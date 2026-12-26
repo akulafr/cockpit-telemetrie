@@ -53,7 +53,7 @@ test("microTech : demi-tour des données 4.10.3, plus aucun en 5.0", () => {
   assert.equal(turned("Daymar", [735.9, -678.3, 10.8]), false); assert.deepEqual(halfTurn([1, 2, 3]), [-1, -2, 3]);
 });
 test("un saut coupe le trajet : une copie faite avant ne rétablit pas l'ancien point", () => {
-  const t = new Tracker(); run(t, fly({ heading: 90 }), T0, 1); t.drop(); t.frame(fly({ landed: true }), T0 + 2000);
+  const t = new Tracker(); run(t, fly({ heading: 90 }), T0, 1); t.drop(T0 + 1000); t.frame(fly({ landed: true }), T0 + 2000);
   assert.equal(t.anchor("Daymar", R, [R, 0, 0], 1, T0, T0 + 2000), false); assert.equal(t.get(), null);
   assert.ok(t.anchor("Daymar", R, [R, 0, 0], 1, T0 + 1500, T0 + 2000));
 });
@@ -81,4 +81,8 @@ test("vol découplé : signalé jusqu'au prochain point connu", () => {
   const t = new Tracker(); t.anchor("Daymar", R, [R, 0, 0], 1, T0); run(t, fly(), T0, 2); assert.equal(t.get()!.loose, false);
   run(t, fly({ decoupled: true }), T0 + 2050, 1); run(t, fly(), T0 + 3100, 1); assert.equal(t.get()!.loose, true);
   t.anchor("Daymar", R, [R, 0, 0], 1, T0 + 4100); assert.equal(t.get()!.loose, false);
+});
+test("saut juste après une copie, entre deux pas de calcul : copie refusée", () => {
+  const t = new Tracker(); t.frame(fly(), T0); t.frame(fly(), T0 + 100); t.drop(T0 + 100); t.frame(fly(), T0 + 300);
+  assert.equal(t.anchor("Daymar", R, [R, 0, 0], 1, T0 + 50, T0 + 300), false);
 });

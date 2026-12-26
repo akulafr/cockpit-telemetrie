@@ -60,7 +60,7 @@ export function parsePoints(raw: unknown): Point[] {
   const list = (raw as { points?: unknown } | null)?.points;
   if (!Array.isArray(list)) return [];
   return list.filter((p): p is Point => !!p && typeof p.n === "string" && typeof p.sys === "string" && typeof p.body === "string"
-    && [p.id, p.x, p.y, p.z].every(Number.isFinite) && [p.errKm, p.angleKm].every((v) => v === undefined || (Number.isFinite(v) && v >= 0)) && Math.hypot(p.x, p.y, p.z) > 0).slice(0, MAX_POINTS);
+    && [p.id, p.x, p.y, p.z].every(Number.isFinite) && (p.errKm === undefined ? p.angleKm === undefined : Number.isFinite(p.errKm) && p.angleKm! >= 0 && p.angleKm! <= p.errKm) && Math.hypot(p.x, p.y, p.z) > 0).slice(0, MAX_POINTS);
 }
 export function addPoint(list: Point[], name: string, at: Spot & Partial<Margin>): Point[] {
   const id = Math.max(0, ...list.map((p) => p.id)) + 1;

@@ -64,4 +64,5 @@ test("a saved point keeps its margin; older points without one still load", () =
   const l = addPoint([], "A", { ...at(295, 0, 0), errKm: 5, angleKm: 1 });
   assert.equal(l[0].errKm, 5); assert.deepEqual(parsePoints({ points: l }), l);
   assert.deepEqual(parsePoints({ points: [{ ...l[0], errKm: "x" }] }), []);
+  for (const bad of [{ errKm: undefined, angleKm: 3 }, { errKm: 1, angleKm: 3 }, { errKm: 1, angleKm: undefined }]) assert.deepEqual(parsePoints({ points: [{ ...l[0], ...bad }] }), []);
 });

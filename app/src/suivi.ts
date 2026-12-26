@@ -128,7 +128,7 @@ export class Tracker {
 
   get(): Estimate | null { return this.est && { body: this.est.body, local: this.est.local, errKm: this.est.errKm, angleKm: this.est.angleKm, loose: this.est.loose }; }
   /** Le trajet est rompu : la position est perdue, et une copie faite avant ne peut plus la rétablir. */
-  drop(): void { this.est = null; this.log = []; this.since = this.last; }
+  drop(at: number): void { this.est = null; this.log = []; this.since = this.last = at; }
 
   /** Nouveau point connu, valable à l'instant `at` : le trajet fait depuis est rejoué. false, sans rien changer, si ce trajet n'est pas connu en entier. */
   anchor(body: string, r: number, local: Vec, errKm: number, at: number, now = at, angleKm = 0): boolean {

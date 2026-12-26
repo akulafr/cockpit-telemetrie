@@ -547,15 +547,15 @@ export class StarMap {
     const body = ent && this.bodyOf(ent);
     this.near = body && (ground || inp.flight?.altitude != null) ? body.n : null;
     if (inp.qtState === "traveling") {
-      T.frame(inp.flight, now); T.drop(); this.placeKey = "";
+      T.frame(inp.flight, now); T.drop(now); this.placeKey = "";
       this.arrival = dest && GROUND.includes(dest.k) && (inp.qtRemainingM ?? Infinity) < 2e5 ? { e: dest, km: inp.qtRemainingM! / 1000, at: now } : null;
       return;
     }
     T.frame(inp.flight, now, inp.roam);
     const est = T.get();
     // Le jeu te dit ailleurs : autre astre, ou station.
-    if (est && ent && (body ? body.n !== est.body : true)) T.drop();
-    else if (est && ent && !fix!.approx && !ground && ent.k !== "planet" && ent.k !== "moon") T.drop();
+    if (est && ent && (body ? body.n !== est.body : true)) T.drop(now);
+    else if (est && ent && !fix!.approx && !ground && ent.k !== "planet" && ent.k !== "moon") T.drop(now);
     const start = (e: Ent, errKm: number, at = now) => {
       const b = this.bodyOf(e), r = b && this.radius(b.n);
       if (!b || !r) return;
@@ -565,10 +565,11 @@ export class StarMap {
       if (T.anchor(b.n, r, local, errKm, at, now)) this.moved = false;
     };
     // Fin de saut : l'arrivée ne compte que si le jeu te dit bien sur cet astre. Un saut interrompu laisse le reste du trajet comme marge.
+    if (this.arrival && now - this.arrival.at > ARRIVAL_MS) this.arrival = null;
     if (this.arrival) {
       const { e, km, at } = this.arrival, there = body ? body.n === e.p : !ent && (!fix || fix.sys === e.s);
       if (there) { start(e, Math.max(ARRIVAL_KM, km), at); this.moved = true; }
-      if (there || now - at > ARRIVAL_MS) this.arrival = null; // le lieu peut arriver quelques trames après la fin du saut
+      if (there) this.arrival = null; // sinon on attend : le lieu peut arriver quelques trames après la fin du saut
     }
     const key = ground && !fix!.approx ? `${ent!.p}/${ent!.n}` : "";
     if (key && key !== this.placeKey) start(ent!, ent!.k === "city" ? CITY_KM : ZONE_KM);
