@@ -127,12 +127,9 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           $exe = "target/x86_64-pc-windows-msvc/release/cockpit-telemetrie.exe"
           Push-Location app/src-tauri
-          $conf = Get-Content tauri.conf.json -Raw | ConvertFrom-Json
-          # Port de débogage : l'essai clique sur les boutons de la page. Jamais dans l'exe livré, déjà compilé et envoyé plus haut.
-          $conf.app.windows[0] | Add-Member -Force additionalBrowserArgs "--remote-debugging-port=9333"
-          $conf | ConvertTo-Json -Depth 20 | Set-Content tauri.conf.json
           cargo build --release
           Copy-Item $exe "$env:RUNNER_TEMP/ancien.exe"
+          $conf = Get-Content tauri.conf.json -Raw | ConvertFrom-Json
           $conf.version = "99.0.0"
           $conf | ConvertTo-Json -Depth 20 | Set-Content tauri.conf.json
           cargo build --release
@@ -143,14 +140,6 @@ jobs:
           Copy-Item "$env:RUNNER_TEMP/nouveau.exe" essai/STARPIT-telemetrie-v99.0.0.exe
           Compress-Archive -Path essai/* -DestinationPath "$env:RUNNER_TEMP/essai.zip" -Force
           node app/essai-maj.mjs "$env:RUNNER_TEMP/ancien.exe" "$env:RUNNER_TEMP/nouveau.exe" "$env:RUNNER_TEMP/essai.zip" $env:NOM.Replace("STARPIT-telemetrie-v", "")
-      - name: Captures de l'essai de mise à jour
-        if: always() && github.event_name == 'workflow_dispatch' && inputs.essai_maj
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: captures-maj
-          path: captures-maj/
-          if-no-files-found: ignore
-          retention-days: 5
 
   publier:
     needs: windows

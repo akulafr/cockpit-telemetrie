@@ -4,14 +4,13 @@
 // Les deux exe doivent être compilés avec COCKPIT_MAJ_API=http://127.0.0.1:8499/latest.
 import { createServer } from "node:http";
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync } from "node:fs";
 import { execFileSync, spawn } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const [oldExe, newExe, zipPath, OLD_VERSION] = process.argv.slice(2);
 const PORT = 8499;
-const DEBUG_PORT = 9333; // ouvert seulement dans les deux exe d'essai (additionalBrowserArgs, construire-windows.yml)
 const sha = (f) => createHash("sha256").update(readFileSync(f)).digest("hex");
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const oldSha = sha(oldExe), newSha = sha(newExe), zipSha = sha(zipPath);
@@ -86,26 +85,13 @@ const renamed = async (exe, dir) => {
 };
 await scenario("Nouvelle version, exe avec sa version dans le nom", release("v99.0.0"), renamed, `STARPIT-telemetrie-v${OLD_VERSION}.exe`);
 
-/** Exécute du JavaScript dans la page de l'app, par le port de débogage de WebView2. */
-async function page(method, params) {
-  const [target] = await (await fetch(`http://127.0.0.1:${DEBUG_PORT}/json/list`)).json();
-  const ws = new WebSocket(target.webSocketDebuggerUrl);
-  await new Promise((ok, ko) => { ws.onopen = ok; ws.onerror = ko; });
-  const answer = new Promise((ok) => { ws.onmessage = (m) => ok(JSON.parse(m.data).result); });
-  ws.send(JSON.stringify({ id: 1, method, params }));
-  const result = await answer;
-  ws.close();
-  return result;
-}
-const js = async (expression) => { try { return (await page("Runtime.evaluate", { expression, returnByValue: true })).result.value; } catch { return undefined; } };
-async function untilPage(expression, ms) {
-  for (const end = Date.now() + ms; Date.now() < end; await wait(500)) if (await js(expression)) return true;
-  return false;
-}
-const bar = () => js('document.getElementById("maj-text").textContent');
-async function capture(name) {
-  mkdirSync("captures-maj", { recursive: true });
-  try { writeFileSync(`captures-maj/${name}.png`, Buffer.from((await page("Page.captureScreenshot", {})).data, "base64")); } catch (e) { console.log(`  pas de capture : ${e}`); }
+/** Attend un bouton de l'app, puis clique dessus. L'app suit la langue de Windows, l'anglais sur le serveur. */
+function button(name, seconds, ...options) {
+  try {
+    execFileSync("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", join(import.meta.dirname, "essai-bouton.ps1"), IMAGE.replace(/\.exe$/, ""), name, String(seconds), ...options],
+      { stdio: ["ignore", "inherit", "inherit"], timeout: (seconds + 30) * 1000 });
+    return true;
+  } catch { return false; }
 }
 
 /**
@@ -127,21 +113,18 @@ async function protectedFolder() {
     $mdp = ConvertTo-SecureString ("Mdp-" + [guid]::NewGuid()) -AsPlainText -Force
     New-LocalUser joueur -Password $mdp | Out-Null
     Add-LocalGroupMember Administrators -Member joueur
-    Start-Process $env:EXE -Credential ([pscredential]::new("joueur", $mdp)) -LoadUserProfile -WorkingDirectory C:\\`;
+    Start-Process $env:EXE -Credential ([pscredential]::new("joueur", $mdp)) -LoadUserProfile -UseNewEnvironment -WorkingDirectory C:\\`;
   execFileSync("pwsh", ["-NoProfile", "-Command", script], { env: { ...process.env, EXE: exe }, stdio: ["ignore", "ignore", "inherit"], timeout: 60000 });
-  expect("le bouton Autoriser s'affiche", await untilPage('!document.getElementById("maj-allow").hidden', 45000));
-  console.log(`  message : ${await bar()}`);
-  await capture("autoriser");
+  const reached = await until(() => downloads === 1, 45000);
+  expect("la mise à jour est téléchargée, le bouton Autoriser s'affiche", reached && button("Allow", 30, "-SansClic"));
   expect("rien n'est écrit avant le clic", readdirSync(dir).join() === IMAGE && sha(exe) === oldSha);
-  await js('document.getElementById("maj-allow").click()');
-  expect("la mise à jour est installée après le clic", await untilPage('!document.getElementById("maj-restart").hidden', 45000));
-  console.log(`  message : ${await bar()}`);
-  await capture("installee");
+  button("Allow", 5);
+  expect("le bouton Redémarrer s'affiche après l'autorisation", button("Restart", 30, "-SansClic"));
   console.log(`  dossier : ${readdirSync(dir).join(", ")}`);
   const next = join(dir, "STARPIT-telemetrie-v99.0.0.exe");
   expect("le nouvel exe et les licences sont en place", existsSync(next) && sha(next) === newSha && existsSync(join(dir, "licences", "LICENSE.txt")));
   expect("la copie autorisée s'est fermée", running() <= 1);
-  await js('document.getElementById("maj-restart").click()');
+  button("Restart", 5);
   IMAGE = "STARPIT-telemetrie-v99.0.0.exe";
   expect("l'app redémarre sur la nouvelle version", await until(() => checks >= 2, 30000));
   await wait(4000);
