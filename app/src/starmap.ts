@@ -4,12 +4,13 @@
 // Star Citizen Wiki). Elles ne sont pas incluses dans l'app : elles sont téléchargées au premier
 // affichage depuis leur source, puis gardées en cache dans le navigateur de l'app (fonctionne hors ligne).
 // La télémétrie ne donne que des noms de lieux : la position du joueur est donc celle du lieu reconnu
-// (approximative pour une planète ou une lune), et estimée le long de la trajectoire en saut quantique.
+// et estimée le long de la trajectoire en saut quantique. Près d'un astre, elle est avancée avec le cap et la vitesse (suivi.ts).
 
 import { distance } from "./distance";
 import { fond, fondCarte, pal } from "./theme";
 import { bodyTexture, paintTextures } from "./planets";
-import { relativePosition, toMapFrame } from "./position";
+import { relativePosition, toMapFrame } from "./position.ts";
+import { bodyRadius, halfTurn, onBody, placeAt, surfaceKm, Tracker, turned, type Flight, type Vec } from "./suivi.ts";
 import { OLD_POIS } from "./releves2022";
 import { locale, t, tAny, type Key } from "./i18n";
 
@@ -239,6 +240,8 @@ export interface MapInput {
   qtRemainingM: number | null;
   playerName: string;
   atGround: boolean; // à pied ou en véhicule au sol
+  flight: Flight | null; // instruments, aux commandes seulement
+  roam: number; // m/s possibles sans instruments : à pied ou en rover
 }
 
 /** Lieux au sol, affichables par famille. Les relevés anciens sont masqués par défaut car non vérifiés. */
@@ -271,8 +274,15 @@ function fmtDist(km: number): string {
 }
 
 /** Réponse du programme à « Ma position » : coordonnées de /showlocation, en mètres. */
-export type ReadPosition = { status: "ok"; metres: [number, number, number] } | { status: "no_position" | "busy" };
-interface Reading { metres: [number, number, number]; x: number; y: number; at: number; sys: SysId; } // x, y en km ; at : heure de l'import
+export type ReadPosition = { status: "ok"; metres: [number, number, number]; age_ms: number | null } | { status: "no_position" | "busy" };
+/** x, y : km sur la carte ; at : heure de la copie ; on : relevé près d'un astre, km depuis son centre dans le repère des lieux de la carte. */
+interface Reading { metres: [number, number, number]; x: number; y: number; at: number; sys: SysId; on: { body: string; local: Vec } | null; }
+/** Position près d'un astre : km depuis son centre, dans le repère des lieux de la carte, et marge d'erreur. */
+export interface GroundPos { sys: string; body: string; x: number; y: number; z: number; errKm: number; }
+/** Marges supposées, en km : un lieu reconnu s'étend autour de son point, et un saut s'arrête au-dessus de sa destination. */
+const ZONE_KM = 2, CITY_KM = 5, ARRIVAL_KM = 10;
+/** Écart entre deux séries d'angles relevés par les joueurs (0,2°), en part du rayon. */
+const ANGLE_ERR = 0.0035;
 const GROUND: Kind[] = ["city", "outpost", "poi", "site", "old"];
 
 export class StarMap {
@@ -286,7 +296,7 @@ export class StarMap {
   private layers = readLayers();
   private layersOpen = false;
   private selected: Ent | null = null;
-  private player: { x: number; y: number; approx: boolean; label: string; sys: string } | null = null;
+  private player: { x: number; y: number; approx: boolean; label: string; sys: string; errKm?: number } | null = null;
   private lastFix: { x: number; y: number; sys: string } | null = null;
   private qt: { ox: number; oy: number; hasOrigin: boolean; dx: number; dy: number; remKm: number; dest: string } | null = null;
   private stars: { x: number; y: number; r: number; a: number }[] = [];
@@ -346,7 +356,7 @@ export class StarMap {
       const b = e.k === "outpost" || e.k === "city" || e.k === "poi" ? bodies.get(`${e.s}/${e.p}`) : undefined, r = b && this.bodyR.get(b.n);
       return !b || !r || Math.hypot(e.x - b.x, e.y - b.y, e.z - b.z) < r * 1.2;
     });
-    this.loc = new Locator(this.ents);
+    this.loc = new Locator(this.ents); this.fixKey = "";
     const known = this.ents.length;
     this.ents = this.ents.concat(oldPois([...bodies.values()]));
     this.inputKey = "";
@@ -449,11 +459,11 @@ export class StarMap {
       const KIND: Record<Kind, Key> = { star: "Étoile", planet: "Planète", moon: "Lune", city: "Ville", station: "Station",
         jump: "Point de saut", outpost: "Avant-poste", poi: "Lieu", site: "Site", old: "Lieu" };
       const fromStar = Math.hypot(e.x, e.y, e.z);
-      const me = this.player && this.player.sys === e.s ? Math.hypot(e.x - this.player.x, e.y - this.player.y) : null;
+      const me = this.player && this.player.sys === e.s ? this.groundKm(e) ?? Math.hypot(e.x - this.player.x, e.y - this.player.y) : null;
       const html = `<button class="map-x" data-act="close">×</button>
         <b>${esc(placeName(e))}</b><span>${esc(tAny(e.t ?? KIND[e.k]))}${e.p && e.k !== "planet" ? ` · ${esc(e.p)}` : ""}</span>
         <dl><dt>${t("Distance à l'étoile")}</dt><dd>${t("{0} UA", (fromStar * 1000 / AU).toLocaleString(locale(), { maximumFractionDigits: 3 }))}</dd>
-        ${me != null ? `<dt>${t("Distance de toi")}</dt><dd>${this.player!.approx ? "≈ " : ""}${fmtDist(me)}</dd>` : ""}${this.readingRows(e)}</dl>${e.k === "old" ? `<em>${t("Relevé de mai 2022 (3.17), non vérifié depuis : ce lieu a pu bouger ou disparaître.")}</em>` : ""}`;
+        ${me != null ? `<dt>${t("Distance de toi")}</dt><dd>${this.player!.approx ? "≈ " : ""}${fmtDist(me)}${this.player!.errKm ? ` ± ${fmtDist(Math.ceil(this.player!.errKm))}` : ""}</dd>` : ""}${this.readingRows(e)}</dl>${e.k === "old" ? `<em>${t("Relevé de mai 2022 (3.17), non vérifié depuis : ce lieu a pu bouger ou disparaître.")}</em>` : ""}`;
       // Réécrit seulement si le contenu change : sinon le bouton × est recréé sous le clic.
       if (html !== this.cardHtml) { card.innerHTML = html; this.cardHtml = html; }
     }
@@ -466,6 +476,61 @@ export class StarMap {
   clearReading(): void {
     this.reading = null; this.readError = null; this.dirty = true; this.syncHud();
   }
+  /** Nouvelle connexion ou changement de système : plus aucune position connue. */
+  forget(): void { this.tracker = new Tracker(); this.placeKey = ""; this.clearReading(); }
+
+  // ── Position près d'un astre
+  private tracker = new Tracker();
+  private placeKey = ""; private arrival: Ent | null = null; // lieu où le suivi a démarré ; destination du saut en cours
+  private near: string | null = null; // astre près duquel le jeu dit que tu voles
+  private bodyEnt(name: string): Ent | null { return this.ents.find((e) => (e.k === "planet" || e.k === "moon") && e.n === name) ?? null; }
+  private radius(name: string): number { return bodyRadius(name) ?? this.bodyR.get(name) ?? 0; }
+  /** Passe du repère de l'astre à celui des lieux de la carte, et inversement. */
+  private mapLocal(body: string, v: Vec): Vec {
+    if (body !== "microTech") return v;
+    const b = this.bodyEnt(body), d = this.ents.find((e) => e.n === "Dunboro");
+    return turned(body, b && d ? [d.x - b.x, d.y - b.y, d.z - b.z] : null) ? halfTurn(v) : v;
+  }
+  /** Meilleure position connue près d'un astre, ou null. */
+  groundPos(): GroundPos | null {
+    const e = this.tracker.get(), b = e && this.bodyEnt(e.body);
+    return e && b ? { sys: b.s, body: b.n, x: e.local[0], y: e.local[1], z: e.local[2], errKm: e.errKm } : null;
+  }
+  /** Distance le long du sol entre toi et un lieu du même astre. */
+  private groundKm(e: Ent): number | null {
+    const g = this.groundPos(), b = g && GROUND.includes(e.k) && e.p === g.body ? this.bodyEnt(g.body) : null;
+    return g && b && this.player?.errKm != null ? surfaceKm([g.x, g.y, g.z], [e.x - b.x, e.y - b.y, e.z - b.z], this.radius(b.n)) : null;
+  }
+  private track(inp: MapInput, fix: Fix | null, dest: Ent | null): void {
+    const now = Date.now(), T = this.tracker, ent = fix?.ent ?? null, ground = !!ent && GROUND.includes(ent.k);
+    const body = ent && this.bodyOf(ent);
+    this.near = body && (ground || inp.flight?.altitude != null) ? body.n : null;
+    if (inp.qtState === "traveling") {
+      T.drop(); this.placeKey = "";
+      this.arrival = dest && GROUND.includes(dest.k) && (inp.qtRemainingM ?? Infinity) < 2e5 ? dest : null;
+      T.frame(inp.flight, now); return;
+    }
+    T.frame(inp.flight, now, inp.roam);
+    const est = T.get();
+    // Le jeu te dit ailleurs : autre astre, ou station.
+    if (est && ent && (body ? body.n !== est.body : true)) T.drop();
+    else if (est && ent && !fix!.approx && !ground && ent.k !== "planet" && ent.k !== "moon") T.drop();
+    const start = (e: Ent, errKm: number) => {
+      const b = this.bodyOf(e), r = b && this.radius(b.n);
+      if (!b || !r) return;
+      const local: Vec = [e.x - b.x, e.y - b.y, e.z - b.z], old = T.get();
+      // Un point déjà plus précis, et qui concorde, n'est pas remplacé par le centre du lieu.
+      if (old?.body === b.n && old.errKm <= errKm && surfaceKm(old.local, local, r) <= old.errKm + errKm) return;
+      T.anchor(b.n, r, local, errKm, now); this.moved = false;
+    };
+    if (this.arrival) { start(this.arrival, ARRIVAL_KM); this.moved = true; this.arrival = null; }
+    const key = ground && !fix!.approx ? `${ent!.p}/${ent!.n}` : "";
+    if (key && key !== this.placeKey) start(ent!, ent!.k === "city" ? CITY_KM : ZONE_KM);
+    this.placeKey = key;
+    if (inp.flight && !inp.flight.landed && inp.flight.speed > 3) this.moved = true;
+  }
+  private moved = false; // le point n'est plus simplement celui du lieu reconnu
+
   private async importReading(): Promise<void> {
     if (this.readBusy || !this.host.readPosition) return;
     this.readBusy = true;
@@ -478,20 +543,31 @@ export class StarMap {
     this.readError = r.status === "busy" ? "Presse-papiers occupé par une autre app. Reclique dans un instant."
       : r.status !== "ok" ? "Pas de position dans le presse-papiers. Tape /showlocation dans le chat du jeu, puis reclique."
       : !sys || !this.host.canRead() ? "Le jeu n'indique pas encore ton système : position non importée." : null;
+    const now = Date.now(), at = now - (r.status === "ok" ? r.age_ms ?? 0 : 0);
+    const hit = r.status === "ok" && sys ? onBody(sys, r.metres, at) : null, b = hit && this.bodyEnt(hit.body);
+    if (!this.readError && r.status === "ok") {
+      // L'astre tourne : sans l'heure de la copie, ou sans son angle, le point serait placé au hasard.
+      if (hit && r.age_ms == null) this.readError = "Heure de la copie inconnue : retape /showlocation, puis reclique.";
+      else if (!hit && this.near && bodyRadius(this.near) == null) this.readError = "Position non placée : la rotation de cet astre n'est pas encore connue.";
+    }
     if (this.readError) this.errTimer = window.setTimeout(() => { this.readError = null; this.syncHud(); }, 8000);
     else if (r.status === "ok" && sys) {
-      const metres = toMapFrame(sys, r.metres), [x, y] = metres;
-      this.reading = { metres, x: x / 1000, y: y / 1000, at: Date.now(), sys };
+      const metres = toMapFrame(sys, r.metres), on = hit && b ? { body: b.n, local: this.mapLocal(b.n, hit.local) } : null;
+      const [x, y] = on ? [b!.x + on.local[0], b!.y + on.local[1]] : [metres[0] / 1000, metres[1] / 1000];
+      this.reading = { metres, x, y, at, sys, on };
+      if (on && this.tracker.anchor(on.body, this.radius(on.body), on.local, this.radius(on.body) * ANGLE_ERR, at, now)) this.moved = true;
       if (sys !== this.sys) this.showSystem(sys);
       this.follow = false;
       const near = this.nearest();
-      this.target = { cx: this.reading.x, cy: this.reading.y, scale: Math.min(this.W, this.H) / 2 / Math.max(2000, Math.min(3e6, (near?.km ?? 0) * 1.5)) };
+      this.target = { cx: this.reading.x, cy: this.reading.y, scale: Math.min(this.W, this.H) / 2 / (on ? Math.max(500, this.radius(on.body) * 1.35) : Math.max(2000, Math.min(3e6, (near?.km ?? 0) * 1.5))) };
     }
     this.dirty = true; this.syncHud();
   }
   private from(e: Ent): number { return relativePosition(this.reading!.metres, [e.x, e.y, e.z]).distanceKm; }
   /** Repère le plus proche hors des lieux au sol. `ground` : le relevé est à la surface de cet astre. */
   private nearest(): { e: Ent; km: number; ground: boolean } | null {
+    const on = this.reading?.on, b = on && this.bodyEnt(on.body);
+    if (on && b) return { e: b, km: Math.hypot(...on.local), ground: true };
     let best: { e: Ent; km: number; ground: boolean } | null = null;
     for (const e of this.ents) {
       if (e.s !== this.reading?.sys || GROUND.includes(e.k)) continue;
@@ -510,18 +586,23 @@ export class StarMap {
     const where = !n ? "" : n.ground ? t("près de la surface de {0}", n.e.n) : t(centre ? "à {0} du centre de {1}" : "à {0} de {1}", fmtDist(n.km), n.e.n);
     return `⌖ ${[when, where].filter(Boolean).join(" · ")}. ${this.selected ? "" : t("Clique un lieu pour voir sa distance.")}`.trim();
   }
-  /** Distance et hauteur du lieu choisi. Rien pour un lieu au sol : l'astre tourne, et le jeu ne donne pas son angle. */
+  /** Distance et hauteur du lieu choisi. Un lieu au sol est replacé là où la rotation de son astre l'avait amené à l'heure du relevé. */
   private readingRows(e: Ent): string {
     if (this.reading?.sys !== e.s) return "";
     const dt = `<dt>${t("Depuis ta position importée")}</dt>`;
-    if (GROUND.includes(e.k)) return `${dt}<dd>${t("non calculée : lieu au sol, l'astre tourne")}</dd>`;
+    if (GROUND.includes(e.k)) {
+      const b = this.bodyOf(e), on = this.reading.on, local: Vec | null = b && [e.x - b.x, e.y - b.y, e.z - b.z];
+      if (b && local && on?.body === b.n) return `${dt}<dd>${fmtDist(surfaceKm(on.local, local, this.radius(b.n)))}</dd>`;
+      const p = b && local && placeAt(b.n, this.mapLocal(b.n, local), this.reading.at);
+      return `${dt}<dd>${p ? fmtDist(relativePosition(this.reading.metres, [p[0] / 1000, p[1] / 1000, p[2] / 1000]).distanceKm) : t("non calculée : rotation de l'astre inconnue")}</dd>`;
+    }
     const { distanceKm, direction } = relativePosition(this.reading.metres, [e.x, e.y, e.z]), up = (direction?.[2] ?? 0) * distanceKm;
     const height = Math.abs(up) < 1 ? t("même hauteur") : t(up > 0 ? "{0} plus haut" : "{0} plus bas", fmtDist(Math.abs(up)));
     return `${dt}<dd>${fmtDist(distanceKm)}</dd><dt>${t("Hauteur")}</dt><dd>${height}</dd>`;
   }
 
   // ── Position du joueur (appelé à chaque trame de télémétrie)
-  private inputKey = "";
+  private inputKey = ""; private fixKey = ""; private fix: Fix | null = null;
   private spotKey = ""; private cruiseScale = 1e-6; private localHtml = "";
   private bodyR = new Map<string, number>(); // rayon des astres (km), déduit des lieux posés dessus
   private bodyOf(e: Ent): Ent | null {
@@ -572,10 +653,14 @@ export class StarMap {
   private unknown(l: { id: string }[]): string { const id = l[l.length - 1]?.id; return l.length > 1 && id ? ` [${id}]` : ""; }
   update(inp: MapInput | null): void {
     if (!this.loc || !inp) return;
-    const key = `${this.cacheAt}|${inp.location.map((l) => l.id + l.display_name).join(">")}|${inp.qtState}|${inp.qtDest?.id}|${inp.qtRemainingM}|${inp.atGround}`;
+    const place = `${this.cacheAt}|${inp.location.map((l) => l.id + l.display_name).join(">")}`;
+    if (place !== this.fixKey) { this.fixKey = place; this.fix = this.loc.resolve(inp.location); }
+    const fix = this.fix;
+    this.track(inp, fix, inp.qtDest ? this.loc.find(inp.qtDest.display_name, fix?.sys) ?? this.loc.find(inp.qtDest.id, fix?.sys) : null);
+    const g = this.moved ? this.groundPos() : null;
+    const key = `${place}|${inp.qtState}|${inp.qtDest?.id}|${inp.qtRemainingM}|${inp.atGround}|${g && [g.x, g.y, g.z, g.errKm].map((v) => v.toFixed(2)).join()}`;
     if (key === this.inputKey) return; // rien de neuf pour la carte
     this.inputKey = key;
-    const fix = this.loc.resolve(inp.location);
     const raw = inp.location.map((l) => l.display_name).filter(Boolean).join(" › ");
     const dest = inp.qtDest ? this.loc.find(inp.qtDest.display_name, fix?.sys) ?? this.loc.find(inp.qtDest.id, fix?.sys) : null;
     let here: SysId | null = fix?.sys ?? null;
@@ -598,8 +683,13 @@ export class StarMap {
       here ??= dest.s as SysId;
     } else {
       this.qt = null;
-      if (fix?.ent) {
-        // Sur une planète ou une lune, la position exacte est inconnue : on se place sur l'astre.
+      const b = g && this.bodyEnt(g.body);
+      if (g && b) {
+        this.player = { x: b.x + g.x, y: b.y + g.y, approx: true, label: fix?.ent && !fix.approx ? fix.ent.n : b.n, sys: b.s, errKm: g.errKm };
+        this.lastFix = { x: this.player.x, y: this.player.y, sys: b.s };
+        this.posText = `≈ ${raw || b.n} · ${t("position estimée, ± {0}", fmtDist(Math.ceil(g.errKm)))}`;
+      } else if (fix?.ent) {
+        // Sans point de départ connu sur une planète ou une lune, la position est inconnue : on se place sur l'astre.
         this.player = { x: fix.ent.x, y: fix.ent.y, approx: fix.approx, label: fix.ent.n, sys: fix.ent.s };
         this.lastFix = { x: fix.ent.x, y: fix.ent.y, sys: fix.ent.s };
         this.posText = `${fix.approx ? "≈ " : ""}${raw || fix.ent.n}`;
@@ -610,7 +700,7 @@ export class StarMap {
     }
     // Changement de système : la carte y va toujours, même si le suivi était coupé.
     if (here && here !== this.playerSys) {
-      if (this.playerSys) this.clearReading(); // les coordonnées ne valent que dans leur système
+      if (this.playerSys) this.forget(); // les coordonnées ne valent que dans leur système
       this.playerSys = here;
       if (here !== this.sys) this.showSystem(here);
     }
@@ -620,7 +710,9 @@ export class StarMap {
     const enter = !!spot && spotKey !== this.spotKey, leave = !spot && !!this.spotKey;
     if (enter && !this.spotKey) this.cruiseScale = (this.target ?? this.view).scale;
     this.spotKey = spotKey;
-    this.renderLocal(spot);
+    // Position suivie : les alentours partent de toi, pas du centre du lieu.
+    const at = spot && g && this.bodyEnt(g.body);
+    this.renderLocal(at ? { n: spot.n, k: "site", s: at.s, p: at.n, x: at.x + g!.x, y: at.y + g!.y, z: at.z + g!.z } : spot);
     if (this.follow && this.player && this.player.sys === this.sys && (enter || leave)) {
       this.view = { ...this.view, cx: this.player.x, cy: this.player.y }; // déjà centré : seul le zoom est animé
       this.target = { cx: this.player.x, cy: this.player.y, scale: enter ? this.footScale(spot!) : this.cruiseScale };
@@ -1038,7 +1130,7 @@ export class StarMap {
     // Position importée : réticule, et trait vers le lieu choisi.
     if (this.reading?.sys === this.sys) {
       const [x, y] = this.toScreen(this.reading.x, this.reading.y), e = this.selected;
-      if (e && e.s === this.sys && !GROUND.includes(e.k)) {
+      if (e && e.s === this.sys) {
         const [ex, ey] = this.toScreen(e.x, e.y);
         ctx.save(); ctx.setLineDash([6 * px, 6 * px]); ctx.lineWidth = 1.5 * px; ctx.strokeStyle = pal.acc;
         this.dashedLine(x, y, ex, ey, 12 * px, 0); ctx.restore();
@@ -1067,7 +1159,9 @@ export class StarMap {
       ctx.beginPath(); ctx.arc(x, y, (10 + ph * 26) * px, 0, Math.PI * 2); ctx.stroke();
       if (this.player.approx) {
         ctx.setLineDash([3 * px, 4 * px]); ctx.strokeStyle = `rgba(${pal.warnRgb}, 0.5)`; ctx.lineWidth = px;
-        ctx.beginPath(); ctx.arc(x, y, 16 * px, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+        const err = (this.player.errKm ?? 0) * sc; // cercle des positions possibles, à l'échelle dès qu'il est assez grand
+        this.circle(x, y, Math.max(16 * px, err), 7 * px); ctx.setLineDash([]);
+        if (err > 16 * px && err < 2 * Math.max(W, H)) { ctx.fillStyle = `rgba(${pal.warnRgb}, 0.08)`; ctx.beginPath(); ctx.arc(x, y, err, 0, Math.PI * 2); ctx.fill(); }
       }
       const s = 7 * px;
       ctx.fillStyle = pal.warn; ctx.shadowColor = pal.warn; ctx.shadowBlur = 14 * px;

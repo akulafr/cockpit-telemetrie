@@ -554,6 +554,9 @@ function render(f: TelemetryFrame): void {
     qtRemainingM: q?.remaining_distance_m ?? null,
     playerName: f.actor.state.player_name,
     atGround: !aboard.vehicle || aboard.ground,
+    flight: fl1 ? { speed: fl1.instruments.speed, vspeed: fl1.instruments.vertical_speed_indicator, altitude: fl1.instruments.altitude,
+      heading: fl1.instruments.heading, landed: fl1.state.is_landed } : null,
+    roam: ground ? 30 : hasVehicle ? 0 : 5,
   } : null);
 
   const tc = f.has_actor ? f.actor.state.tracked_contract : null;
@@ -1553,7 +1556,7 @@ async function main(): Promise<void> {
 
   await listen("tick", backgroundTick);
   await listen<string>("telemetry-connected", () => {
-    mode = "connected"; lastFrameAt = 0; lastSeq = -1; commandesStop(); starmap?.clearReading();
+    mode = "connected"; lastFrameAt = 0; lastSeq = -1; commandesStop(); starmap?.forget();
     setStatus("ok", "Connecté · {0}", settings.address);
     askShare();
   });
