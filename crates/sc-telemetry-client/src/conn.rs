@@ -13,12 +13,21 @@ use crate::{Bearer, ClientError, Link, Passphrase};
 /// How long [`connect`] waits for the TCP connection before it fails with [`ClientError::Connect`].
 pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 
+/// How long a link stays silent before the system probes it.
+pub const KEEPALIVE_IDLE: Duration = Duration::from_secs(10);
+/// How long the system waits between two probes.
+pub const KEEPALIVE_INTERVAL: Duration = Duration::from_secs(2);
+/// How many unanswered probes end the link. Windows ignores this and uses its own count.
+pub const KEEPALIVE_PROBES: u32 = 10;
+
 /// Opens a channel to the game at `addr` and attaches the passphrase to every call on it.
 ///
 /// `addr` is `host:port` (for example `127.0.0.1:2942`) or a full `http://` or `https://` URI;
 /// without a scheme, `http://` is used. Returns [`ClientError::InvalidEndpoint`] when `addr` is not
 /// a valid URI, and [`ClientError::Connect`] when no connection opens within [`CONNECT_TIMEOUT`].
 /// This function makes no RPC, so it does not check the passphrase.
+///
+/// TCP keepalive ends a link whose other end is gone, even when no frame is due.
 ///
 /// Socket-up means connected; never wait for a frame, which a game on the main menu may not send.
 pub async fn connect(addr: &str, passphrase: Option<&Passphrase>) -> Result<Link, ClientError> {
@@ -27,7 +36,10 @@ pub async fn connect(addr: &str, passphrase: Option<&Passphrase>) -> Result<Link
             addr: addr.to_owned(),
             source,
         })?
-        .connect_timeout(CONNECT_TIMEOUT);
+        .connect_timeout(CONNECT_TIMEOUT)
+        .tcp_keepalive(Some(KEEPALIVE_IDLE))
+        .tcp_keepalive_interval(Some(KEEPALIVE_INTERVAL))
+        .tcp_keepalive_retries(Some(KEEPALIVE_PROBES));
 
     let channel = endpoint
         .connect()
