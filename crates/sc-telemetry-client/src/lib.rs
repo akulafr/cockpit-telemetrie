@@ -58,7 +58,7 @@ pub use backoff::{
     backoff_base, backoff_delay, retry_delay, BACKOFF_JITTER, BACKOFF_MAX, BACKOFF_MIN,
     LAUNCH_RETRY_CAP,
 };
-pub use conn::{connect, CONNECT_TIMEOUT};
+pub use conn::{connect, CONNECT_TIMEOUT, KEEPALIVE_IDLE, KEEPALIVE_INTERVAL, KEEPALIVE_PROBES};
 pub use contract::{ContractLatch, TrackedContract};
 pub use error::ClientError;
 pub use rpc::{

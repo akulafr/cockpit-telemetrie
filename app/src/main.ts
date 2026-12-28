@@ -11,6 +11,7 @@ import type { TelemetryFrame, FieldReading, Availability } from "./types";
 import { commandeHint, commandesFrame, commandesStop, drawCommandes, setupCommandes, vtolOn } from "./commandes";
 import { demoFrame } from "./demo";
 import qrcode from "qrcode-generator";
+import { drawTape } from "./compass";
 import { StarMap, type ReadPosition } from "./starmap";
 import { icon, type Icon } from "./icons";
 import { silhouetteVaisseau, voyantAiles } from "./silhouettes";
@@ -18,6 +19,7 @@ import { silhouetteVehicule } from "./silhouettes-vehicules";
 import { groundSeat, isGroundType, type GroundKind } from "./vehicles";
 import { $, duration, el, escapeHtml, forgetNodes, html, show, state, text } from "./dom";
 import { armed, armesHtml, renderArmes } from "./armes";
+import { chosenOnMap, gamelogFrame, gamelogStop } from "./gamelog";
 import { bilan, noteJournal, setupJournal } from "./journal";
 import { renderServeur, setupServeur } from "./serveur";
 import { drawOptions, setupOptions } from "./options";
@@ -286,32 +288,12 @@ function buildPanels(): void {
 
 let compassKey = "";
 function drawCompass(heading: number): void {
-  const key = `${heading.toFixed(1)}|${document.fonts?.status}|${lang()}|${theme()}|${apparence()}`;
+  const want = starmap?.wantedHeading() ?? null;
+  const key = `${heading.toFixed(1)}|${want?.toFixed(1)}|${document.fonts?.status}|${lang()}|${theme()}|${apparence()}`;
   if (key === compassKey) return;
   compassKey = key;
   const c = el("flt.compass")[0] as HTMLCanvasElement | undefined;
-  if (!c) return;
-  const ctx = c.getContext("2d");
-  if (!ctx) return;
-  const w = c.width, h = c.height, pxPerDeg = 4;
-  ctx.clearRect(0, 0, w, h);
-  ctx.font = "600 20px 'Saira Condensed', sans-serif";
-  ctx.textAlign = "center";
-  const cards: Record<number, Key> = { 0: "N", 45: "NE", 90: "E", 135: "SE", 180: "S", 225: "SO", 270: "O", 315: "NO" };
-  const start = Math.floor(heading - w / 2 / pxPerDeg);
-  for (let d = start; d <= heading + w / 2 / pxPerDeg; d++) {
-    const deg = ((d % 360) + 360) % 360;
-    const x = w / 2 + (d - heading) * pxPerDeg;
-    if (deg % 5 !== 0) continue;
-    const major = deg % 15 === 0;
-    ctx.strokeStyle = major ? `rgba(${pal.compassTick},.9)` : `rgba(${pal.compassTick},.35)`;
-    ctx.beginPath(); ctx.moveTo(x, h - 4); ctx.lineTo(x, h - (major ? 22 : 12)); ctx.stroke();
-    if (deg % 45 === 0) { ctx.fillStyle = pal.compass; ctx.fillText(t(cards[deg]), x, 26); }
-    else if (major) { ctx.fillStyle = pal.compass2; ctx.fillText(String(deg), x, 26); }
-  }
-  ctx.fillStyle = pal.compassMark;
-  ctx.beginPath(); ctx.moveTo(w / 2 - 9, 0); ctx.lineTo(w / 2 + 9, 0); ctx.lineTo(w / 2, 12); ctx.fill();
-  ctx.fillRect(w / 2 - 1, 34, 2, h - 34);
+  if (c) drawTape(c, heading, want);
 }
 
 // ───────────────────────── Boucliers ronds ─────────────────────────
@@ -533,7 +515,9 @@ function render(f: TelemetryFrame): void {
   const q = v.quantum_travel;
   text("qt.state", q ? tr("qt", q.state) : DASH);
   state("qt.state", q?.state === "traveling" ? "on" : q?.state === "aligning" ? "warn" : "");
-  text("qt.dest", q?.destination?.display_name || t(q && q.calibration_ratio > 0 ? "Destination non transmise par le jeu" : "Aucune destination"));
+  const onMap = mode === "connected" && q && (q.state === "idle" || q.state === "aligning") ? chosenOnMap() : null;
+  text("qt.dest", q?.destination?.display_name || (onMap ? t("Choisie sur la carte : {0}", onMap)
+    : t(q && q.calibration_ratio > 0 ? "Destination non transmise par le jeu" : "Aucune destination")));
   text("qt.eta", q?.eta_seconds != null ? duration(q.eta_seconds) : DASH);
   text("qt.dist", q?.remaining_distance_m != null ? distance(q.remaining_distance_m, true) : DASH);
   if (q?.state === "traveling" && q.remaining_distance_m != null) {
@@ -554,6 +538,10 @@ function render(f: TelemetryFrame): void {
     qtRemainingM: q?.remaining_distance_m ?? null,
     playerName: f.actor.state.player_name,
     atGround: !aboard.vehicle || aboard.ground,
+    flight: fl1 ? { speed: fl1.instruments.speed, vspeed: fl1.instruments.vertical_speed_indicator, altitude: fl1.instruments.altitude,
+      heading: fl1.instruments.heading, landed: fl1.state.is_landed,
+      decoupled: !!fl1.settings?.ifcs_coupled?.enabled && !fl1.settings.ifcs_coupled.active } : null,
+    roam: ground ? 30 : 5,
   } : null);
 
   const tc = f.has_actor ? f.actor.state.tracked_contract : null;
@@ -1373,6 +1361,29 @@ function showUpdate(canRestart: boolean, msg: Key, ...args: string[]): void {
   $("maj").hidden = false;
   say("maj-text", msg, ...args);
   $("maj-restart").hidden = !canRestart;
+  $("maj-allow").hidden = true;
+}
+
+/** Dossier protégé : Windows demande l'autorisation au clic, jamais d'office. En cas de refus, le bouton reste. */
+function askPermission(version: string): void {
+  const allow = $<HTMLButtonElement>("maj-allow");
+  showUpdate(false, "Mise à jour {0} : Windows protège le dossier de l'app. Autorise l'écriture pour l'installer.", version);
+  allow.hidden = false;
+  allow.addEventListener("click", async () => {
+    allow.disabled = true;
+    try {
+      if (await invoke<boolean>("maj_authorize")) {
+        localStorage.setItem(MAJ_DONE_KEY, version);
+        showUpdate(true, "Version {0} installée. Elle sera active au prochain lancement.", version);
+      } else {
+        showUpdate(false, "Autorisation refusée : la version {0} n'est pas installée.", version);
+        allow.hidden = false;
+      }
+    } catch (e) {
+      showUpdate(false, "Mise à jour {0} impossible : {1}. Tu peux la télécharger ici : {2}", version, String(e), MAJ_PAGE);
+    }
+    allow.disabled = false;
+  });
 }
 
 async function autoUpdate(): Promise<void> {
@@ -1405,11 +1416,13 @@ async function autoUpdate(): Promise<void> {
     return;
   }
   showUpdate(false, "Mise à jour {0} : téléchargement…", version);
-  try { await invoke("maj_install"); }
+  let installed: boolean;
+  try { installed = await invoke<boolean>("maj_install"); }
   catch (e) {
     showUpdate(false, "Mise à jour {0} impossible : {1}. Tu peux la télécharger ici : {2}", version, String(e), MAJ_PAGE);
     return;
   }
+  if (!installed) { askPermission(version); return; }
   localStorage.setItem(MAJ_DONE_KEY, version);
   if (!touched && performance.now() < MAJ_AUTO_RESTART_MS) await invoke("maj_restart");
   else showUpdate(true, "Version {0} installée. Elle sera active au prochain lancement.", version);
@@ -1488,7 +1501,7 @@ function acceptFrame(f: TelemetryFrame | null): boolean {
   if (!f || !f.vehicle || !f.actor || f.header.sequence === lastSeq) return false;
   lastSeq = f.header.sequence; lastFrameAt = performance.now();
   render(f);
-  if (mode === "connected") commandesFrame(f);
+  if (mode === "connected") { commandesFrame(f); gamelogFrame(f, settings.address, gameDirSaved(), invoke); }
   return true;
 }
 
@@ -1553,7 +1566,7 @@ async function main(): Promise<void> {
 
   await listen("tick", backgroundTick);
   await listen<string>("telemetry-connected", () => {
-    mode = "connected"; lastFrameAt = 0; lastSeq = -1; commandesStop(); starmap?.clearReading();
+    mode = "connected"; lastFrameAt = 0; lastSeq = -1; commandesStop(); gamelogStop(); starmap?.forget();
     setStatus("ok", "Connecté · {0}", settings.address);
     askShare();
   });

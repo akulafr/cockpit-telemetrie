@@ -73,11 +73,15 @@ last click, and wrong if you change them with your joystick or on board. A toolt
 
 **Confirmed in the game:** the lights and VTOL. The other commands have not all been confirmed in the game yet.
 
+**Destination before the jump:** the game only sends its name once the jump has started. Until then, the app shows "Selected on the map: …" when it knows the name of the last place
+selected on the game's map: planets, moons, and ground locations already approached since the game was started. A target picked directly in the HUD is not detected.
+
 **Alerts:** a frame turns red when something runs low: fuel, shields, food or water. A low hull turns its bar and the silhouette red.
 The thresholds can be set in **Options**, and so can the unit for long distances: gigametres (Gm, default, as in the game) or kilometres ("45.2M km" for 45.2 million km).
 
 **Session log** (button left of the gear): income, spending, quantum jumps, locations, ships, deaths and CrimeStat, with the session's balance.
 The app builds it while it is open, even minimized, and keeps the latest sessions on the device. The game does not say why your balance changes.
+On the gaming PC, it also notes the **blueprints you receive** (game in English).
 On a phone, it stops while the screen is locked.
 
 **Server details**: click the FPS at the top (the ping, in a small window or on a phone) to see server performance, ping and packet loss.
@@ -121,6 +125,10 @@ and ground locations when you zoom in. The map follows your position and switche
   and keeps only these coordinates. The position does not follow the ship: do it again to update it. Distances to ground locations
   are not computed. Checked against a real position in Nyx, and against
   the one published by Quantum for Pyro. Not yet checked in Stanton.
+- **Points and heading**: **Points ▾** saves your position under a name you choose, on this device. Pick a point, or **Go there** on a ground
+  location's card: the map shows the heading to follow, the distance and how far to turn, and the ship's compass carries a green marker.
+  Your position must be known on the same planet or moon. After decoupled flight, a warning says the heading may be wrong.
+  Nothing is sent to the game. Not checked in game yet.
 - **Data**: positions extracted from the game files by the community
   ([scunpacked-data](https://github.com/StarCitizenWiki/scunpacked-data), Star Citizen Wiki). They are
   **not included** in this repository: the app downloads them the first time the map is shown, then keeps them in a cache
@@ -188,8 +196,12 @@ the zip, verifies its checksum, replaces the exe and the license texts in its fo
 started using it, it offers to restart instead of doing it on its own.
 The window title shows the current version (e.g. "STARPIT Telemetry v1.0.2").
 Offline, or if GitHub does not respond, it starts normally and tries again next time.
-To turn this off: on the connection screen, untick "Update the app automatically at launch". The app must be in a
-folder you can write to (Desktop, Documents, etc.), not in `Program Files`.
+To turn this off: on the connection screen, untick "Update the app automatically at launch".
+
+**App in a protected folder** (`Program Files`, for example): the app shows an **Allow** button. Clicking it opens the Windows
+permission prompt, only for the time it takes to replace the files; the app itself never runs with these rights. As the exe is not
+signed, Windows says "Unknown publisher". The old exe (`….ancien`) goes away when the PC restarts. To avoid the prompt altogether,
+put the app in a folder of your own (Desktop, Documents, etc.).
 
 **Name of the exe**: the exe you download carries its version, e.g. `STARPIT-telemetrie-v1.0.2.exe`. At each automatic
 update the number follows the new version: a shortcut to the old name has to be redone, and Windows may ask again for firewall
@@ -289,6 +301,9 @@ no action is possible over the network.
 Everything stays on your PC. Settings, passphrase (if "Remember" is ticked) and sharing code are stored
 in plain text in the app's Windows profile. The only Internet connections, all to GitHub, are the map data and the
 update check at launch (which can be turned off). The app sends nothing about you; like any website, GitHub sees your IP address.
+
+For blueprints and the destination selected on the map, the app reads `Game.log`, the log the game writes in its folder. Read-only, on this PC:
+only these names are kept or shown, nothing is sent. CIG has not said whether this is allowed; it will be removed if needed.
 
 ## License
 

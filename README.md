@@ -73,11 +73,15 @@ estimés d'après ton dernier clic, et faux si tu les changes au joystick ou à 
 
 **Confirmé en jeu :** les lumières et le VTOL. Les autres commandes n'ont pas encore été toutes confirmées en jeu.
 
+**Destination avant le saut :** le jeu n'envoie son nom qu'une fois le saut lancé. En attendant, l'app affiche « Choisie sur la carte : … » quand elle connaît le nom du dernier lieu
+choisi sur la carte du jeu : planètes, lunes, et lieux au sol déjà approchés depuis le lancement du jeu. Une cible prise directement dans le viseur n'est pas détectée.
+
 **Alertes :** un cadre passe en rouge quand quelque chose manque : carburant, boucliers, faim ou soif. Une coque basse met en rouge sa barre et la silhouette.
 Les seuils se règlent dans **Options**, tout comme l'unité des grandes distances : gigamètres (Gm, par défaut, comme dans le jeu) ou kilomètres (« 45,2 M km » pour 45,2 millions de km).
 
 **Journal de session** (bouton à gauche de l'engrenage) : gains, dépenses, sauts quantiques, lieux, vaisseaux, morts et CrimeStat, avec le bilan de la session.
 L'app le construit pendant qu'elle est ouverte, même fenêtre réduite, et garde les dernières sessions sur l'appareil. Le jeu n'indique pas la raison d'un gain ou d'une dépense.
+Sur le PC de jeu, il note aussi les **blueprints reçus** (jeu en anglais).
 Sur un téléphone, il s'arrête quand l'écran est verrouillé.
 
 **Détail du serveur** : clique sur les FPS en haut (sur le ping, en petite fenêtre ou sur téléphone) pour voir les performances du serveur, le ping et les paquets perdus.
@@ -121,6 +125,10 @@ et lieux au sol au zoom. La carte suit ta position et bascule toute seule sur le
   et ne garde que ces coordonnées. La position ne suit pas le vaisseau : recommence pour la mettre à jour. Les distances vers les lieux au sol
   ne sont pas calculées. Vérifié avec une position réelle dans Nyx, et avec
   celle publiée par Quantum pour Pyro. Pas encore vérifié dans Stanton.
+- **Points et cap à suivre** : **Points ▾** enregistre ta position sous le nom de ton choix, sur cet appareil. Choisis un point, ou **Y aller** sur la
+  fiche d'un lieu au sol : la carte affiche le cap à suivre, la distance et de combien tourner, et la boussole du vaisseau porte un repère vert.
+  Il faut que ta position soit connue sur le même astre. Après un vol découplé, un avertissement signale que le cap peut être faux.
+  Rien n'est envoyé au jeu. Pas encore vérifié en jeu.
 - **Données** : positions extraites des fichiers du jeu par la communauté
   ([scunpacked-data](https://github.com/StarCitizenWiki/scunpacked-data), Star Citizen Wiki). Elles ne sont
   **pas incluses** dans ce dépôt : l'app les télécharge au premier affichage de la carte, puis les garde en cache
@@ -188,8 +196,12 @@ récente. Si oui, elle télécharge le zip, vérifie son empreinte, remplace l'e
 puis redémarre toute seule. Si tu as déjà commencé à t'en servir, elle te propose de redémarrer au lieu de le faire d'office.
 Le titre de la fenêtre indique la version en cours (ex. « STARPIT télémétrie v1.0.2 »).
 Hors ligne, ou si GitHub ne répond pas, elle se lance normalement et réessaie la fois suivante.
-Pour désactiver : écran de connexion, décoche « Mettre l'app à jour automatiquement au lancement ». L'app doit être dans un
-dossier où tu peux écrire (Bureau, Documents, etc.), pas dans `Program Files`.
+Pour désactiver : écran de connexion, décoche « Mettre l'app à jour automatiquement au lancement ».
+
+**App dans un dossier protégé** (`Program Files`, par exemple) : l'app affiche un bouton **Autoriser**. Un clic ouvre la demande
+d'autorisation de Windows, le temps de remplacer les fichiers ; l'app elle-même ne tourne jamais avec ces droits. L'exe n'étant pas
+signé, Windows indique « Éditeur inconnu ». L'ancien exe (`….ancien`) disparaît au redémarrage du PC. Pour ne rien avoir à autoriser,
+place l'app dans un dossier à toi (Bureau, Documents, etc.).
 
 **Nom de l'exe** : l'exe téléchargé porte sa version, ex. `STARPIT-telemetrie-v1.0.2.exe`. À chaque mise à jour
 automatique, le numéro suit la nouvelle version : un raccourci vers l'ancien nom est à refaire, et Windows peut redemander l'autorisation
@@ -290,6 +302,9 @@ aucune action n'est possible par le réseau.
 Tout reste sur ton PC. Réglages, phrase de passe (si « Se souvenir » est coché) et code de partage sont gardés
 en clair dans le profil Windows de l'app. Seules connexions Internet, toutes vers GitHub : les données de la carte et la
 recherche de mise à jour au lancement (désactivable). L'app n'y envoie rien sur toi ; comme tout site, GitHub voit ton adresse IP.
+
+Pour les blueprints et la destination choisie sur la carte, l'app lit `Game.log`, le journal que le jeu écrit dans son dossier. Lecture seule, sur ce PC :
+seuls ces noms sont gardés ou affichés, rien n'est envoyé. CIG n'a pas dit si cette lecture est autorisée ; elle sera retirée au besoin.
 
 ## Licence
 

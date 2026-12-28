@@ -4,7 +4,7 @@
 // Les deux exe doivent être compilés avec COCKPIT_MAJ_API=http://127.0.0.1:8499/latest.
 import { createServer } from "node:http";
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdtempSync, readFileSync, readdirSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync } from "node:fs";
 import { execFileSync, spawn } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -84,6 +84,54 @@ const renamed = async (exe, dir) => {
   expect("l'exe au nom périmé a disparu", !existsSync(exe) && readdirSync(dir).sort().join() === `${IMAGE},licences`);
 };
 await scenario("Nouvelle version, exe avec sa version dans le nom", release("v99.0.0"), renamed, `STARPIT-telemetrie-v${OLD_VERSION}.exe`);
+
+/** Attend un bouton de l'app, puis clique dessus. L'app suit la langue de Windows, l'anglais sur le serveur. */
+function button(name, seconds, ...options) {
+  try {
+    execFileSync("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", join(import.meta.dirname, "essai-bouton.ps1"), IMAGE.replace(/\.exe$/, ""), name, String(seconds), ...options],
+      { stdio: ["ignore", "inherit", "inherit"], timeout: (seconds + 30) * 1000 });
+    return true;
+  } catch { return false; }
+}
+
+/**
+ * App rangée dans Program Files et lancée par un compte administrateur ordinaire, donc sans ses droits tant que Windows ne
+ * les accorde pas. Le serveur les accorde sans rien afficher (ConsentPromptBehaviorAdmin = 0) : la fenêtre de Windows
+ * elle-même et le refus du joueur ne sont pas essayés ici.
+ */
+async function protectedFolder() {
+  console.log("Dossier protégé, autorisation demandée au clic");
+  IMAGE = `STARPIT-telemetrie-v${OLD_VERSION}.exe`;
+  answer = release("v99.0.0"); checks = 0; downloads = 0;
+  const dir = join(process.env.ProgramFiles, "STARPIT essai");
+  mkdirSync(dir);
+  const exe = join(dir, IMAGE);
+  copyFileSync(oldExe, exe);
+  const script = `
+    $ErrorActionPreference = "Stop"
+    Set-ItemProperty HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System ConsentPromptBehaviorAdmin 0
+    $mdp = ConvertTo-SecureString ("Mdp-" + [guid]::NewGuid()) -AsPlainText -Force
+    New-LocalUser joueur -Password $mdp | Out-Null
+    Add-LocalGroupMember Administrators -Member joueur
+    Start-Process $env:EXE -Credential ([pscredential]::new("joueur", $mdp)) -LoadUserProfile -UseNewEnvironment -WorkingDirectory C:\\`;
+  execFileSync("pwsh", ["-NoProfile", "-Command", script], { env: { ...process.env, EXE: exe }, stdio: ["ignore", "ignore", "inherit"], timeout: 60000 });
+  const reached = await until(() => downloads === 1, 45000);
+  expect("la mise à jour est téléchargée, le bouton Autoriser s'affiche", reached && button("Allow", 30, "-SansClic"));
+  expect("rien n'est écrit avant le clic", readdirSync(dir).join() === IMAGE && sha(exe) === oldSha);
+  button("Allow", 5);
+  expect("le bouton Redémarrer s'affiche après l'autorisation", button("Restart", 30, "-SansClic"));
+  console.log(`  dossier : ${readdirSync(dir).join(", ")}`);
+  const next = join(dir, "STARPIT-telemetrie-v99.0.0.exe");
+  expect("le nouvel exe et les licences sont en place", existsSync(next) && sha(next) === newSha && existsSync(join(dir, "licences", "LICENSE.txt")));
+  expect("la copie autorisée s'est fermée", running() <= 1);
+  button("Restart", 5);
+  IMAGE = "STARPIT-telemetrie-v99.0.0.exe";
+  expect("l'app redémarre sur la nouvelle version", await until(() => checks >= 2, 30000));
+  await wait(4000);
+  expect("une seule app ouverte, un seul téléchargement", running() === 1 && downloads === 1);
+  for (const im of [IMAGE, `STARPIT-telemetrie-v${OLD_VERSION}.exe`]) try { execFileSync("taskkill", ["/F", "/T", "/IM", im], { stdio: "ignore" }); } catch { /* déjà fermée */ }
+}
+await protectedFolder();
 await scenario("Release mal numérotée (99.0.1 contenant la 99.0.0)", release("v99.0.1"), unchanged(true));
 
 server.closeAllConnections(); server.close();

@@ -1,4 +1,7 @@
 //! Parse a single /showlocation reading in metres, without retaining its source.
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+
 fn decimal(token: &str) -> Option<f64> {
     let digits = token.strip_prefix('-').unwrap_or(token);
     let valid = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
@@ -21,11 +24,45 @@ pub fn parse(text: &str) -> Option<[f64; 3]> {
     Some([decimal(x)?, decimal(y)?, decimal(z)?])
 }
 
+/// Dernier changement du presse-papiers. Une planète tourne d'un degré en moins de 30 secondes : la position ne vaut
+/// qu'à l'heure de sa copie, pas à celle du clic. Seul un compteur de Windows est relevé, jamais le contenu.
+static CHANGED: Mutex<Option<(u32, Option<Instant>)>> = Mutex::new(None);
+
+fn note(seq: u32, now: Instant) -> Option<Instant> {
+    let mut last = CHANGED.lock().unwrap_or_else(|e| e.into_inner());
+    match *last {
+        Some((s, at)) if s == seq => at,
+        // Premier passage : la copie date d'avant l'app, son heure est inconnue.
+        None => { *last = Some((seq, None)); None }
+        Some(_) => { *last = Some((seq, Some(now))); Some(now) }
+    }
+}
+
+#[cfg(windows)]
+fn sequence() -> u32 {
+    // SAFETY: no arguments, no preconditions.
+    unsafe { windows::Win32::System::DataExchange::GetClipboardSequenceNumber() }
+}
+#[cfg(not(windows))]
+fn sequence() -> u32 {
+    0
+}
+
+/// Relève le compteur quatre fois par seconde, pendant toute la vie de l'app.
+pub fn watch() {
+    note(sequence(), Instant::now());
+    std::thread::spawn(|| loop {
+        std::thread::sleep(Duration::from_millis(250));
+        note(sequence(), Instant::now());
+    });
+}
+
 /// Résultat d'une lecture du presse-papiers, en mètres dans le repère du système.
 #[derive(serde::Serialize)]
 #[serde(tag = "status", rename_all = "snake_case")]
 pub enum Reading {
-    Ok { metres: [f64; 3] },
+    /// `age_ms` : temps écoulé depuis la copie, ou rien si elle date d'avant l'app.
+    Ok { metres: [f64; 3], age_ms: Option<u64> },
     /// Vide, pas du texte, ou un autre texte.
     NoPosition,
     /// Une autre app tient le presse-papiers.
@@ -33,10 +70,16 @@ pub enum Reading {
 }
 
 pub fn read() -> Reading {
-    match clipboard_text() {
+    let seq = sequence();
+    let copied = note(seq, Instant::now());
+    let text = clipboard_text();
+    if sequence() != seq {
+        return Reading::Busy; // nouvelle copie pendant la lecture : son texte aurait l'heure de l'ancienne
+    }
+    match text {
         Err(()) => Reading::Busy,
         Ok(text) => match text.as_deref().and_then(parse) {
-            Some(metres) => Reading::Ok { metres },
+            Some(metres) => Reading::Ok { metres, age_ms: copied.map(|at| at.elapsed().as_millis() as u64) },
             None => Reading::NoPosition,
         },
     }
@@ -86,7 +129,17 @@ fn clipboard_text() -> Result<Option<String>, ()> {
 
 #[cfg(test)]
 mod tests {
-    use super::parse;
+    use super::{note, parse};
+    use std::time::Instant;
+
+    #[test]
+    fn copy_time() {
+        let now = Instant::now();
+        assert_eq!(note(7, now), None); // copié avant l'app
+        assert_eq!(note(7, now), None);
+        assert_eq!(note(8, now), Some(now));
+        assert_eq!(note(8, Instant::now()), Some(now));
+    }
 
     #[test]
     fn readings() {

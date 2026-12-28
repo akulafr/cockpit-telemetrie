@@ -12,9 +12,9 @@ export const MODES: [string, Key][] = [["sombre", "Sombre"], ["clair", "Clair"]]
 const root = document.documentElement;
 
 const VARS = { acc: "cyan", station: "station", warn: "amber", warnRgb: "warn-rgb", warnSoft: "warn-soft", edge: "edge-rgb", tick: "tick-rgb",
-  poi: "poi", old: "old", city: "city", citySoft: "city-soft", jump: "jump", jumpSoft: "jump-soft" } as const;
+  poi: "poi", old: "old", city: "city", citySoft: "city-soft", jump: "jump", jumpSoft: "jump-soft", goal: "city", mapTxt: "txt", mapDim: "dim" } as const;
 /** La boussole, sur le fond des panneaux : la carte a ses propres teintes dans l'apparence claire. */
-const VARS_BOUSSOLE = { compass: "compass", compass2: "compass2", compassTick: "tick-rgb", compassMark: "amber" } as const;
+const VARS_BOUSSOLE = { compass: "compass", compass2: "compass2", compassTick: "tick-rgb", compassMark: "amber", compassGoal: "green" } as const;
 export const pal = {} as Record<keyof typeof VARS | keyof typeof VARS_BOUSSOLE, string>;
 function readPal(): void {
   for (const [vars, node] of [[VARS, $("mapsec")], [VARS_BOUSSOLE, root]] as const) {
